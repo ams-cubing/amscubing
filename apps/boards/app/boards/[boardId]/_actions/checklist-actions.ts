@@ -4,7 +4,9 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
-import { checklistItems, checklists } from "@workspace/db/schema";
+import { ORGANIZER_DUTIES_CARD_TITLE } from "@workspace/db/data/ams-board-template";
+import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
+import { boards, checklistItems, checklists } from "@workspace/db/schema";
 
 import {
   assertCardOnBoard,
@@ -81,4 +83,36 @@ export async function deleteChecklistAction(input: {
   await db.delete(checklists).where(eq(checklists.id, input.checklistId));
 
   revalidatePath(`/boards/${input.boardId}`);
+}
+
+/** Backfill / rename managed organizer-duties checklist items when the card opens. */
+export async function ensureOrganizerDutiesChecklistAction(input: {
+  boardId: number;
+  cardId: number;
+}) {
+  await requireBoardAccess(input.boardId);
+  const card = await assertCardOnBoard(input.boardId, input.cardId);
+
+  if (card.title.trim() !== ORGANIZER_DUTIES_CARD_TITLE) {
+    return { changed: false };
+  }
+
+  const board = await db.query.boards.findFirst({
+    where: eq(boards.id, input.boardId),
+    columns: { competitionId: true },
+  });
+  if (!board?.competitionId) {
+    return { changed: false };
+  }
+
+  const { changed } = await syncOrganizerDutiesChecklist(
+    db,
+    board.competitionId,
+  );
+
+  if (changed) {
+    revalidatePath(`/boards/${input.boardId}`);
+  }
+
+  return { changed };
 }

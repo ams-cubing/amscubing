@@ -38,6 +38,7 @@ import {
 import {
   BUDGET_FALLBACK_TUTORIAL,
   CATEGORIES_FALLBACK_SHEET,
+  ORGANIZER_DUTIES_CARD_TITLE,
   SCHEDULE_FALLBACK_SHEET,
 } from "@workspace/db/data/ams-board-template";
 
@@ -49,6 +50,7 @@ import {
   addChecklistAction,
   addChecklistItemAction,
   deleteChecklistAction,
+  ensureOrganizerDutiesChecklistAction,
   createLabelAction,
   deleteCardAction,
   deleteCardCommentAction,
@@ -180,6 +182,26 @@ export function CardDialog({
     setShowAttachmentForm(false);
     setDeleteOpen(false);
   }, [card]);
+
+  React.useEffect(() => {
+    if (!open || !card) return;
+    if (card.title.trim() !== ORGANIZER_DUTIES_CARD_TITLE) return;
+    if (!board.competitionId) return;
+
+    let cancelled = false;
+    void ensureOrganizerDutiesChecklistAction({
+      boardId: board.id,
+      cardId: card.id,
+    }).then((result) => {
+      if (!cancelled && result.changed) {
+        router.refresh();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, card, board.id, board.competitionId, router]);
 
   if (!card) return null;
 

@@ -237,6 +237,10 @@ export const checklistItemsRelations = relations(checklistItems, ({ one }) => ({
     fields: [checklistItems.checklistId],
     references: [checklists.id],
   }),
+  organizer: one(user, {
+    fields: [checklistItems.organizerUserId],
+    references: [user.id],
+  }),
 }));
 
 export const cardAttachmentsRelations = relations(

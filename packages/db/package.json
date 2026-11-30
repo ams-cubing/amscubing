@@ -36,6 +36,7 @@
     "./data/board-templates": "./src/data/board-templates.ts",
     "./seed-board-template": "./src/seed-board-template.ts",
     "./clone-board": "./src/clone-board.ts",
+    "./organizer-duties-checklist": "./src/organizer-duties-checklist.ts",
     "./delegates-board": "./src/delegates-board.ts"
   },
   "scripts": {

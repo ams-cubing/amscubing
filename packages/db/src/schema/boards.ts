@@ -177,8 +177,15 @@ export const checklistItems = pgTable(
     title: text("title").notNull(),
     done: boolean("done").default(false).notNull(),
     position: integer("position").notNull().default(0),
+    /** Set for managed “Formularios firmados” items synced from competition organizers. */
+    organizerUserId: text("organizer_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
   },
-  (table) => [index("checklist_item_checklist_idx").on(table.checklistId)],
+  (table) => [
+    index("checklist_item_checklist_idx").on(table.checklistId),
+    index("checklist_item_organizer_user_idx").on(table.organizerUserId),
+  ],
 );
 
 export type ChecklistItem = InferSelectModel<typeof checklistItems>;

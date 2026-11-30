@@ -114,14 +114,16 @@ async function insertTemplateCard(input: {
       throw new Error(`Failed to create checklist for ${cardDef.title}`);
     }
 
-    await db.insert(checklistItems).values(
-      cardDef.checklist.items.map((title, itemPosition) => ({
-        checklistId: checklistRow.id,
-        title,
-        done: false,
-        position: itemPosition,
-      })),
-    );
+    if (cardDef.checklist.items.length > 0) {
+      await db.insert(checklistItems).values(
+        cardDef.checklist.items.map((title, itemPosition) => ({
+          checklistId: checklistRow.id,
+          title,
+          done: false,
+          position: itemPosition,
+        })),
+      );
+    }
   }
 
   if (cardDef.attachments?.length) {

@@ -25,6 +25,7 @@ export {
   addChecklistItemAction,
   addChecklistAction,
   deleteChecklistAction,
+  ensureOrganizerDutiesChecklistAction,
 } from "./checklist-actions";
 
 export {
