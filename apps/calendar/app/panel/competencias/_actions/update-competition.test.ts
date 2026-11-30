@@ -99,6 +99,16 @@ vi.mock("@workspace/db/notifications", () => ({
   notificationUsersByIds: vi.fn().mockResolvedValue(new Map()),
 }));
 
+vi.mock("@workspace/db/organizer-duties-checklist", () => ({
+  syncOrganizerDutiesChecklist: vi
+    .fn()
+    .mockResolvedValue({ changed: false }),
+}));
+
+vi.mock("@workspace/db/clone-board", () => ({
+  competitionBoardName: vi.fn(() => "Test Board"),
+}));
+
 vi.mock("@/lib/calendar-emails", () => ({
   sendCompetitionStatusChangedEmail: vi.fn(),
   sendDelegateAssignedEmail: vi.fn(),

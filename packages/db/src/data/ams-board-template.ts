@@ -225,13 +225,22 @@ export const ORGANIZER_RESOURCES_CARD: TemplateCard = {
   ],
 };
 
+/** Card tracking organizer responsibility form submissions. */
+export const ORGANIZER_DUTIES_CARD_TITLE = "Responsabilidades del Organizador";
+/** Checklist on that card: one item per competition organizer. */
+export const ORGANIZER_DUTIES_CHECKLIST_TITLE = "Formularios firmados";
+
 export const TEMPLATE_CARDS: TemplateCard[] = [
   {
-    title: "Responsabilidades del Organizador",
+    title: ORGANIZER_DUTIES_CARD_TITLE,
     list: "Por Hacer",
     labels: ["pre_organization"],
     description:
       "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este Trello.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”**.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
+    checklist: {
+      title: ORGANIZER_DUTIES_CHECKLIST_TITLE,
+      items: [],
+    },
   },
   {
     title: COMPETITION_DETAILS_CARD_TITLE,

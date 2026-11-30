@@ -449,6 +449,13 @@
       "when": 1795562000000,
       "tag": "0063_budget_paying_refunds_line_detail",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795563000000,
+      "tag": "0064_checklist_item_organizer_user",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ import {
   type BoardTemplateKey,
 } from "./data/board-templates";
 import { db } from "./index";
+import { syncOrganizerDutiesChecklist } from "./organizer-duties-checklist";
 import {
   boardLists,
   boards,
@@ -268,6 +269,8 @@ async function insertBoardFromTemplate(
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, input.competitionId));
+
+  await syncOrganizerDutiesChecklist(tx, input.competitionId);
 
   return board;
 }

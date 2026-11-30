@@ -6,6 +6,7 @@ import {
   resolveStatusChange,
   type ResolveStatusChangeResult,
 } from "@workspace/db/competition-transitions";
+import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
 import {
   competitionNotificationRow,
   formatInternalStatusLabel,
@@ -358,6 +359,8 @@ export async function updateCompetition(
       if (organizerAssignments.length > 0) {
         await tx.insert(competitionOrganizers).values(organizerAssignments);
       }
+
+      await syncOrganizerDutiesChecklist(tx, competitionId);
 
       await tx.insert(logs).values({
         action: "update_competition",
