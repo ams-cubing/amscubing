@@ -37,7 +37,8 @@ export async function generateMetadata({
   };
 }
 
-async function PageContent({ slug }: { slug: string }) {
+async function PageContent({ params }: PageProps) {
+  const { slug } = await params;
   await connection();
 
   const form = await db.query.amsForms.findFirst({
@@ -128,9 +129,7 @@ async function PageContent({ slug }: { slug: string }) {
   );
 }
 
-export default async function FormularioPublicPage({ params }: PageProps) {
-  const { slug } = await params;
-
+export default function FormularioPublicPage(props: PageProps) {
   return (
     <Suspense
       fallback={
@@ -139,7 +138,7 @@ export default async function FormularioPublicPage({ params }: PageProps) {
         </div>
       }
     >
-      <PageContent slug={slug} />
+      <PageContent params={props.params} />
     </Suspense>
   );
 }

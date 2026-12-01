@@ -177,7 +177,7 @@ async function PageContent({ formId }: { formId: number }) {
   );
 }
 
-export default async function EditFormularioPage({
+async function PageFromParams({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -185,14 +185,21 @@ export default async function EditFormularioPage({
   const { id } = await params;
   const formId = Number(id);
   if (!Number.isInteger(formId) || formId <= 0) notFound();
+  return <PageContent formId={formId} />;
+}
 
+export default function EditFormularioPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   return (
     <Suspense
       fallback={
         <div className="h-64 animate-pulse rounded-5.5 bg-ams-soft" aria-hidden />
       }
     >
-      <PageContent formId={formId} />
+      <PageFromParams params={params} />
     </Suspense>
   );
 }

@@ -147,7 +147,7 @@ async function PageContent({
   );
 }
 
-export default async function FormRespuestasPage({
+async function PageFromParams({
   params,
   searchParams,
 }: {
@@ -162,14 +162,23 @@ export default async function FormRespuestasPage({
     respuesta != null && Number.isInteger(Number(respuesta))
       ? Number(respuesta)
       : null;
+  return <PageContent formId={formId} responseId={responseId} />;
+}
 
+export default function FormRespuestasPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ respuesta?: string }>;
+}) {
   return (
     <Suspense
       fallback={
         <div className="h-64 animate-pulse rounded-5.5 bg-ams-soft" aria-hidden />
       }
     >
-      <PageContent formId={formId} responseId={responseId} />
+      <PageFromParams params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
