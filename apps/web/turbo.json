@@ -3,7 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["META_PAGE_ID", "META_PAGE_ACCESS_TOKEN", "META_IG_USER_ID"]
+      "env": [
+        "META_PAGE_ID",
+        "META_PAGE_ACCESS_TOKEN",
+        "META_IG_USER_ID",
+        "UPLOADTHING_TOKEN"
+      ]
     }
   }
 }

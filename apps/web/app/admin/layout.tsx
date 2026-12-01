@@ -31,7 +31,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           </h1>
           <p className="ams-copy mt-3 max-w-2xl text-base leading-7 text-white/75">
             {access.isDelegate
-              ? "Gestiona perfiles públicos, redes, inventario, organizadores, beta y permisos del equipo AMS."
+              ? "Gestiona perfiles públicos, redes, inventario, organizadores, beta, formularios y permisos del equipo AMS."
               : "Gestiona los permisos del equipo AMS."}
           </p>
           <nav className="mt-6 flex flex-wrap gap-3">
@@ -60,6 +60,12 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
                 </Link>
                 <Link href={"/admin/beta" as Route} className={TAB_CLASS}>
                   Beta
+                </Link>
+                <Link
+                  href={"/admin/formularios" as Route}
+                  className={TAB_CLASS}
+                >
+                  Formularios
                 </Link>
               </>
             )}

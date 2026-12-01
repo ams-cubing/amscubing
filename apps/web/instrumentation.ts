@@ -11,6 +11,7 @@ export async function register() {
     metaEnv,
     wcaOAuthEnv,
     externalSideEffectsEnv,
+    uploadthingEnv,
   } = await import("@workspace/server/env");
   assertEnv(
     "web",
@@ -20,6 +21,7 @@ export async function register() {
       emailEnv,
       metaEnv,
       externalSideEffectsEnv,
+      uploadthingEnv,
     ),
   );
 }
