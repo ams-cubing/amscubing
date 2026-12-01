@@ -4,11 +4,12 @@
  */
 
 import {
+  ORGANIZER_DUTIES_CARD_TITLE,
   TEMPLATE_LISTS,
   VENUE_PERMISSION_CARD_TITLE,
 } from "./data/ams-board-template";
 
-export { VENUE_PERMISSION_CARD_TITLE };
+export { ORGANIZER_DUTIES_CARD_TITLE, VENUE_PERMISSION_CARD_TITLE };
 
 export const APPROVED_LIST_TITLE = TEMPLATE_LISTS[3]; // Aprobado
 export const HECHO_LIST_TITLE = TEMPLATE_LISTS[2]; // Hecho
@@ -21,6 +22,52 @@ export function normalizeListTitle(title: string) {
 export function isListTitle(title: string, expected: string) {
   return normalizeListTitle(title) === normalizeListTitle(expected);
 }
+
+/** Soft gate stages before confirm_venue (open/reserved). */
+export type PreVenueConfirmStage =
+  | "duties_pending"
+  | "venue_pending"
+  | "venue_ready";
+
+/**
+ * Order for open/reserved: Responsabilidades first, then Permiso de sede.
+ * Returns null when neither card is present.
+ */
+export function resolvePreVenueConfirmStage(input: {
+  hasDutiesCard: boolean;
+  dutiesReady: boolean;
+  hasVenueCard: boolean;
+  venueReady: boolean;
+}): PreVenueConfirmStage | null {
+  if (input.hasDutiesCard && !input.dutiesReady) return "duties_pending";
+  if (input.venueReady) return "venue_ready";
+  if (input.hasVenueCard) return "venue_pending";
+  return null;
+}
+
+export const PRE_VENUE_CONFIRM_COPY: Record<
+  PreVenueConfirmStage,
+  { label: string; description: string; readyToApply: boolean }
+> = {
+  duties_pending: {
+    label: "Responsabilidades pendientes",
+    description:
+      "Aprueba la tarjeta Responsabilidades del Organizador antes de confirmar la sede.",
+    readyToApply: false,
+  },
+  venue_pending: {
+    label: "Permiso de sede pendiente",
+    description:
+      "Aprueba la tarjeta Permiso de sede para confirmar la sede.",
+    readyToApply: false,
+  },
+  venue_ready: {
+    label: "Sede confirmada",
+    description:
+      "La tarjeta Permiso de sede está aprobada. Puedes marcar la sede como confirmada.",
+    readyToApply: true,
+  },
+};
 
 type PhaseKey =
   | "pre_announce"

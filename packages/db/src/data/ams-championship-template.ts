@@ -107,7 +107,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_organization"],
     description:
-      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este Trello.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”**.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
+      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este Trello.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
     checklist: {
       title: ORGANIZER_DUTIES_CHECKLIST_TITLE,
       items: [],
@@ -142,10 +142,11 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_announce", "logistics"],
     description:
-      "**Objetivo:** Encontrar una sede que cumpla los requisitos de la WCA y la capacidad del campeonato.\n\n**Pasos:**\n\n1. Busca un lugar adecuado para el número de competidores, zonas y espectadores esperados.\n2. Ten contacto oficial con la sede y deja constancia escrita del acuerdo.\n3. Comenta en esta tarjeta el nombre de la sede, dirección, link de Google Maps, encargado y mobiliario con el que cuenta.\n4. Adjunta el oficio firmado de la sede.",
+      "**Objetivo:** Encontrar una sede que cumpla los requisitos de la WCA y la capacidad del campeonato.\n\n**Pasos:**\n\n1. Busca un lugar adecuado para el número de competidores, zonas y espectadores esperados (referencia: al menos **4 m² por competidor**).\n2. **Consulta a tu delegado antes** de pedir permiso o firmar. El oficio debe firmarlo un adulto.\n3. Ten contacto oficial con la sede y deja constancia escrita del acuerdo (costo, depósito, seguro si aplica, cancelación, montaje/desmontaje).\n4. Comenta en esta tarjeta el nombre de la sede, dirección, link de Google Maps, encargado y mobiliario con el que cuenta.\n5. Adjunta el oficio firmado de la sede.",
     checklist: {
       title: "Requisitos de la sede",
       items: [
+        "Consulté al delegado antes de pedir permiso o firmar",
         "Lugar cerrado",
         "Iluminación suficiente y blanca",
         "Accesible mediante transporte público",
@@ -153,6 +154,9 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
         "Sanitarios con insumos",
         "Sistema de audio",
         "WiFi o acceso a Internet",
+        "Espacio aproximado ≥ 4 m² por competidor",
+        "Costos, depósito, seguro y cancelación revisados con el delegado",
+        "Horarios de montaje y desmontaje acordados",
         "Tener oficio firmado de la sede",
       ],
     },
@@ -168,14 +172,14 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_announce", "logistics"],
     description:
-      "**Objetivo:** Tener un mapeo de la sede con la disposición de todas las áreas.\n\nConsidera:\n\n- Zonas de competencia (principal y silenciosa)\n- Zona de entrega de cubos\n- Zona de mezcla (aislada visualmente)\n- Zona de espera de competidores\n- Zona de espectadores\n- Zona de registro\n- Zona de captura\n- Zona de staff\n- Zona de streaming\n- Zona de patrocinadores y convivencia\n\nSube el mapeo final en JPG o PNG (además del archivo editable) para que todos puedan consultarlo.",
+      "**Objetivo:** Tener un mapeo de la sede con la disposición de todas las áreas cumpliendo la [**WCA Scramble Accountability Policy (WSAP)**](https://documents.worldcubeassociation.org/documents/policies/external/WSAP.pdf).\n\nConsidera:\n\n- Zonas de competencia (principal y silenciosa; mínimo 1.5 m respecto a espectadores)\n- Zona de entrega de cubos\n- Zona de mezcla (barrera visual: no ver cubos mezclados)\n- Zona de espera (espalda a las estaciones si no hay barrera; en finales, aislar a quienes aún no compiten)\n- Zona de espectadores\n- Zona de registro\n- Zona de captura\n- Zona de staff\n- Zona de streaming\n- Zona de patrocinadores y convivencia\n\n**Secreto de mezclas:** En rondas estacionarias coordina con el delegado la supervisión. Todo el equipo debe conocer la WSAP.\n\nSube el mapeo final en JPG o PNG (además del archivo editable) para que todos puedan consultarlo.",
   },
   {
     title: CHAMPIONSHIP_BUDGET_PLAN_CARD_TITLE,
     list: "Por Hacer",
     labels: ["pre_announce", "finance"],
     description:
-      "**Objetivo:** Definir los posibles gastos y prever las fuentes de ingreso (patrocinios, inscripción, etc.).\n\nArma escenarios con distintos números de inscritos y responde:\n\n- ¿Cuál es el número mínimo de competidores para poder llevar a cabo el campeonato?\n- Con ese mínimo, ¿qué costos se cubren?\n- ¿Qué pasa si no se alcanza el mínimo?\n\nSube aquí la hoja de costos y las conclusiones para su aprobación. **No se puede realizar ningún gasto sin la aprobación de un delegado.**",
+      "**Objetivo:** Definir los posibles gastos y prever las fuentes de ingreso (patrocinios, inscripción, etc.).\n\nArma escenarios con distintos números de inscritos y responde:\n\n- ¿Cuál es el número mínimo de competidores para poder llevar a cabo el campeonato?\n- Con ese mínimo, ¿qué costos se cubren?\n- ¿Qué pasa si no se alcanza el mínimo?\n\nSube aquí la hoja de costos y las conclusiones para su aprobación. **No se puede realizar ningún gasto sin la aprobación de un delegado.**\n\n**Ética financiera (Code of Ethics):** No puedes obtener lucro personal por organizar. Una vez anunciada, el equipo debe celebrar aunque haya pérdida; si no se cubre con remanentes previos, el delegado/AMS coordinan con el WCA Financial Committee (WFC).",
   },
   {
     title: "Definir las categorías con costo extra",
@@ -294,7 +298,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["post_announce", "finance", "registration"],
     description:
-      "**Objetivo:** Gestionar las inscripciones y confirmar los pagos.\n\nAntes de aceptar a un competidor, verifica su pago y su WCA ID. Acepta registros únicamente dentro de las fechas publicadas en la WCA.",
+      "**Objetivo:** Gestionar las inscripciones y confirmar los pagos.\n\n**Autorización:** No toques registros en la WCA sin permiso explícito de tu delegado. Procesa pendientes con prontitud. Si el cupo se llena, la lista de espera se acepta en el orden en que se completó el registro (pago incluido).\n\nAntes de aceptar a un competidor, verifica su pago y su WCA ID. Acepta registros únicamente dentro de las fechas publicadas en la WCA.",
   },
   {
     title: "Establecer comunicación clara con posibles competidores",

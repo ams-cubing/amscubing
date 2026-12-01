@@ -13,6 +13,7 @@ import { user } from "./auth";
 export const uploadedFileAppEnum = pgEnum("uploaded_file_app", [
   "blog",
   "boards",
+  "web",
 ]);
 
 /**

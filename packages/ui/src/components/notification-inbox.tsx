@@ -29,7 +29,7 @@ export function NotificationInbox({
   onMarkRead,
   onMarkAllRead,
   onRefresh,
-  refreshIntervalMs = 120_000,
+  refreshIntervalMs = 600_000,
 }: {
   items: NotificationInboxItem[];
   unreadCount: number;

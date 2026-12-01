@@ -9,6 +9,8 @@ import * as schema from "./schema";
 const shared = globalThis as typeof globalThis & {
   amsSql?: ReturnType<typeof postgres>;
 };
-const client = shared.amsSql ?? postgres(process.env.DATABASE_URL!, { max: 5 });
+const client =
+  shared.amsSql ??
+  postgres(process.env.DATABASE_URL!, { max: 1, idle_timeout: 20 });
 if (process.env.NODE_ENV !== "production") shared.amsSql = client;
 export const db = drizzle(client, { schema });

@@ -35,6 +35,7 @@ import {
   equipmentStock,
   equipmentTypes,
 } from "./equipment";
+import { amsFormResponses, amsForms, amsFormVersions } from "./forms";
 import { regions, states } from "./geo";
 import { notifications } from "./notifications";
 
@@ -454,6 +455,54 @@ export const amsCompetitionScaleConfigRelations = relations(
   ({ one }) => ({
     updatedBy: one(user, {
       fields: [amsCompetitionScaleConfig.updatedByUserId],
+      references: [user.id],
+    }),
+  }),
+);
+
+export const amsFormsRelations = relations(amsForms, ({ one, many }) => ({
+  createdBy: one(user, {
+    fields: [amsForms.createdByUserId],
+    references: [user.id],
+  }),
+  publishedVersion: one(amsFormVersions, {
+    fields: [amsForms.publishedVersionId],
+    references: [amsFormVersions.id],
+    relationName: "amsFormPublishedVersion",
+  }),
+  versions: many(amsFormVersions, { relationName: "amsFormVersions" }),
+  responses: many(amsFormResponses),
+}));
+
+export const amsFormVersionsRelations = relations(
+  amsFormVersions,
+  ({ one, many }) => ({
+    form: one(amsForms, {
+      fields: [amsFormVersions.formId],
+      references: [amsForms.id],
+      relationName: "amsFormVersions",
+    }),
+    publishedBy: one(user, {
+      fields: [amsFormVersions.publishedByUserId],
+      references: [user.id],
+    }),
+    responses: many(amsFormResponses),
+  }),
+);
+
+export const amsFormResponsesRelations = relations(
+  amsFormResponses,
+  ({ one }) => ({
+    form: one(amsForms, {
+      fields: [amsFormResponses.formId],
+      references: [amsForms.id],
+    }),
+    version: one(amsFormVersions, {
+      fields: [amsFormResponses.formVersionId],
+      references: [amsFormVersions.id],
+    }),
+    respondent: one(user, {
+      fields: [amsFormResponses.respondentUserId],
       references: [user.id],
     }),
   }),
