@@ -321,6 +321,12 @@ const CARD_FALLBACK_ATTACHMENTS: Record<
   ],
   [BUDGET_PLAN_CARD_TITLE]: [BUDGET_FALLBACK_TUTORIAL],
   [CHAMPIONSHIP_BUDGET_PLAN_CARD_TITLE]: [BUDGET_FALLBACK_TUTORIAL],
+  "Recursos para Organizadores": [
+    {
+      name: "WCA Organizer Handbook",
+      url: "https://documents.worldcubeassociation.org/edudoc/organizer-handbook/organizer-handbook.pdf",
+    },
+  ],
 };
 
 /** Ensures special cards still have their spreadsheet / tutorial fallbacks. */

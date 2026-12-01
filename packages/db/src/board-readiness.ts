@@ -2,9 +2,12 @@ import { eq } from "drizzle-orm";
 
 import {
   APPROVED_LIST_TITLE,
+  ORGANIZER_DUTIES_CARD_TITLE,
+  PRE_VENUE_CONFIRM_COPY,
   VENUE_PERMISSION_CARD_TITLE,
   cardPhase,
   isListTitle,
+  resolvePreVenueConfirmStage,
 } from "./board-readiness-labels";
 import { getTransition, type TransitionId } from "./competition-transitions";
 import { db } from "./index";
@@ -13,11 +16,14 @@ import { boardLists, boards, competitions } from "./schema";
 export {
   APPROVED_LIST_TITLE,
   HECHO_LIST_TITLE,
+  ORGANIZER_DUTIES_CARD_TITLE,
+  PRE_VENUE_CONFIRM_COPY,
   RESOURCES_LIST_TITLE,
   VENUE_PERMISSION_CARD_TITLE,
   cardPhase,
   isListTitle,
   normalizeListTitle,
+  resolvePreVenueConfirmStage,
 } from "./board-readiness-labels";
 
 type PhaseKey =
@@ -195,31 +201,35 @@ export async function evaluateBoardReadiness(
   const postAnnounceReady = allInApprovedList(postAnnounce);
   const postCelebrateReady = allInApprovedList(postCelebrate);
 
-  // Venue confirmation keys off Permiso de sede only (semáforo «Sede confirmada»).
+  // Before venue confirm: Responsabilidades first, then Permiso de sede.
+  const dutiesCards = cardRows.filter((row) =>
+    isListTitle(row.title, ORGANIZER_DUTIES_CARD_TITLE),
+  );
+  const dutiesReady =
+    dutiesCards.length === 0 || allInApprovedList(dutiesCards);
   const venueCards = cardRows.filter((row) =>
     isListTitle(row.title, VENUE_PERMISSION_CARD_TITLE),
   );
   const venueReady = venueCards.length > 0 && allInApprovedList(venueCards);
 
   if (statusPublic === "open" || statusPublic === "reserved") {
-    if (venueReady) {
+    const stage = resolvePreVenueConfirmStage({
+      hasDutiesCard: dutiesCards.length > 0,
+      dutiesReady,
+      hasVenueCard: venueCards.length > 0,
+      venueReady,
+    });
+    if (stage) {
+      const copy = PRE_VENUE_CONFIRM_COPY[stage];
+      const stageCards =
+        stage === "duties_pending" ? dutiesCards : venueCards;
       suggestion = buildSuggestion(
         "confirm_venue",
-        venueCards,
-        "Sede confirmada",
-        "La tarjeta Permiso de sede está aprobada. Puedes marcar la sede como confirmada.",
+        stageCards,
+        copy.label,
+        copy.description,
         "apply_status",
-        true,
-        "confirm_venue",
-      );
-    } else if (venueCards.length > 0) {
-      suggestion = buildSuggestion(
-        "confirm_venue",
-        venueCards,
-        "Permiso de sede pendiente",
-        "Aprueba la tarjeta Permiso de sede para confirmar la sede.",
-        "apply_status",
-        false,
+        copy.readyToApply,
         "confirm_venue",
       );
     }

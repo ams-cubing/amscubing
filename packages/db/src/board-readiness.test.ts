@@ -2,16 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   COMPETITION_BOARD_TEMPLATE,
+  ORGANIZER_DUTIES_CARD_TITLE,
   VENUE_PERMISSION_CARD_TITLE,
 } from "./data/ams-board-template";
 import { CHAMPIONSHIP_BOARD_TEMPLATE } from "./data/ams-championship-template";
 import {
   APPROVED_LIST_TITLE,
   HECHO_LIST_TITLE,
+  ORGANIZER_DUTIES_CARD_TITLE as DUTIES_TITLE_EXPORT,
+  PRE_VENUE_CONFIRM_COPY,
   RESOURCES_LIST_TITLE,
   cardPhase,
   isListTitle,
   normalizeListTitle,
+  resolvePreVenueConfirmStage,
 } from "./board-readiness-labels";
 
 describe("list title helpers", () => {
@@ -49,6 +53,73 @@ describe("venue permission card", () => {
     expect(isListTitle("permiso de sede", VENUE_PERMISSION_CARD_TITLE)).toBe(
       true,
     );
+  });
+});
+
+describe("organizer duties card", () => {
+  it("is present in both templates and re-exported for readiness", () => {
+    expect(DUTIES_TITLE_EXPORT).toBe(ORGANIZER_DUTIES_CARD_TITLE);
+    expect(
+      COMPETITION_BOARD_TEMPLATE.cards.some(
+        (card) => card.title === ORGANIZER_DUTIES_CARD_TITLE,
+      ),
+    ).toBe(true);
+    expect(
+      CHAMPIONSHIP_BOARD_TEMPLATE.cards.some(
+        (card) => card.title === ORGANIZER_DUTIES_CARD_TITLE,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("resolvePreVenueConfirmStage", () => {
+  it("requires Responsabilidades before Permiso de sede", () => {
+    expect(
+      resolvePreVenueConfirmStage({
+        hasDutiesCard: true,
+        dutiesReady: false,
+        hasVenueCard: true,
+        venueReady: false,
+      }),
+    ).toBe("duties_pending");
+    expect(PRE_VENUE_CONFIRM_COPY.duties_pending.label).toBe(
+      "Responsabilidades pendientes",
+    );
+    expect(PRE_VENUE_CONFIRM_COPY.duties_pending.readyToApply).toBe(false);
+  });
+
+  it("shows Permiso de sede after duties are approved", () => {
+    expect(
+      resolvePreVenueConfirmStage({
+        hasDutiesCard: true,
+        dutiesReady: true,
+        hasVenueCard: true,
+        venueReady: false,
+      }),
+    ).toBe("venue_pending");
+  });
+
+  it("is ready to confirm venue when duties and permiso are approved", () => {
+    expect(
+      resolvePreVenueConfirmStage({
+        hasDutiesCard: true,
+        dutiesReady: true,
+        hasVenueCard: true,
+        venueReady: true,
+      }),
+    ).toBe("venue_ready");
+    expect(PRE_VENUE_CONFIRM_COPY.venue_ready.readyToApply).toBe(true);
+  });
+
+  it("skips duties when the card is absent", () => {
+    expect(
+      resolvePreVenueConfirmStage({
+        hasDutiesCard: false,
+        dutiesReady: true,
+        hasVenueCard: true,
+        venueReady: false,
+      }),
+    ).toBe("venue_pending");
   });
 });
 
