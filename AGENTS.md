@@ -51,7 +51,7 @@ Las apps corren con cuotas limitadas de Vercel (CDN Requests, Fluid Active CPU, 
 
 - Sesión en cookie: `packages/auth/src/auth.ts` activa `session.cookieCache` (2 h, JWE), así que `getSession` no consulta Postgres en cada página. Cambios de rol, revocaciones o reset de contraseña tardan hasta 2 h en reflejarse en checks normales; los checks que dan acceso privilegiado (`requireDelegate`, `requireEditorOrDelegate`, `getAdminAccess`, guard del panel de calendar) pasan `query: { disableCookieCache: true }`. Para invalidar todas las sesiones en caché, sube `cookieCache.version`. No uses `refreshCache` (Better Auth lo ignora con base de datos).
 - Cliente de auth sin `refetchOnWindowFocus`, y `/get-session` excluido del rate limit en BD de Better Auth.
-- Nada de polling en pestañas ocultas: la bandeja de notificaciones refresca cada 2 min solo si la pestaña está visible, al volver a ella o al abrirla. Cualquier polling nuevo debe seguir esa regla.
+- Nada de polling en pestañas ocultas: la bandeja de notificaciones refresca cada 10 min solo si la pestaña está visible, al volver a ella o al abrirla. Cualquier polling nuevo debe seguir esa regla.
 - Prefetch: `partialPrefetching: false` en todas las apps y `prefetch={false}` en todo `<Link>` con `href` dinámico (template literal). La regla `no-restricted-syntax` de `@workspace/eslint-config/next-js` lo marca; usa `prefetch="auto"` solo en navegación corta donde el cambio instantáneo importe.
 - Imágenes: `images.unoptimized: true` en todas las apps para no gastar Image Optimization.
 - Cachés públicas largas (`"use cache"` con `cacheLife("hours")` o más) y `cacheTag`; calendar no puede invalidar la caché de web, así que una competencia recién anunciada aparece en la web en ~1 h.
