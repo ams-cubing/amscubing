@@ -3,10 +3,18 @@ import { describe, expect, it } from "vitest";
 import {
   countPayingCompetitors,
   duesCents,
+  duesSystemLabel,
   stripeFeeCents,
   summarizeBudgetLines,
+  systemDuesAmountCents,
 } from "./budget";
-import { parseMxnToCents, resolveLineTotalCents } from "./budget-labels";
+import {
+  ALWAYS_SYSTEM_FEE_CATEGORIES,
+  parseMxnToCents,
+  resolveLineTotalCents,
+  STRIPE_FEE_CATEGORY,
+  SYSTEM_FEE_CATEGORIES,
+} from "./budget-labels";
 
 describe("summarizeBudgetLines", () => {
   it("computes nets and break-even from fee", () => {
@@ -86,6 +94,42 @@ describe("stripeFeeCents", () => {
     const charges = 80 + refunded;
     expect(stripeFeeCents(gross, charges)).toBe(
       Math.round((gross * 360) / 10_000) + 300 * charges,
+    );
+  });
+});
+
+describe("system fee categories", () => {
+  it("keeps Stripe out of always-on dues categories", () => {
+    expect(ALWAYS_SYSTEM_FEE_CATEGORIES).toEqual(["cuota_wca", "cuota_ams"]);
+    expect(SYSTEM_FEE_CATEGORIES).toContain(STRIPE_FEE_CATEGORY);
+    expect(ALWAYS_SYSTEM_FEE_CATEGORIES).not.toContain(STRIPE_FEE_CATEGORY);
+  });
+});
+
+describe("systemDuesAmountCents / duesSystemLabel", () => {
+  it("zeros waived WCA/AMS dues independently of fee math", () => {
+    expect(
+      systemDuesAmountCents({
+        waived: false,
+        feePerCompetitorCents: 300_00,
+        count: 40,
+      }),
+    ).toBe(duesCents(300_00, 40));
+    expect(
+      systemDuesAmountCents({
+        waived: true,
+        feePerCompetitorCents: 300_00,
+        count: 40,
+      }),
+    ).toBe(0);
+  });
+
+  it("marks waived labels", () => {
+    expect(duesSystemLabel("cuota_wca", false)).toBe(
+      "Cuota WCA (máx. 5% / $10)",
+    );
+    expect(duesSystemLabel("cuota_ams", true)).toBe(
+      "Cuota AMS (máx. 5% / $10) (condonada)",
     );
   });
 });

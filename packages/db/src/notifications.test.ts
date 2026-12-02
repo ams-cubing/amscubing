@@ -16,6 +16,7 @@ vi.mock("./index", () => ({
 
 import {
   budgetSubmittedNotificationRow,
+  countUnreadNotificationsByBoard,
   countUnreadNotificationsByCard,
   equipmentConfirmedNotificationRow,
   equipmentNotificationRow,
@@ -219,6 +220,33 @@ describe("countUnreadNotificationsByCard", () => {
     await expect(countUnreadNotificationsByCard("user-1", 10)).resolves.toEqual(
       { 7: 2, 11: 1 },
     );
+
+    expect(dbMocks.select).toHaveBeenCalled();
+    expect(from).toHaveBeenCalled();
+    expect(where).toHaveBeenCalled();
+    expect(groupBy).toHaveBeenCalled();
+  });
+});
+
+describe("countUnreadNotificationsByBoard", () => {
+  beforeEach(() => {
+    dbMocks.select.mockReset();
+    dbMocks.update.mockReset();
+  });
+
+  it("groups unread counts by board id", async () => {
+    const groupBy = vi.fn().mockResolvedValue([
+      { boardId: 24, value: 3 },
+      { boardId: 25, value: 1 },
+    ]);
+    const where = vi.fn().mockReturnValue({ groupBy });
+    const from = vi.fn().mockReturnValue({ where });
+    dbMocks.select.mockReturnValue({ from });
+
+    await expect(countUnreadNotificationsByBoard("user-1")).resolves.toEqual({
+      24: 3,
+      25: 1,
+    });
 
     expect(dbMocks.select).toHaveBeenCalled();
     expect(from).toHaveBeenCalled();

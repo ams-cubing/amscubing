@@ -3,6 +3,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { db } from "./index";
 import {
   ACTUALS_EDITABLE_STATUSES,
+  ALWAYS_SYSTEM_FEE_CATEGORIES,
   BUDGET_LINE_CATEGORY_LABELS,
   DEFAULT_EXPENSE_CATEGORIES,
   FEE_FLOOR_CENTS_PER_COMPETITOR,
@@ -10,9 +11,9 @@ import {
   PAYING_COUNT_SYNC_STATUSES,
   PLAN_EDITABLE_STATUSES,
   resolveLineTotalCents,
+  STRIPE_FEE_CATEGORY,
   STRIPE_FIXED_CENTS,
   STRIPE_RATE_BPS,
-  SYSTEM_FEE_CATEGORIES,
   type BudgetLineCategory,
   type BudgetReceiptStatus,
   type BudgetSpendStatus,
@@ -216,6 +217,7 @@ export async function refreshBudgetUsesStripeFromWca(
       .update(competitionBudgets)
       .set({
         usesStripe,
+        usesStripeFromWca: true,
         ...(payingCompetitorCount != null ? { payingCompetitorCount } : {}),
         updatedAt: new Date(),
       })
@@ -230,15 +232,51 @@ export async function refreshBudgetUsesStripeFromWca(
   }
 }
 
-/** Set Stripe flag without fetching (e.g. after a boards WCA prefill). */
+/**
+ * Set Stripe flag. Pass `fromWca: true` after a successful WCA read/prefill;
+ * manual toggles leave `usesStripeFromWca` false so editors can change it
+ * until WCA reports.
+ */
 export async function setBudgetUsesStripe(
   dbx: DbOrTx,
   competitionId: number,
   usesStripe: boolean,
+  opts?: { fromWca?: boolean },
 ) {
+  const fromWca = opts?.fromWca === true;
   await dbx
     .update(competitionBudgets)
-    .set({ usesStripe, updatedAt: new Date() })
+    .set({
+      usesStripe,
+      usesStripeFromWca: fromWca,
+      updatedAt: new Date(),
+    })
+    .where(eq(competitionBudgets.competitionId, competitionId));
+}
+
+/** Delegate-only: waive or restore WCA/AMS dues for a competition. */
+export async function setBudgetWaiveDues(
+  dbx: DbOrTx,
+  competitionId: number,
+  input: { waiveWcaDues?: boolean; waiveAmsDues?: boolean },
+) {
+  const budget = await dbx.query.competitionBudgets.findFirst({
+    where: eq(competitionBudgets.competitionId, competitionId),
+    columns: { status: true, waiveWcaDues: true, waiveAmsDues: true },
+  });
+  if (!budget) throw new BudgetError("Presupuesto no encontrado");
+  if (budget.status === "closed") {
+    throw new BudgetError("El presupuesto ya está cerrado");
+  }
+
+  const next = {
+    waiveWcaDues: input.waiveWcaDues ?? budget.waiveWcaDues,
+    waiveAmsDues: input.waiveAmsDues ?? budget.waiveAmsDues,
+  };
+
+  await dbx
+    .update(competitionBudgets)
+    .set({ ...next, updatedAt: new Date() })
     .where(eq(competitionBudgets.competitionId, competitionId));
 }
 
@@ -325,7 +363,7 @@ async function loadSponsors(dbx: DbOrTx, competitionId: number) {
     .orderBy(asc(competitionSponsors.name));
 }
 
-function seedLineRows(budgetId: number) {
+function seedLineRows(budgetId: number, usesStripe: boolean) {
   const rows: (typeof competitionBudgetLines.$inferInsert)[] = [];
   let sortOrder = 0;
   for (const category of DEFAULT_EXPENSE_CATEGORIES) {
@@ -339,12 +377,23 @@ function seedLineRows(budgetId: number) {
       sortOrder: sortOrder++,
     });
   }
-  for (const category of SYSTEM_FEE_CATEGORIES) {
+  for (const category of ALWAYS_SYSTEM_FEE_CATEGORIES) {
     rows.push({
       budgetId,
       kind: "expense",
       category,
       label: BUDGET_LINE_CATEGORY_LABELS[category],
+      expectedCents: 0,
+      isSystem: true,
+      sortOrder: sortOrder++,
+    });
+  }
+  if (usesStripe) {
+    rows.push({
+      budgetId,
+      kind: "expense",
+      category: STRIPE_FEE_CATEGORY,
+      label: BUDGET_LINE_CATEGORY_LABELS.comision_stripe,
       expectedCents: 0,
       isSystem: true,
       sortOrder: sortOrder++,
@@ -362,10 +411,29 @@ function seedLineRows(budgetId: number) {
   return rows;
 }
 
-/** Insert any missing system fee / inscription lines (e.g. comision_stripe backfill). */
+export function duesSystemLabel(
+  category: "cuota_wca" | "cuota_ams",
+  waived: boolean,
+) {
+  const base = BUDGET_LINE_CATEGORY_LABELS[category];
+  return waived ? `${base} (condonada)` : base;
+}
+
+/** Amount for a WCA/AMS system line after optional delegate waiver. */
+export function systemDuesAmountCents(opts: {
+  waived: boolean;
+  feePerCompetitorCents: number;
+  count: number;
+}) {
+  return opts.waived
+    ? 0
+    : duesCents(opts.feePerCompetitorCents, opts.count);
+}
+
+/** Insert missing always-on system lines; add/remove Stripe line from usesStripe. */
 async function ensureMissingSystemLines(
   dbx: DbOrTx,
-  budgetId: number,
+  budget: CompetitionBudget,
   lines: CompetitionBudgetLine[],
 ) {
   const present = new Set(
@@ -375,10 +443,10 @@ async function ensureMissingSystemLines(
   const toInsert: (typeof competitionBudgetLines.$inferInsert)[] = [];
   let sortOrder = maxSort + 1;
 
-  for (const category of SYSTEM_FEE_CATEGORIES) {
+  for (const category of ALWAYS_SYSTEM_FEE_CATEGORIES) {
     if (present.has(category)) continue;
     toInsert.push({
-      budgetId,
+      budgetId: budget.id,
       kind: "expense",
       category,
       label: BUDGET_LINE_CATEGORY_LABELS[category],
@@ -387,9 +455,20 @@ async function ensureMissingSystemLines(
       sortOrder: sortOrder++,
     });
   }
+  if (budget.usesStripe && !present.has(STRIPE_FEE_CATEGORY)) {
+    toInsert.push({
+      budgetId: budget.id,
+      kind: "expense",
+      category: STRIPE_FEE_CATEGORY,
+      label: BUDGET_LINE_CATEGORY_LABELS.comision_stripe,
+      expectedCents: 0,
+      isSystem: true,
+      sortOrder: sortOrder++,
+    });
+  }
   if (!present.has("inscripciones")) {
     toInsert.push({
-      budgetId,
+      budgetId: budget.id,
       kind: "income",
       category: "inscripciones",
       label: BUDGET_LINE_CATEGORY_LABELS.inscripciones,
@@ -398,9 +477,29 @@ async function ensureMissingSystemLines(
       sortOrder: sortOrder++,
     });
   }
-  if (toInsert.length === 0) return lines;
-  await dbx.insert(competitionBudgetLines).values(toInsert);
-  return loadLines(dbx, budgetId);
+
+  let nextLines = lines;
+  if (toInsert.length > 0) {
+    await dbx.insert(competitionBudgetLines).values(toInsert);
+    nextLines = await loadLines(dbx, budget.id);
+  }
+
+  if (!budget.usesStripe) {
+    const stripeLines = nextLines.filter(
+      (line) => line.isSystem && line.category === STRIPE_FEE_CATEGORY,
+    );
+    if (stripeLines.length > 0) {
+      await dbx.delete(competitionBudgetLines).where(
+        inArray(
+          competitionBudgetLines.id,
+          stripeLines.map((line) => line.id),
+        ),
+      );
+      nextLines = await loadLines(dbx, budget.id);
+    }
+  }
+
+  return nextLines;
 }
 
 async function syncSystemLines(
@@ -422,9 +521,6 @@ async function syncSystemLines(
   const stripeGrossActual =
     registrationActual + refundedCharges * fee;
 
-  const duesExpected = duesCents(fee, planCount);
-  // Per-competitor dues from fee × paying (not % of revenue — donations stay out).
-  const duesActual = duesCents(fee, actualPaying);
   const stripeExpected = budget.usesStripe
     ? stripeFeeCents(registrationExpected, planCount)
     : 0;
@@ -436,13 +532,27 @@ async function syncSystemLines(
   for (const line of lines) {
     if (!line.isSystem) continue;
     if (line.category === "cuota_wca" || line.category === "cuota_ams") {
+      const waived =
+        line.category === "cuota_wca"
+          ? budget.waiveWcaDues
+          : budget.waiveAmsDues;
       updates.push(
         dbx
           .update(competitionBudgetLines)
           .set({
-            label: BUDGET_LINE_CATEGORY_LABELS[line.category],
-            expectedCents: duesExpected,
-            actualCents: hasActualRevenue ? duesActual : null,
+            label: duesSystemLabel(line.category, waived),
+            expectedCents: systemDuesAmountCents({
+              waived,
+              feePerCompetitorCents: fee,
+              count: planCount,
+            }),
+            actualCents: hasActualRevenue
+              ? systemDuesAmountCents({
+                  waived,
+                  feePerCompetitorCents: fee,
+                  count: actualPaying,
+                })
+              : null,
             updatedAt: new Date(),
           })
           .where(eq(competitionBudgetLines.id, line.id)),
@@ -499,7 +609,9 @@ export async function ensureCompetitionBudget(
       })
       .returning();
     budget = created!;
-    await dbx.insert(competitionBudgetLines).values(seedLineRows(budget.id));
+    await dbx
+      .insert(competitionBudgetLines)
+      .values(seedLineRows(budget.id, budget.usesStripe));
   }
 
   const syncPayingCount = PAYING_COUNT_SYNC_STATUSES.includes(budget.status);
@@ -510,6 +622,7 @@ export async function ensureCompetitionBudget(
     budget = {
       ...budget,
       usesStripe: refreshed.usesStripe,
+      usesStripeFromWca: true,
       ...(refreshed.payingCompetitorCount != null
         ? { payingCompetitorCount: refreshed.payingCompetitorCount }
         : {}),
@@ -517,7 +630,7 @@ export async function ensureCompetitionBudget(
   }
 
   let lines = await loadLines(dbx, budget.id);
-  lines = await ensureMissingSystemLines(dbx, budget.id, lines);
+  lines = await ensureMissingSystemLines(dbx, budget, lines);
   await syncSystemLines(dbx, budget, lines);
   lines = await loadLines(dbx, budget.id);
   const sponsors = await loadSponsors(dbx, competitionId);

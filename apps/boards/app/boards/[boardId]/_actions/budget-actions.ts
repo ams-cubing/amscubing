@@ -10,6 +10,7 @@ import {
   removeCompetitionSponsor,
   setBudgetPayingCompetitorCount,
   setBudgetUsesStripe,
+  setBudgetWaiveDues,
   submitBudgetStage,
   updateBudgetActuals,
   updateBudgetPlan,
@@ -26,7 +27,10 @@ import { boards, competitions } from "@workspace/db/schema";
 import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
-import { requireSessionOrUnauthorized } from "@/lib/session";
+import {
+  requireDelegate,
+  requireSessionOrUnauthorized,
+} from "@/lib/session";
 import { getCalendarUrl } from "@/lib/urls";
 import {
   fetchWcaRegistrationRevenueEstimate,
@@ -410,6 +414,7 @@ export async function estimateRegistrationRevenueFromWca(input: {
       db,
       competitionId,
       result.estimate.usesPaymentIntegrations,
+      { fromWca: true },
     );
     await setBudgetPayingCompetitorCount(
       db,
@@ -420,6 +425,138 @@ export async function estimateRegistrationRevenueFromWca(input: {
     await ensureCompetitionBudget(db, competitionId);
   }
   return result;
+}
+
+const usesStripeSchema = cardSchema.extend({
+  usesStripe: z.boolean(),
+});
+
+export async function setBudgetUsesStripeFromCard(
+  raw: z.input<typeof usesStripeSchema>,
+): Promise<BudgetMutationResult> {
+  const parsed = usesStripeSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa la opción de Stripe" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  if (!(await rateLimit(actor.id))) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de seguir editando el presupuesto",
+    };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    "plan",
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    const before = await ensureCompetitionBudget(db, competitionId);
+    if (before.budget.usesStripeFromWca) {
+      return {
+        ok: false,
+        message: "Stripe ya viene de la WCA y no se puede cambiar a mano",
+      };
+    }
+    if (
+      before.budget.status !== "draft" &&
+      before.budget.status !== "plan_submitted"
+    ) {
+      return {
+        ok: false,
+        message: "El presupuesto ya no se puede editar en esta etapa",
+      };
+    }
+    await setBudgetUsesStripe(db, competitionId, input.usesStripe);
+    const data = await ensureCompetitionBudget(db, competitionId);
+    return {
+      ok: true,
+      message: input.usesStripe
+        ? "Comisión Stripe incluida en el presupuesto"
+        : "Comisión Stripe quitada del presupuesto",
+      data,
+    };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.uses_stripe_failed", { error, competitionId });
+    return { ok: false, message: "No se pudo actualizar Stripe" };
+  }
+}
+
+const waiveDuesSchema = cardSchema.extend({
+  waiveWcaDues: z.boolean().optional(),
+  waiveAmsDues: z.boolean().optional(),
+});
+
+export async function setBudgetWaiveDuesFromCard(
+  raw: z.input<typeof waiveDuesSchema>,
+): Promise<BudgetMutationResult> {
+  const parsed = waiveDuesSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa la condonación de cuotas" };
+  }
+  const input = parsed.data;
+  const delegate = await requireDelegate();
+  if (!delegate.ok) {
+    return { ok: false, message: delegate.message };
+  }
+  if (!(await canAccessBoard(delegate.session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  if (!(await rateLimit(delegate.session.user.id))) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de seguir editando el presupuesto",
+    };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["plan", "mid", "final"],
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    await setBudgetWaiveDues(db, competitionId, {
+      waiveWcaDues: input.waiveWcaDues,
+      waiveAmsDues: input.waiveAmsDues,
+    });
+    const data = await ensureCompetitionBudget(db, competitionId);
+    return {
+      ok: true,
+      message: "Condonación de cuotas actualizada",
+      data,
+    };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.waive_dues_failed", { error, competitionId });
+    return { ok: false, message: "No se pudo actualizar la condonación" };
+  }
 }
 
 const sponsorSchema = cardSchema.extend({

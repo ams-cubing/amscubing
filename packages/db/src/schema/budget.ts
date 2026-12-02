@@ -79,10 +79,19 @@ export const competitionBudgets = pgTable("competition_budget", {
     .default(0),
   registrationRevenueCents: integer("registration_revenue_cents"),
   /**
-   * From WCA `using_payment_integrations?` (treated as Stripe for MX budgets).
-   * Drives the Comisión Stripe system line.
+   * Effective Stripe flag (manual before WCA publish, then WCA
+   * `using_payment_integrations?`). Drives the Comisión Stripe system line.
    */
   usesStripe: boolean("uses_stripe").notNull().default(false),
+  /**
+   * True after a successful WCA refresh/prefill wrote `uses_stripe`.
+   * When false, plan editors may toggle Stripe manually.
+   */
+  usesStripeFromWca: boolean("uses_stripe_from_wca").notNull().default(false),
+  /** Delegate waived WCA dues for this competition (system line stays at $0). */
+  waiveWcaDues: boolean("waive_wca_dues").notNull().default(false),
+  /** Delegate waived AMS dues for this competition (system line stays at $0). */
+  waiveAmsDues: boolean("waive_ams_dues").notNull().default(false),
   /** Accepted competing registrations excluding free staff (from public WCIF). */
   payingCompetitorCount: integer("paying_competitor_count"),
   /**

@@ -791,6 +791,23 @@ export async function isCompetitionOrganizer(
   return Boolean(row);
 }
 
+export async function isAcceptedCompetitionDelegate(
+  dbOrTx: DbOrTx,
+  competitionId: number,
+  wcaId: string | null | undefined,
+) {
+  if (!wcaId) return false;
+  const row = await dbOrTx.query.competitionDelegates.findFirst({
+    where: and(
+      eq(competitionDelegates.competitionId, competitionId),
+      eq(competitionDelegates.delegateWcaId, wcaId),
+      eq(competitionDelegates.status, "accepted"),
+    ),
+    columns: { delegateWcaId: true },
+  });
+  return Boolean(row);
+}
+
 export async function hasRecentNotificationForKind(
   dbOrTx: DbOrTx,
   input: {
@@ -892,6 +909,34 @@ export async function countUnreadNotificationsByCard(
   for (const row of rows) {
     if (row.cardId != null) {
       result[row.cardId] = Number(row.value);
+    }
+  }
+  return result;
+}
+
+export async function countUnreadNotificationsByBoard(
+  userId: string,
+): Promise<Record<number, number>> {
+  const boardIdExpr = sql<number>`(${notifications.payload}->>'boardId')::int`;
+  const rows = await db
+    .select({
+      boardId: boardIdExpr,
+      value: count(),
+    })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.recipientId, userId),
+        isNull(notifications.readAt),
+        sql`${notifications.payload}->>'boardId' is not null`,
+      ),
+    )
+    .groupBy(boardIdExpr);
+
+  const result: Record<number, number> = {};
+  for (const row of rows) {
+    if (row.boardId != null) {
+      result[row.boardId] = Number(row.value);
     }
   }
   return result;

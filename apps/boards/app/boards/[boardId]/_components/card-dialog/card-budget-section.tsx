@@ -25,6 +25,7 @@ import {
 import { BUDGET_FALLBACK_TUTORIAL } from "@workspace/db/data/ams-board-template";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
@@ -37,6 +38,8 @@ import {
   loadBudgetCard,
   saveBudgetActualsFromCard,
   saveBudgetPlanFromCard,
+  setBudgetUsesStripeFromCard,
+  setBudgetWaiveDuesFromCard,
   type BudgetCardData,
 } from "../../_actions/budget-actions";
 import type { BudgetCardMode } from "../../_lib/budget-cards";
@@ -99,6 +102,82 @@ function totalFromQtyUnit(
     };
   }
   return { cents: parseMxnToCents(fallbackRaw || "0"), drivenByQty: false };
+}
+
+function WaiveDuesControls({
+  boardId,
+  cardId,
+  waiveWcaDues,
+  waiveAmsDues,
+  pending,
+  startTransition,
+  onApplied,
+}: {
+  boardId: number;
+  cardId: number;
+  waiveWcaDues: boolean;
+  waiveAmsDues: boolean;
+  pending: boolean;
+  startTransition: (fn: () => void) => void;
+  onApplied: (data: BudgetCardData | null) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="text-muted-foreground text-xs font-medium">
+        Condonación (solo delegados)
+      </p>
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={`budget-waive-wca-${cardId}`}
+          checked={waiveWcaDues}
+          disabled={pending}
+          onCheckedChange={(checked) => {
+            startTransition(async () => {
+              const result = await setBudgetWaiveDuesFromCard({
+                boardId,
+                cardId,
+                waiveWcaDues: checked === true,
+              });
+              if (result.ok) {
+                onApplied(result.data);
+                toast.success(result.message);
+              } else {
+                toast.error(result.message);
+              }
+            });
+          }}
+        />
+        <Label htmlFor={`budget-waive-wca-${cardId}`}>
+          Condonar cuota WCA
+        </Label>
+      </div>
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={`budget-waive-ams-${cardId}`}
+          checked={waiveAmsDues}
+          disabled={pending}
+          onCheckedChange={(checked) => {
+            startTransition(async () => {
+              const result = await setBudgetWaiveDuesFromCard({
+                boardId,
+                cardId,
+                waiveAmsDues: checked === true,
+              });
+              if (result.ok) {
+                onApplied(result.data);
+                toast.success(result.message);
+              } else {
+                toast.error(result.message);
+              }
+            });
+          }}
+        />
+        <Label htmlFor={`budget-waive-ams-${cardId}`}>
+          Condonar cuota AMS
+        </Label>
+      </div>
+    </div>
+  );
 }
 
 export function CardBudgetSection({
@@ -252,6 +331,9 @@ export function CardBudgetSection({
     !readOnly &&
     (data.budget.status === "plan_approved" ||
       data.budget.status === "mid_approved");
+  const canToggleStripe =
+    canEditPlan && !data.budget.usesStripeFromWca;
+  const canWaiveDues = isDelegate && !readOnly && data.budget.status !== "closed";
 
   const planDirty =
     data.budget.status === "plan_submitted" &&
@@ -550,6 +632,55 @@ export function CardBudgetSection({
                 inputMode="numeric"
               />
             </div>
+          </div>
+
+          <div className="space-y-2 rounded-md border p-3">
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="budget-uses-stripe"
+                checked={data.budget.usesStripe}
+                disabled={!canToggleStripe || pending}
+                onCheckedChange={(checked) => {
+                  if (!canToggleStripe) return;
+                  startTransition(async () => {
+                    const result = await setBudgetUsesStripeFromCard({
+                      boardId: board.id,
+                      cardId,
+                      usesStripe: checked === true,
+                    });
+                    if (result.ok) {
+                      apply(result.data);
+                      toast.success(result.message);
+                    } else {
+                      toast.error(result.message);
+                    }
+                  });
+                }}
+              />
+              <div className="space-y-0.5">
+                <Label htmlFor="budget-uses-stripe" className="font-medium">
+                  Usa Stripe / pagos WCA
+                </Label>
+                <p className="text-muted-foreground text-xs">
+                  {data.budget.usesStripeFromWca
+                    ? "Según la WCA: la comisión Stripe se calcula automáticamente."
+                    : "Actívalo si cobrarán con pagos de la WCA (Stripe). Antes de publicar en la WCA puedes cambiarlo a mano."}
+                </p>
+              </div>
+            </div>
+            {canWaiveDues ? (
+              <div className="border-t pt-2">
+                <WaiveDuesControls
+                  boardId={board.id}
+                  cardId={cardId}
+                  waiveWcaDues={data.budget.waiveWcaDues}
+                  waiveAmsDues={data.budget.waiveAmsDues}
+                  pending={pending}
+                  startTransition={startTransition}
+                  onApplied={apply}
+                />
+              </div>
+            ) : null}
           </div>
 
           <ul className="space-y-2">
@@ -893,6 +1024,19 @@ export function CardBudgetSection({
                 Prefija cuota × inscritos que pagan (excl. delegados/organizadores).
                 Suma donaciones a mano si hubo. Luego puedes editar el monto.
               </p>
+            ) : null}
+            {canWaiveDues ? (
+              <div className="rounded-md border p-3">
+                <WaiveDuesControls
+                  boardId={board.id}
+                  cardId={cardId}
+                  waiveWcaDues={data.budget.waiveWcaDues}
+                  waiveAmsDues={data.budget.waiveAmsDues}
+                  pending={pending}
+                  startTransition={startTransition}
+                  onApplied={apply}
+                />
+              </div>
             ) : null}
             {data.budget.usesStripe ? (
               <div className="space-y-1">
