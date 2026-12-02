@@ -50,6 +50,7 @@
     "db:import-equipment": "tsx src/import-equipment.ts",
     "db:import-mx": "tsx src/import-mx-competitions.ts",
     "db:import-trello": "tsx src/import-trello-board.ts",
+    "db:backfill-board-member-organizers": "tsx src/backfill-board-member-organizers.ts",
     "db:studio": "drizzle-kit studio",
     "db:push": "drizzle-kit push",
     "db:pull": "drizzle-kit pull",

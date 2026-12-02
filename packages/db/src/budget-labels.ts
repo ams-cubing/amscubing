@@ -80,10 +80,17 @@ export const DEFAULT_EXPENSE_CATEGORIES: readonly BudgetLineCategory[] = [
   "papeleria",
 ];
 
-export const SYSTEM_FEE_CATEGORIES: readonly BudgetLineCategory[] = [
+/** Always-on system fee lines (Stripe is conditional on usesStripe). */
+export const ALWAYS_SYSTEM_FEE_CATEGORIES: readonly BudgetLineCategory[] = [
   "cuota_wca",
   "cuota_ams",
-  "comision_stripe",
+];
+
+export const STRIPE_FEE_CATEGORY: BudgetLineCategory = "comision_stripe";
+
+export const SYSTEM_FEE_CATEGORIES: readonly BudgetLineCategory[] = [
+  ...ALWAYS_SYSTEM_FEE_CATEGORIES,
+  STRIPE_FEE_CATEGORY,
 ];
 
 export const FEE_RATE_BPS = 500; // 5%

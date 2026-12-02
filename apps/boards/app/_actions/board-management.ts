@@ -15,8 +15,15 @@ import {
   formatNotificationTitle,
   hrefForNotification,
   insertNotifications,
+  isCompetitionOrganizer,
 } from "@workspace/db/notifications";
-import { boardInvites, boardMembers, boards } from "@workspace/db/schema";
+import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
+import {
+  boardInvites,
+  boardMembers,
+  boards,
+  competitionOrganizers,
+} from "@workspace/db/schema";
 
 import { requireDelegate, requireSessionOrUnauthorized } from "@/lib/session";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
@@ -243,14 +250,53 @@ export async function removeBoardMember(input: {
 }) {
   await requireDelegateUser();
 
-  await db
-    .delete(boardMembers)
-    .where(
-      and(
-        eq(boardMembers.boardId, input.boardId),
-        eq(boardMembers.userId, input.userId),
+  const board = await db.query.boards.findFirst({
+    where: eq(boards.id, input.boardId),
+    columns: { id: true, competitionId: true },
+  });
+  if (!board) {
+    throw new Error("Tablero no encontrado");
+  }
+
+  const competitionId = board.competitionId;
+  if (competitionId != null) {
+    const organizer = await db.query.competitionOrganizers.findFirst({
+      where: and(
+        eq(competitionOrganizers.competitionId, competitionId),
+        eq(competitionOrganizers.organizerUserId, input.userId),
       ),
-    );
+      columns: { isPrimary: true },
+    });
+    if (organizer?.isPrimary) {
+      throw new Error(
+        "No se puede quitar al organizador principal desde el tablero; edítalo en el panel del calendario",
+      );
+    }
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(boardMembers)
+      .where(
+        and(
+          eq(boardMembers.boardId, input.boardId),
+          eq(boardMembers.userId, input.userId),
+        ),
+      );
+
+    if (competitionId != null) {
+      await tx
+        .delete(competitionOrganizers)
+        .where(
+          and(
+            eq(competitionOrganizers.competitionId, competitionId),
+            eq(competitionOrganizers.organizerUserId, input.userId),
+            eq(competitionOrganizers.isPrimary, false),
+          ),
+        );
+      await syncOrganizerDutiesChecklist(tx, competitionId);
+    }
+  });
 
   revalidatePath(`/boards/${input.boardId}`);
 }
@@ -285,41 +331,61 @@ export async function acceptBoardInvite(token: string) {
     throw new Error("Invitación no válida");
   }
 
-  const [inserted] = await db
-    .insert(boardMembers)
-    .values({
-      boardId: invite.boardId,
-      userId: currentUser.id,
-    })
-    .onConflictDoNothing()
-    .returning();
+  const competitionId = invite.board.competitionId;
 
-  if (inserted) {
-    await insertNotifications(db, [
-      {
-        recipientId: invite.createdByUserId,
-        actorId: currentUser.id,
-        type: "board_member_joined",
-        title: formatNotificationTitle("board_member_joined", {
-          actorName: currentUser.name,
-          boardName: invite.board.name,
-        }),
-        href: hrefForNotification("board_member_joined", {
-          urls: {
-            calendarUrl: getCalendarUrl(),
-            boardsUrl: getBoardsUrl(),
+  await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(boardMembers)
+      .values({
+        boardId: invite.boardId,
+        userId: currentUser.id,
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    if (competitionId != null) {
+      const alreadyOrganizer = await isCompetitionOrganizer(
+        tx,
+        competitionId,
+        currentUser.id,
+      );
+      if (!alreadyOrganizer) {
+        await tx.insert(competitionOrganizers).values({
+          competitionId,
+          organizerUserId: currentUser.id,
+          isPrimary: false,
+        });
+        await syncOrganizerDutiesChecklist(tx, competitionId);
+      }
+    }
+
+    if (inserted) {
+      await insertNotifications(tx, [
+        {
+          recipientId: invite.createdByUserId,
+          actorId: currentUser.id,
+          type: "board_member_joined",
+          title: formatNotificationTitle("board_member_joined", {
+            actorName: currentUser.name,
+            boardName: invite.board.name,
+          }),
+          href: hrefForNotification("board_member_joined", {
+            urls: {
+              calendarUrl: getCalendarUrl(),
+              boardsUrl: getBoardsUrl(),
+            },
+            recipientRole: "delegate",
+            boardId: invite.boardId,
+          }),
+          payload: {
+            boardId: invite.boardId,
+            boardName: invite.board.name,
+            actorName: currentUser.name,
           },
-          recipientRole: "delegate",
-          boardId: invite.boardId,
-        }),
-        payload: {
-          boardId: invite.boardId,
-          boardName: invite.board.name,
-          actorName: currentUser.name,
         },
-      },
-    ]);
-  }
+      ]);
+    }
+  });
 
   revalidatePath("/");
   return { boardId: invite.boardId };
