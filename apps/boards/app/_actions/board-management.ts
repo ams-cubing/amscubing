@@ -15,6 +15,7 @@ import {
   formatNotificationTitle,
   hrefForNotification,
   insertNotifications,
+  isAcceptedCompetitionDelegate,
   isCompetitionOrganizer,
 } from "@workspace/db/notifications";
 import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
@@ -343,12 +344,19 @@ export async function acceptBoardInvite(token: string) {
       .onConflictDoNothing()
       .returning();
 
+    let alreadyOnTeam = false;
     if (competitionId != null) {
       const alreadyOrganizer = await isCompetitionOrganizer(
         tx,
         competitionId,
         currentUser.id,
       );
+      const alreadyDelegate = await isAcceptedCompetitionDelegate(
+        tx,
+        competitionId,
+        currentUser.wcaId,
+      );
+      alreadyOnTeam = alreadyOrganizer || alreadyDelegate;
       if (!alreadyOrganizer) {
         await tx.insert(competitionOrganizers).values({
           competitionId,
@@ -359,7 +367,7 @@ export async function acceptBoardInvite(token: string) {
       }
     }
 
-    if (inserted) {
+    if (inserted && !alreadyOnTeam) {
       await insertNotifications(tx, [
         {
           recipientId: invite.createdByUserId,

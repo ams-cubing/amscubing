@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Bell } from "lucide-react";
 
 import type { Competition } from "@workspace/db/schema";
 import { Badge } from "@workspace/ui/components/badge";
@@ -28,10 +29,12 @@ export function BoardList({
   boards,
   emptyMessage,
   showBlankBadge = true,
+  unreadByBoard = {},
 }: {
   boards: BoardListItem[];
   emptyMessage: string;
   showBlankBadge?: boolean;
+  unreadByBoard?: Record<number, number>;
 }) {
   if (boards.length === 0) {
     return (
@@ -44,6 +47,7 @@ export function BoardList({
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {boards.map((board) => {
+        const unreadCount = unreadByBoard[board.id] ?? 0;
         const statusBadge = board.competition?.statusPublic ? (
           <Badge
             className={cn(
@@ -71,6 +75,17 @@ export function BoardList({
           </Badge>
         ) : null;
 
+        const unreadBadge =
+          unreadCount > 0 ? (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#e85d75] px-1.5 py-0.5 text-xs font-medium text-white"
+              title={`${unreadCount} notificación${unreadCount === 1 ? "" : "es"} sin leer`}
+            >
+              <Bell className="size-3.5" />
+              {unreadCount}
+            </span>
+          ) : null;
+
         return (
           <li key={board.id}>
             <Link
@@ -94,6 +109,7 @@ export function BoardList({
                 ) : null}
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                {unreadBadge}
                 {blankBadge}
                 {statusBadge}
                 {archivedBadge}

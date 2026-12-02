@@ -1,4 +1,5 @@
 import { canAccessBoardsApp } from "@workspace/auth/boards-access";
+import { countUnreadNotificationsByBoard } from "@workspace/db/notifications";
 
 import {
   listAccessibleBoards,
@@ -17,12 +18,14 @@ export default async function BoardsHomePage() {
 
   const isDelegate = user.role === "delegate";
 
-  const [canAccessApp, boards, templates, archived] = await Promise.all([
-    canAccessBoardsApp(user),
-    listAccessibleBoards(user),
-    isDelegate ? listTemplates(user) : Promise.resolve([]),
-    listArchivedBoards(user),
-  ]);
+  const [canAccessApp, boards, templates, archived, unreadByBoard] =
+    await Promise.all([
+      canAccessBoardsApp(user),
+      listAccessibleBoards(user),
+      isDelegate ? listTemplates(user) : Promise.resolve([]),
+      listArchivedBoards(user),
+      countUnreadNotificationsByBoard(user.id),
+    ]);
 
   if (!canAccessApp && boards.length === 0 && archived.length === 0) {
     return <BoardsAccessDenied />;
@@ -53,6 +56,7 @@ export default async function BoardsHomePage() {
         <h2 className="text-lg font-medium tracking-tight">Activos</h2>
         <BoardList
           boards={boards}
+          unreadByBoard={unreadByBoard}
           emptyMessage={
             isDelegate
               ? "Aún no hay tableros activos. Crea uno en blanco o asígnalo desde el panel del calendario."
@@ -66,6 +70,7 @@ export default async function BoardsHomePage() {
           <h2 className="text-lg font-medium tracking-tight">Plantillas</h2>
           <BoardList
             boards={templates}
+            unreadByBoard={unreadByBoard}
             emptyMessage="No hay plantillas. Crea una nueva para empezar."
             showBlankBadge={false}
           />
@@ -77,6 +82,7 @@ export default async function BoardsHomePage() {
           <h2 className="text-lg font-medium tracking-tight">Archivados</h2>
           <BoardList
             boards={archived}
+            unreadByBoard={unreadByBoard}
             emptyMessage="No hay tableros archivados."
           />
         </section>
