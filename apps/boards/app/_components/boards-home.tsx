@@ -16,7 +16,10 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { NativeSelect } from "@workspace/ui/components/native-select";
 
-import { partitionHomeBoards, type HomeBoard } from "@/lib/boards";
+import {
+  partitionHomeBoards,
+  type HomeBoard,
+} from "@/lib/home-boards";
 import { formatPublicStatus } from "@/lib/competition-status";
 
 import { BoardList } from "./board-list";
@@ -89,12 +92,15 @@ export function BoardsHome({
   archived,
   unreadByBoard,
   isDelegate,
+  today,
 }: {
   boards: HomeBoard[];
   templates: HomeBoard[];
   archived: HomeBoard[];
   unreadByBoard: Record<number, number>;
   isDelegate: boolean;
+  /** `YYYY-MM-DD` in America/Mexico_City from the server. */
+  today: string;
 }) {
   const [filters, setFilters] = useQueryStates(filterParsers, {
     history: "replace",
@@ -113,8 +119,8 @@ export function BoardsHome({
   }, [boards, archived]);
 
   const { pendientes, active, blank, past } = useMemo(
-    () => partitionHomeBoards(boards),
-    [boards],
+    () => partitionHomeBoards(boards, today),
+    [boards, today],
   );
 
   const filtered = useMemo(() => {

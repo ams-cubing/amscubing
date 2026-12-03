@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { canAccessBoardsApp } from "@workspace/auth/boards-access";
+import { todayInMexico } from "@workspace/db/equipment";
 import { countUnreadNotificationsByBoard } from "@workspace/db/notifications";
 
 import {
@@ -40,6 +41,7 @@ export default async function BoardsHomePage() {
         archived={archived}
         unreadByBoard={unreadByBoard}
         isDelegate={isDelegate}
+        today={todayInMexico()}
       />
     </Suspense>
   );
