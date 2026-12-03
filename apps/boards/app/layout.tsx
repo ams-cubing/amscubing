@@ -128,7 +128,7 @@ export default function RootLayout({
       <body
         className={`${fontSans.variable} ${fontCopy.variable} ${fontMono.variable} font-sans antialiased`}
       >
-        <AppProviders>
+        <AppProviders nuqs>
           <div className="flex h-svh flex-col overflow-hidden">
             <div className="z-40 shrink-0">
               <Suspense fallback={null}>

@@ -8,9 +8,14 @@ import {
   competitionDelegates,
   competitionOrganizers,
   competitions,
+  type Competition,
   type User,
   user as userTable,
 } from "@workspace/db/schema";
+
+import { type HomeBoard } from "@/lib/home-boards";
+
+export type { HomeBoard } from "@/lib/home-boards";
 
 const boardListWith = {
   competition: {
@@ -119,22 +124,83 @@ async function memberBoardIdsForUser(user: User) {
   return rows.map((r) => r.boardId);
 }
 
+type BoardListCompetition = Pick<
+  Competition,
+  | "id"
+  | "name"
+  | "city"
+  | "startDate"
+  | "endDate"
+  | "statusPublic"
+  | "statusInternal"
+>;
+
+type BoardListRow = {
+  id: number;
+  name: string;
+  competitionId: number | null;
+  archivedAt: Date | null;
+  boardsToolsBeta: boolean;
+  isTemplate: boolean;
+  competition: BoardListCompetition | null;
+};
+
+function annotateHomeBoards<T extends BoardListRow>(
+  rows: T[],
+  competitionIds: Set<number>,
+  memberBoardIds: Set<number>,
+) {
+  return rows.map((board) => ({
+    ...board,
+    isDelegatesBoard: isDelegatesBoard(board),
+    isMine:
+      memberBoardIds.has(board.id) ||
+      (board.competitionId != null && competitionIds.has(board.competitionId)),
+  }));
+}
+
+export function toHomeBoard(
+  board: BoardListRow & { isDelegatesBoard: boolean; isMine: boolean },
+): HomeBoard {
+  return {
+    id: board.id,
+    name: board.name,
+    competitionId: board.competitionId,
+    archivedAt: board.archivedAt?.toISOString() ?? null,
+    isDelegatesBoard: board.isDelegatesBoard,
+    boardsToolsBeta: board.boardsToolsBeta,
+    isMine: board.isMine,
+    competition: board.competition
+      ? {
+          id: board.competition.id,
+          name: board.competition.name,
+          city: board.competition.city,
+          startDate: board.competition.startDate,
+          endDate: board.competition.endDate,
+          statusPublic: board.competition.statusPublic,
+        }
+      : null,
+  };
+}
+
 export async function listAccessibleBoards(user: User) {
+  const [competitionIds, memberBoardIds] = await Promise.all([
+    competitionIdsForUser(user),
+    memberBoardIdsForUser(user),
+  ]);
+  const competitionIdSet = new Set(competitionIds);
+  const memberBoardIdSet = new Set(memberBoardIds);
+
   if (user.role === "delegate") {
     const rows = await db.query.boards.findMany({
       where: and(eq(boards.isTemplate, false), isNull(boards.archivedAt)),
       with: boardListWith,
       orderBy: (board, { desc }) => [desc(board.createdAt)],
     });
-    return rows
-      .map((board) => ({ ...board, isDelegatesBoard: isDelegatesBoard(board) }))
-      .sort((a, b) => Number(b.isDelegatesBoard) - Number(a.isDelegatesBoard));
+    return annotateHomeBoards(rows, competitionIdSet, memberBoardIdSet).map(
+      toHomeBoard,
+    );
   }
-
-  const [competitionIds, memberBoardIds] = await Promise.all([
-    competitionIdsForUser(user),
-    memberBoardIdsForUser(user),
-  ]);
 
   const fromCompetition =
     competitionIds.length > 0
@@ -162,29 +228,36 @@ export async function listAccessibleBoards(user: User) {
         })
       : [];
 
-  const byId = new Map<number, (typeof fromCompetition)[number]>();
+  const byId = new Map<number, BoardListRow>();
   for (const board of [...fromCompetition, ...fromMembership]) {
     byId.set(board.id, board);
   }
 
-  return [...byId.values()].sort(
-    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-  );
+  return annotateHomeBoards(
+    [...byId.values()],
+    competitionIdSet,
+    memberBoardIdSet,
+  ).map(toHomeBoard);
 }
 
 export async function listArchivedBoards(user: User) {
+  const [competitionIds, memberBoardIds] = await Promise.all([
+    competitionIdsForUser(user),
+    memberBoardIdsForUser(user),
+  ]);
+  const competitionIdSet = new Set(competitionIds);
+  const memberBoardIdSet = new Set(memberBoardIds);
+
   if (user.role === "delegate") {
-    return db.query.boards.findMany({
+    const rows = await db.query.boards.findMany({
       where: and(eq(boards.isTemplate, false), isNotNull(boards.archivedAt)),
       with: boardListWith,
       orderBy: (board, { desc }) => [desc(board.archivedAt)],
     });
+    return annotateHomeBoards(rows, competitionIdSet, memberBoardIdSet).map(
+      toHomeBoard,
+    );
   }
-
-  const [competitionIds, memberBoardIds] = await Promise.all([
-    competitionIdsForUser(user),
-    memberBoardIdsForUser(user),
-  ]);
 
   const fromCompetition =
     competitionIds.length > 0
@@ -212,16 +285,22 @@ export async function listArchivedBoards(user: User) {
         })
       : [];
 
-  const byId = new Map<number, (typeof fromCompetition)[number]>();
+  const byId = new Map<number, BoardListRow>();
   for (const board of [...fromCompetition, ...fromMembership]) {
     byId.set(board.id, board);
   }
 
-  return [...byId.values()].sort((a, b) => {
-    const aTime = a.archivedAt?.getTime() ?? 0;
-    const bTime = b.archivedAt?.getTime() ?? 0;
-    return bTime - aTime;
-  });
+  return annotateHomeBoards(
+    [...byId.values()],
+    competitionIdSet,
+    memberBoardIdSet,
+  )
+    .map(toHomeBoard)
+    .sort((a, b) => {
+      const aTime = a.archivedAt ? Date.parse(a.archivedAt) : 0;
+      const bTime = b.archivedAt ? Date.parse(b.archivedAt) : 0;
+      return bTime - aTime;
+    });
 }
 
 export async function listTemplates(user: User) {
@@ -229,10 +308,14 @@ export async function listTemplates(user: User) {
     return [];
   }
 
-  return db.query.boards.findMany({
+  const memberBoardIds = new Set(await memberBoardIdsForUser(user));
+  const rows = await db.query.boards.findMany({
     where: eq(boards.isTemplate, true),
+    with: boardListWith,
     orderBy: (board, { asc }) => [asc(board.name)],
   });
+
+  return annotateHomeBoards(rows, new Set(), memberBoardIds).map(toHomeBoard);
 }
 
 export async function getBoardForUser(user: User, boardId: number) {

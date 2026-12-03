@@ -5,22 +5,25 @@ import type { Competition } from "@workspace/db/schema";
 import { Badge } from "@workspace/ui/components/badge";
 import { cn } from "@workspace/ui/lib/utils";
 
+import { formatCompetitionDateLabel } from "@/lib/competition-dates";
 import {
   formatPublicStatus,
   getPublicStatusColor,
 } from "@/lib/competition-status";
 
-type BoardListItem = {
+export type BoardListItem = {
   id: number;
   name: string;
   competitionId?: number | null;
-  archivedAt?: Date | null;
+  archivedAt?: string | Date | null;
   isDelegatesBoard?: boolean;
+  boardsToolsBeta?: boolean;
   competition?: {
     id: number;
     name: string | null;
     city: string;
     startDate: string | null;
+    endDate?: string | null;
     statusPublic: Competition["statusPublic"] | null;
   } | null;
 };
@@ -29,11 +32,14 @@ export function BoardList({
   boards,
   emptyMessage,
   showBlankBadge = true,
+  showDelegatesBadge = false,
   unreadByBoard = {},
 }: {
   boards: BoardListItem[];
   emptyMessage: string;
   showBlankBadge?: boolean;
+  /** When the board already lives under “Pendientes de delegados”. */
+  showDelegatesBadge?: boolean;
   unreadByBoard?: Record<number, number>;
 }) {
   if (boards.length === 0) {
@@ -59,19 +65,32 @@ export function BoardList({
           </Badge>
         ) : null;
 
-        const blankBadge = board.isDelegatesBoard ? (
-          <Badge variant="secondary" className="shrink-0">
-            Solo delegados
-          </Badge>
-        ) : !board.competition && showBlankBadge ? (
-          <Badge variant="secondary" className="shrink-0">
-            Sin competencia
-          </Badge>
-        ) : null;
+        const blankBadge =
+          board.isDelegatesBoard && showDelegatesBadge ? (
+            <Badge variant="secondary" className="shrink-0">
+              Solo delegados
+            </Badge>
+          ) : !board.competition &&
+            !board.isDelegatesBoard &&
+            showBlankBadge ? (
+            <Badge variant="secondary" className="shrink-0">
+              Sin competencia
+            </Badge>
+          ) : null;
 
         const archivedBadge = board.archivedAt ? (
           <Badge variant="outline" className="shrink-0">
             Archivado
+          </Badge>
+        ) : null;
+
+        const toolsBetaBadge = board.boardsToolsBeta ? (
+          <Badge
+            variant="accent"
+            className="shrink-0"
+            title="Herramientas nuevas del tablero (presupuesto, categorías/horario, detalles, staff y correos)"
+          >
+            Beta
           </Badge>
         ) : null;
 
@@ -85,6 +104,19 @@ export function BoardList({
               {unreadCount}
             </span>
           ) : null;
+
+        const dateLabel =
+          board.competition?.startDate && board.competition.endDate
+            ? formatCompetitionDateLabel(
+                board.competition.startDate,
+                board.competition.endDate,
+              )
+            : board.competition?.startDate
+              ? formatCompetitionDateLabel(
+                  board.competition.startDate,
+                  board.competition.startDate,
+                )
+              : null;
 
         return (
           <li key={board.id}>
@@ -102,14 +134,13 @@ export function BoardList({
                 {board.competition ? (
                   <span className="block truncate text-xs text-muted-foreground">
                     {board.competition.city}
-                    {board.competition.startDate
-                      ? ` · ${board.competition.startDate}`
-                      : ""}
+                    {dateLabel ? ` · ${dateLabel}` : ""}
                   </span>
                 ) : null}
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                 {unreadBadge}
+                {toolsBetaBadge}
                 {blankBadge}
                 {statusBadge}
                 {archivedBadge}
