@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ExternalLink,
@@ -208,6 +209,7 @@ export function CardBudgetSection({
   const [refundedCharges, setRefundedCharges] = React.useState("0");
   const [remanenteNote, setRemanenteNote] = React.useState("");
   const [wcaHint, setWcaHint] = React.useState<string | null>(null);
+  const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
   const apply = React.useCallback((next: BudgetCardData | null) => {
@@ -435,6 +437,7 @@ export function CardBudgetSection({
       }
       apply(result.data);
       toast.success(result.message);
+      if (submit) router.refresh();
     });
   }
 
@@ -515,6 +518,7 @@ export function CardBudgetSection({
       }
       apply(result.data);
       toast.success(result.message);
+      if (submit) router.refresh();
     });
   }
 

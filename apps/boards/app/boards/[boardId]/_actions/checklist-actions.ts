@@ -4,7 +4,10 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
-import { ORGANIZER_DUTIES_CARD_TITLE } from "@workspace/db/data/ams-board-template";
+import {
+  ORGANIZER_DUTIES_CARD_TITLE,
+  SCRAMBLE_GENERATION_CARD_TITLE,
+} from "@workspace/db/data/ams-board-template";
 import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
 import { boards, checklistItems, checklists } from "@workspace/db/schema";
 
@@ -15,13 +18,31 @@ import {
   requireBoardAccess,
 } from "../_lib/board-access";
 
+async function assertCanEditCardChecklists(
+  cardTitle: string,
+  actorRole: string,
+) {
+  if (
+    cardTitle.trim() === SCRAMBLE_GENERATION_CARD_TITLE &&
+    actorRole !== "delegate"
+  ) {
+    throw new Error(
+      "Solo un delegado puede editar la checklist de Generación de mezclas",
+    );
+  }
+}
+
 export async function toggleChecklistItemAction(input: {
   boardId: number;
   itemId: number;
   done: boolean;
 }) {
-  await requireBoardAccess(input.boardId);
-  await assertChecklistItemOnBoard(input.boardId, input.itemId);
+  const actor = await requireBoardAccess(input.boardId);
+  const item = await assertChecklistItemOnBoard(input.boardId, input.itemId);
+  await assertCanEditCardChecklists(
+    item.checklist?.card?.title ?? "",
+    actor.role,
+  );
 
   await db
     .update(checklistItems)
@@ -36,8 +57,12 @@ export async function addChecklistItemAction(input: {
   checklistId: number;
   title: string;
 }) {
-  await requireBoardAccess(input.boardId);
-  await assertChecklistOnBoard(input.boardId, input.checklistId);
+  const actor = await requireBoardAccess(input.boardId);
+  const checklist = await assertChecklistOnBoard(
+    input.boardId,
+    input.checklistId,
+  );
+  await assertCanEditCardChecklists(checklist.card?.title ?? "", actor.role);
 
   const existing = await db.query.checklistItems.findMany({
     where: eq(checklistItems.checklistId, input.checklistId),
@@ -61,8 +86,9 @@ export async function addChecklistAction(input: {
   cardId: number;
   title: string;
 }) {
-  await requireBoardAccess(input.boardId);
-  await assertCardOnBoard(input.boardId, input.cardId);
+  const actor = await requireBoardAccess(input.boardId);
+  const card = await assertCardOnBoard(input.boardId, input.cardId);
+  await assertCanEditCardChecklists(card.title, actor.role);
 
   await db.insert(checklists).values({
     cardId: input.cardId,
@@ -77,8 +103,12 @@ export async function deleteChecklistAction(input: {
   boardId: number;
   checklistId: number;
 }) {
-  await requireBoardAccess(input.boardId);
-  await assertChecklistOnBoard(input.boardId, input.checklistId);
+  const actor = await requireBoardAccess(input.boardId);
+  const checklist = await assertChecklistOnBoard(
+    input.boardId,
+    input.checklistId,
+  );
+  await assertCanEditCardChecklists(checklist.card?.title ?? "", actor.role);
 
   await db.delete(checklists).where(eq(checklists.id, input.checklistId));
 

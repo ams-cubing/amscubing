@@ -11,6 +11,7 @@
     "./mentions": "./src/mentions.ts",
     "./board-readiness": "./src/board-readiness.ts",
     "./board-readiness-labels": "./src/board-readiness-labels.ts",
+    "./board-card-move": "./src/board-card-move.ts",
     "./competition-transitions": "./src/competition-transitions.ts",
     "./sync-competition-from-wca": "./src/sync-competition-from-wca.ts",
     "./utils": "./src/utils.ts",

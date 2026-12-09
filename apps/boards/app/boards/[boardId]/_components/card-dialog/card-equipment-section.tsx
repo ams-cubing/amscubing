@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { ExternalLink, FileDown } from "lucide-react";
 import { toast } from "sonner";
 
@@ -54,6 +55,7 @@ export function CardEquipmentSection({
     {},
   );
   const [notes, setNotes] = React.useState("");
+  const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
   const apply = React.useCallback((next: EquipmentCardData | null) => {
@@ -168,6 +170,7 @@ export function CardEquipmentSection({
       if (result.ok) {
         apply(result.data);
         toast.success(result.message);
+        if (submit) router.refresh();
       } else {
         toast.error(result.message);
       }

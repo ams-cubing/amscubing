@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Copy, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -104,6 +105,7 @@ export function CardStaffRosterSection({
 }) {
   const [data, setData] = React.useState<StaffRosterData | null>();
   const [draft, setDraft] = React.useState<Draft | null>(null);
+  const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
   React.useEffect(() => {
@@ -203,6 +205,7 @@ export function CardStaffRosterSection({
           setData(result.data);
           onSuccess?.();
           toast.success(result.message);
+          router.refresh();
         } else {
           toast.error(result.message);
         }

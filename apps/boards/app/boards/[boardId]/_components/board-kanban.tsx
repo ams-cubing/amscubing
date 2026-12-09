@@ -20,6 +20,7 @@ import { markCardNotificationsReadAction } from "@/app/_actions/notifications";
 import { runBoardAction } from "@/lib/run-board-action";
 
 import { moveCardAction } from "../_actions/board-actions";
+import { isScrambleGenerationCard } from "../_lib/scramble-card";
 import {
   boardToColumns,
   cardKey,
@@ -196,6 +197,17 @@ export function BoardKanban({
     if (fromList && isListTitle(fromList.title, RESOURCES_LIST_TITLE)) {
       revertColumns(previous);
       toast.error("Las tarjetas de Recursos no se pueden mover");
+      return;
+    }
+
+    const draggedCard = cardsById.get(activeId);
+    if (
+      draggedCard &&
+      isScrambleGenerationCard(draggedCard.title) &&
+      !canApproveCards
+    ) {
+      revertColumns(previous);
+      toast.error("Solo un delegado puede mover Generación de mezclas");
       return;
     }
 

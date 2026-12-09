@@ -4,6 +4,11 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
+import {
+  APPROVED_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "@workspace/db/board-card-move";
+import { SOCIAL_PUBLISH_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import { boards, cardAttachments, competitions } from "@workspace/db/schema";
 import {
   completeCompetitionInstagramPublish,
@@ -14,6 +19,14 @@ import {
 
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 import { requireDelegate } from "@/lib/session";
+
+async function moveSocialCardToAprobado(competitionId: number) {
+  await moveCompetitionCardToList(db, {
+    competitionId,
+    titles: [SOCIAL_PUBLISH_CARD_TITLE],
+    listTitle: APPROVED_LIST_TITLE,
+  });
+}
 
 export type SaveCompetitionSocialFieldsResult =
   | { ok: true; message: string }
@@ -118,6 +131,7 @@ export async function retryBoardCompetitionSocialPublish(
 
   const result = await retryCompetitionSocialPublish(gate.competitionId);
   if (result.ok) {
+    await moveSocialCardToAprobado(gate.competitionId);
     revalidateBoardSocial(boardId);
   }
   return result;
@@ -133,6 +147,7 @@ export async function completeBoardCompetitionInstagramPublish(
 
   const result = await completeCompetitionInstagramPublish(gate.competitionId);
   if (result.ok) {
+    await moveSocialCardToAprobado(gate.competitionId);
     revalidateBoardSocial(boardId);
   }
   return result;
@@ -150,6 +165,7 @@ export async function markBoardCompetitionSocialManual(
     gate.competitionId,
   );
   if (result.ok) {
+    await moveSocialCardToAprobado(gate.competitionId);
     revalidateBoardSocial(boardId);
   }
   return result;

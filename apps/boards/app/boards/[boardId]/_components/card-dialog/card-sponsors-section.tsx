@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -54,6 +55,7 @@ export function CardSponsorsSection({
 }) {
   const [data, setData] = React.useState<BudgetCardData | null>();
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
+  const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
   React.useEffect(() => {
@@ -145,6 +147,7 @@ export function CardSponsorsSection({
           ? result.message + " · Ingreso agregado al presupuesto"
           : result.message,
       );
+      router.refresh();
     });
   }
 

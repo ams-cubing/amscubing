@@ -4,6 +4,12 @@ import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
+  APPROVED_LIST_TITLE,
+  HACIENDO_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "@workspace/db/board-card-move";
+import { EQUIPMENT_CARD_TITLE } from "@workspace/db/data/ams-board-template";
+import {
   cancelEquipmentRequest,
   confirmEquipmentRequest,
 } from "@workspace/db/equipment";
@@ -27,11 +33,22 @@ export async function cancelEquipmentRequestAction(
   return runAction(async () => {
     const actor = await requireEquipmentActor();
     const requestId = formId(data, "requestId");
-    await inEquipmentTx((tx) =>
-      cancelEquipmentRequest(tx, { actorId: actor.id, requestId }),
-    );
+    const cancelled = await inEquipmentTx(async (tx) => {
+      const result = await cancelEquipmentRequest(tx, {
+        actorId: actor.id,
+        requestId,
+      });
+      await moveCompetitionCardToList(tx, {
+        competitionId: result.competitionId,
+        titles: [EQUIPMENT_CARD_TITLE],
+        listTitle: HACIENDO_LIST_TITLE,
+        allowDowngrade: true,
+      });
+      return result;
+    });
     log.info("web.equipment.request_cancelled", {
       requestId,
+      competitionId: cancelled.competitionId,
       actorId: actor.id,
     });
     return { ok: true, message: "Solicitud cancelada" };
@@ -64,6 +81,11 @@ export async function confirmEquipmentRequestAction(
         actorId: actor.id,
         requestId,
         ...lines,
+      });
+      await moveCompetitionCardToList(tx, {
+        competitionId: confirmed.competitionId,
+        titles: [EQUIPMENT_CARD_TITLE],
+        listTitle: APPROVED_LIST_TITLE,
       });
       await notifyEquipmentConfirmed(tx, {
         actorId: actor.id,

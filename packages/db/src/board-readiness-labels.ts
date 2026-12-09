@@ -11,8 +11,10 @@ import {
 
 export { ORGANIZER_DUTIES_CARD_TITLE, VENUE_PERMISSION_CARD_TITLE };
 
-export const APPROVED_LIST_TITLE = TEMPLATE_LISTS[3]; // Aprobado
+export const POR_HACER_LIST_TITLE = TEMPLATE_LISTS[0]; // Por Hacer
+export const HACIENDO_LIST_TITLE = TEMPLATE_LISTS[1]; // Haciendo
 export const HECHO_LIST_TITLE = TEMPLATE_LISTS[2]; // Hecho
+export const APPROVED_LIST_TITLE = TEMPLATE_LISTS[3]; // Aprobado
 export const RESOURCES_LIST_TITLE = TEMPLATE_LISTS[4]; // Recursos
 
 export function normalizeListTitle(title: string) {

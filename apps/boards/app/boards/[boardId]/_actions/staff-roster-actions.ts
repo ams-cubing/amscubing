@@ -12,14 +12,16 @@ import {
   updateCompetitionStaff,
   type CompetitionStaffEntry,
 } from "@workspace/db/competition-staff";
+import { recommendedStaffMinimum } from "@workspace/db/competition-format-rules";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
-import { boards } from "@workspace/db/schema";
+import { boards, competitions } from "@workspace/db/schema";
 import { STAFF_ACTIVITIES } from "@workspace/db/staff-labels";
 import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { getCoursesUrl } from "@/lib/urls";
+import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
@@ -64,6 +66,45 @@ async function loadRoster(competitionId: number): Promise<StaffRosterData> {
       : null,
     members,
   };
+}
+
+async function maybeAutoMoveStaffCard(input: {
+  boardId: number;
+  cardId: number;
+  competitionId: number;
+  actor: { id: string; name: string | null };
+  members: CompetitionStaffEntry[];
+}) {
+  const card = await assertCardOnBoard(input.boardId, input.cardId);
+  const mode = staffCardMode(card.title);
+  if (!mode) return;
+
+  if (mode === "planning") {
+    const competition = await db.query.competitions.findFirst({
+      where: eq(competitions.id, input.competitionId),
+      columns: { stationCount: true, zoneCount: true },
+    });
+    if (competition?.stationCount == null) return;
+    const minimum = recommendedStaffMinimum({
+      stationCount: competition.stationCount,
+      zoneCount: competition.zoneCount ?? 1,
+    });
+    if (input.members.length < minimum) return;
+  } else {
+    if (
+      input.members.length === 0 ||
+      !input.members.every((member) => member.course?.status === "completed")
+    ) {
+      return;
+    }
+  }
+
+  await autoMoveCardToHecho({
+    boardId: input.boardId,
+    cardId: input.cardId,
+    actor: input.actor,
+    notifyReview: true,
+  });
 }
 
 /** Read-only: also works on archived boards. */
@@ -178,10 +219,19 @@ export async function saveStaffMemberFromCard(
     },
   );
 
+  const data = await loadRoster(competitionId);
+  await maybeAutoMoveStaffCard({
+    boardId: input.boardId,
+    cardId: input.cardId,
+    competitionId,
+    actor: { id: actor.id, name: actor.name },
+    members: data.members,
+  });
+
   return {
     ok: true,
     message: input.memberId ? "Datos actualizados" : "Agregado a la lista",
-    data: await loadRoster(competitionId),
+    data,
   };
 }
 
@@ -216,9 +266,18 @@ export async function removeStaffMemberFromCard(
     actorId: actor.id,
   });
 
+  const data = await loadRoster(competitionId);
+  await maybeAutoMoveStaffCard({
+    boardId: input.boardId,
+    cardId: input.cardId,
+    competitionId,
+    actor: { id: actor.id, name: actor.name },
+    members: data.members,
+  });
+
   return {
     ok: true,
     message: "Quitado de la lista",
-    data: await loadRoster(competitionId),
+    data,
   };
 }

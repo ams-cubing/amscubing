@@ -33,6 +33,7 @@ import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { wcaCompetitionIdFromUrl } from "@/lib/wca-authenticated-wcif";
 
+import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import {
   assertCardOnBoard,
   requireBoardAccess,
@@ -594,6 +595,13 @@ export async function sendFinalEmail(
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, competition.id));
+
+  await autoMoveCardToHecho({
+    boardId: input.boardId,
+    cardId: input.cardId,
+    actor: { id: actor.id, name: actor.name },
+    notifyReview: true,
+  });
 
   log.info("boards.final_email_sent", {
     competitionId: competition.id,

@@ -1,9 +1,14 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import {
+  HECHO_LIST_TITLE,
+  moveBoardCardToList,
+} from "@workspace/db/board-card-move";
 import {
   BudgetError,
   ensureCompetitionBudget,
@@ -43,6 +48,7 @@ import {
   fetchWcaRegistrationRevenueEstimate,
   type WcaRegistrationRevenueEstimate,
 } from "@/lib/wca-registration-revenue";
+import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
@@ -210,6 +216,11 @@ export async function saveBudgetPlanFromCard(
           stage: "plan",
           actorUserId: actor.id,
         });
+        await moveBoardCardToList(tx, {
+          boardId: input.boardId,
+          cardId: input.cardId,
+          listTitle: HECHO_LIST_TITLE,
+        });
         const delegates = await competitionDelegatesOnly(tx, competitionId);
         await insertNotifications(
           tx,
@@ -228,6 +239,9 @@ export async function saveBudgetPlanFromCard(
       }
       return sheet;
     });
+    if (input.submit) {
+      revalidatePath(`/boards/${input.boardId}`);
+    }
     return {
       ok: true,
       message: input.submit
@@ -331,6 +345,11 @@ export async function saveBudgetActualsFromCard(
           stage: input.stage,
           actorUserId: actor.id,
         });
+        await moveBoardCardToList(tx, {
+          boardId: input.boardId,
+          cardId: input.cardId,
+          listTitle: HECHO_LIST_TITLE,
+        });
         const delegates = await competitionDelegatesOnly(tx, competitionId);
         await insertNotifications(
           tx,
@@ -352,6 +371,9 @@ export async function saveBudgetActualsFromCard(
       }
       return sheet;
     });
+    if (input.submit) {
+      revalidatePath(`/boards/${input.boardId}`);
+    }
     return {
       ok: true,
       message: input.submit
@@ -746,6 +768,15 @@ export async function saveSponsorFromCard(
       logoUrl: input.logoUrl,
       actorUserId: actor.id,
     });
+    if (data.sponsors.length > 0) {
+      await autoMoveCardToHecho({
+        boardId: input.boardId,
+        cardId: input.cardId,
+        actor: { id: actor.id, name: actor.name },
+        notifyReview: true,
+      });
+      revalidatePath(`/boards/${input.boardId}`);
+    }
     return {
       ok: true,
       message: input.sponsorId ? "Patrocinador actualizado" : "Patrocinador agregado",

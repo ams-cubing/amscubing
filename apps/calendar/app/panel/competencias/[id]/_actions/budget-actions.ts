@@ -9,6 +9,12 @@ import {
   competitionHasBoardsToolsBeta,
 } from "@workspace/db/beta-features";
 import {
+  APPROVED_LIST_TITLE,
+  findCompetitionCardByTitles,
+  HACIENDO_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "@workspace/db/board-card-move";
+import {
   BudgetError,
   decideBudgetStage,
   setBudgetDriveUrls,
@@ -23,7 +29,7 @@ import {
   competitionOrganizersOnly,
   insertNotifications,
 } from "@workspace/db/notifications";
-import { boardLists, boards, cards, competitions } from "@workspace/db/schema";
+import { competitions } from "@workspace/db/schema";
 import { ActionError, runAction, type ActionResult } from "@workspace/server/action";
 import { log } from "@workspace/server/log";
 
@@ -47,24 +53,6 @@ async function requireBudgetDelegate(competitionId: number) {
   return result.session.user;
 }
 
-async function findBudgetCard(
-  competitionId: number,
-  titles: string[],
-): Promise<{ boardId?: number; cardId?: number }> {
-  const board = await db.query.boards.findFirst({
-    where: eq(boards.competitionId, competitionId),
-    columns: { id: true },
-  });
-  if (!board) return {};
-  const rows = await db
-    .select({ id: cards.id, title: cards.title })
-    .from(cards)
-    .innerJoin(boardLists, eq(boardLists.id, cards.listId))
-    .where(eq(boardLists.boardId, board.id));
-  const match = rows.find((row) => titles.includes(row.title.trim()));
-  return { boardId: board.id, cardId: match?.id };
-}
-
 async function notifyOrganizersOfStage(input: {
   actorId: string;
   competitionId: number;
@@ -77,7 +65,7 @@ async function notifyOrganizersOfStage(input: {
 }) {
   const [organizers, cardLink] = await Promise.all([
     competitionOrganizersOnly(db, input.competitionId),
-    findBudgetCard(input.competitionId, input.cardTitles),
+    findCompetitionCardByTitles(db, input.competitionId, input.cardTitles),
   ]);
   await insertNotifications(
     db,
@@ -94,8 +82,8 @@ async function notifyOrganizersOfStage(input: {
         city: input.city,
         statusLabel: input.statusLabel,
         budgetStage: input.budgetStage,
-        boardId: cardLink.boardId,
-        cardId: cardLink.cardId,
+        boardId: cardLink?.boardId,
+        cardId: cardLink?.cardId,
       });
       if (input.reviewNote) {
         row.payload = {
@@ -198,6 +186,15 @@ export async function decideBudgetStageAction(
           ],
         },
       }[parsed.data.stage];
+      await moveCompetitionCardToList(db, {
+        competitionId: parsed.data.competitionId,
+        titles: labels.titles,
+        listTitle:
+          parsed.data.decision === "approved"
+            ? APPROVED_LIST_TITLE
+            : HACIENDO_LIST_TITLE,
+        allowDowngrade: parsed.data.decision === "rejected",
+      });
       await notifyOrganizersOfStage({
         actorId: actor.id,
         competitionId: parsed.data.competitionId,

@@ -121,7 +121,7 @@ export async function assertChecklistOnBoard(
     columns: { id: true, cardId: true, title: true },
     with: {
       card: {
-        columns: { id: true },
+        columns: { id: true, title: true },
         with: {
           list: { columns: { boardId: true } },
         },
@@ -146,7 +146,7 @@ export async function assertChecklistItemOnBoard(
         columns: { id: true },
         with: {
           card: {
-            columns: { id: true },
+            columns: { id: true, title: true },
             with: {
               list: { columns: { boardId: true } },
             },
