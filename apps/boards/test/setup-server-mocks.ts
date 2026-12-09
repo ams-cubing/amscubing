@@ -85,6 +85,35 @@ vi.mock("@workspace/db/notifications", () => ({
   formatPublicStatusLabel: vi.fn((s: string) => s),
 }));
 
+vi.mock("@workspace/db/board-card-move", () => ({
+  APPROVED_LIST_TITLE: "Aprobado",
+  HACIENDO_LIST_TITLE: "Haciendo",
+  HECHO_LIST_TITLE: "Hecho",
+  POR_HACER_LIST_TITLE: "Por Hacer",
+  RESOURCES_LIST_TITLE: "Recursos",
+  findCompetitionCardByTitles: vi.fn().mockResolvedValue(null),
+  moveBoardCardToList: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "already_there",
+  }),
+  moveCompetitionCardToList: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "no_card",
+  }),
+  moveCompetitionCardToHecho: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "no_card",
+  }),
+  moveCompetitionCardToAprobado: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "no_card",
+  }),
+  moveCompetitionCardToHaciendo: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "no_card",
+  }),
+}));
+
 vi.mock("@workspace/db", () => ({
   db: {
     query: {
@@ -130,6 +159,16 @@ vi.mock("@workspace/db", () => ({
     update: (...args: unknown[]) => boardMocks.dbUpdate(...args),
     insert: (...args: unknown[]) => boardMocks.dbInsert(...args),
     delete: (...args: unknown[]) => boardMocks.dbDelete(...args),
+    select: vi.fn(() => ({
+      from: vi.fn(() => ({
+        innerJoin: vi.fn(() => ({
+          where: vi.fn(() => ({
+            limit: vi.fn().mockResolvedValue([]),
+          })),
+        })),
+        where: vi.fn().mockResolvedValue([{ maxPosition: 0 }]),
+      })),
+    })),
   },
 }));
 
