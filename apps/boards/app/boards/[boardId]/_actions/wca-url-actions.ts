@@ -10,6 +10,7 @@ import {
   normalizeWcaCompetitionUrl,
 } from "@workspace/social";
 
+import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 
 export type SaveCompetitionWcaUrlResult =
@@ -26,7 +27,7 @@ export async function saveCompetitionWcaUrl(input: {
   cardId: number;
   wcaCompetitionUrl: string;
 }): Promise<SaveCompetitionWcaUrlResult> {
-  await requireBoardAccess(input.boardId);
+  const actor = await requireBoardAccess(input.boardId);
   await assertCardOnBoard(input.boardId, input.cardId);
 
   const board = await db.query.boards.findFirst({
@@ -66,6 +67,15 @@ export async function saveCompetitionWcaUrl(input: {
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, board.competitionId));
+
+  if (wcaCompetitionUrl && isPublic) {
+    await autoMoveCardToHecho({
+      boardId: input.boardId,
+      cardId: input.cardId,
+      actor: { id: actor.id, name: actor.name },
+      notifyReview: true,
+    });
+  }
 
   revalidatePath(`/boards/${input.boardId}`);
   return {

@@ -2,6 +2,7 @@
 
 import {
   EQUIPMENT_CARD,
+  SCRAMBLE_GENERATION_CARD,
   ORGANIZER_DUTIES_CARD_TITLE,
   ORGANIZER_DUTIES_CHECKLIST_TITLE,
   ORGANIZER_RESOURCES_CARD,
@@ -375,6 +376,10 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
         url: "https://drive.google.com/file/d/1g-c-FKlteNpMq2WqefNmItSEgJ1iUwr3/view?usp=sharing",
       },
     ],
+  },
+  {
+    ...SCRAMBLE_GENERATION_CARD,
+    labels: ["post_announce", "scoring"],
   },
   {
     title: CHAMPIONSHIP_BUDGET_MID_CARD_TITLE,

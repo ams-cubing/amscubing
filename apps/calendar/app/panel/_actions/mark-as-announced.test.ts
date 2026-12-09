@@ -72,6 +72,14 @@ vi.mock("@workspace/db/competition-transitions", () => ({
   assertCanApply,
 }));
 
+vi.mock("@workspace/db/board-card-move", () => ({
+  APPROVED_LIST_TITLE: "Aprobado",
+  moveCompetitionCardToList: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "no_card",
+  }),
+}));
+
 vi.mock("@workspace/db/notifications", () => ({
   competitionOrganizersOnly: vi.fn().mockResolvedValue([]),
 }));

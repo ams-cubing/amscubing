@@ -1,11 +1,16 @@
 "use server";
 
 import { db } from "@workspace/db";
+import {
+  APPROVED_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "@workspace/db/board-card-move";
 import { competitionBoardName } from "@workspace/db/clone-board";
 import {
   resolveStatusChange,
   type ResolveStatusChangeResult,
 } from "@workspace/db/competition-transitions";
+import { SOCIAL_PUBLISH_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
 import {
   competitionNotificationRow,
@@ -223,6 +228,11 @@ export async function updateCompetition(
           updatedAt: new Date(),
         })
         .where(eq(competitions.id, competitionId));
+      await moveCompetitionCardToList(db, {
+        competitionId,
+        titles: [SOCIAL_PUBLISH_CARD_TITLE],
+        listTitle: APPROVED_LIST_TITLE,
+      });
     }
 
     // Use a transaction for all DB changes

@@ -109,6 +109,14 @@ vi.mock("@workspace/db/clone-board", () => ({
   competitionBoardName: vi.fn(() => "Test Board"),
 }));
 
+vi.mock("@workspace/db/board-card-move", () => ({
+  APPROVED_LIST_TITLE: "Aprobado",
+  moveCompetitionCardToList: vi.fn().mockResolvedValue({
+    moved: false,
+    reason: "no_card",
+  }),
+}));
+
 vi.mock("@/lib/calendar-emails", () => ({
   sendCompetitionStatusChangedEmail: vi.fn(),
   sendDelegateAssignedEmail: vi.fn(),

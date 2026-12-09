@@ -2,9 +2,14 @@
 
 import { db } from "@workspace/db";
 import {
+  APPROVED_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "@workspace/db/board-card-move";
+import {
   assertInitialStatuses,
   normalizeStatusIntent,
 } from "@workspace/db/competition-transitions";
+import { SOCIAL_PUBLISH_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import {
   competitionNotificationRow,
   insertNotifications,
@@ -266,6 +271,13 @@ export async function createCompetition(
         message = `Competencia creada, pero no se pudo asignar el tablero: ${assignResult.error}`;
       } else {
         message = "Competencia y tablero creados exitosamente";
+        if (announcedSocial) {
+          await moveCompetitionCardToList(db, {
+            competitionId: newCompetitionId,
+            titles: [SOCIAL_PUBLISH_CARD_TITLE],
+            listTitle: APPROVED_LIST_TITLE,
+          });
+        }
       }
     }
 

@@ -1,9 +1,14 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import {
+  HECHO_LIST_TITLE,
+  moveBoardCardToList,
+} from "@workspace/db/board-card-move";
 import { EQUIPMENT_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import {
   EquipmentError,
@@ -180,6 +185,11 @@ export async function saveEquipmentRequestFromCard(
         submit: input.submit,
       });
       if (input.submit) {
+        await moveBoardCardToList(tx, {
+          boardId: input.boardId,
+          cardId: input.cardId,
+          listTitle: HECHO_LIST_TITLE,
+        });
         const [delegates, competition] = await Promise.all([
           competitionDelegatesOnly(tx, competitionId),
           tx.query.competitions.findFirst({
@@ -211,6 +221,10 @@ export async function saveEquipmentRequestFromCard(
       status: result.status,
       actorId: actor.id,
     });
+
+    if (input.submit) {
+      revalidatePath(`/boards/${input.boardId}`);
+    }
 
     return {
       ok: true,

@@ -27,6 +27,7 @@ import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
+import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
@@ -224,6 +225,18 @@ export async function saveCategoriesScheduleFromCard(input: {
       zoneCount: parsed.data.zoneCount,
       eventsPlan: parsed.data.eventsPlan,
     });
+
+    if (
+      parsed.data.stationCount != null &&
+      parsed.data.eventsPlan.length > 0
+    ) {
+      await autoMoveCardToHecho({
+        boardId: parsed.data.boardId,
+        cardId: parsed.data.cardId,
+        actor: { id: actor.id, name: actor.name },
+        notifyReview: true,
+      });
+    }
 
     const data = await loadData(competitionId);
     if (!data) {

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@workspace/ui/components/button";
@@ -41,6 +42,7 @@ export function CardInformativeEmailSection({
   cardId: number;
   readOnly?: boolean;
 }) {
+  const router = useRouter();
   const competition = board.competition;
   const [data, setData] = React.useState<InformativeEmailDraftData | null>(
     null,
@@ -216,6 +218,7 @@ export function CardInformativeEmailSection({
           : prev,
       );
       toast.success(result.message);
+      router.refresh();
     });
   };
 

@@ -10,6 +10,7 @@ import {
   RESOURCES_LIST_TITLE,
   isListTitle,
 } from "@workspace/db/board-readiness";
+import { SCRAMBLE_GENERATION_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import {
   formatNotificationTitle,
   hrefForNotification,
@@ -63,6 +64,13 @@ export async function moveCardAction(input: {
 
   if (isListTitle(fromListTitle, RESOURCES_LIST_TITLE)) {
     throw new Error("Las tarjetas de Recursos no se pueden mover");
+  }
+
+  if (
+    card.title.trim() === SCRAMBLE_GENERATION_CARD_TITLE &&
+    actor.role !== "delegate"
+  ) {
+    throw new Error("Solo un delegado puede mover Generación de mezclas");
   }
 
   if (

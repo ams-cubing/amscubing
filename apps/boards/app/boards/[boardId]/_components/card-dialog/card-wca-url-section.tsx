@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { WCA_WEBSITE_CARD_TITLE } from "@workspace/db/data/ams-board-template";
@@ -24,6 +25,7 @@ export function CardWcaUrlSection({
   cardId: number;
   readOnly?: boolean;
 }) {
+  const router = useRouter();
   const competition = board.competition;
   const [url, setUrl] = React.useState(competition?.wcaCompetitionUrl ?? "");
   const [pending, startTransition] = React.useTransition();
@@ -60,6 +62,9 @@ export function CardWcaUrlSection({
           toast.info(result.message);
         } else {
           toast.success(result.message);
+        }
+        if (result.wcaCompetitionUrl && result.isPublic) {
+          router.refresh();
         }
       } else {
         toast.error(result.message);

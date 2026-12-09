@@ -2,9 +2,14 @@
 
 import { db } from "@workspace/db";
 import {
+  APPROVED_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "@workspace/db/board-card-move";
+import {
   applyStatusTransition,
   assertCanApply,
 } from "@workspace/db/competition-transitions";
+import { SOCIAL_PUBLISH_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import { competitionOrganizersOnly } from "@workspace/db/notifications";
 import { competitions } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -143,6 +148,11 @@ export async function markAsAnnounced(
           updatedAt: new Date(),
         })
         .where(eq(competitions.id, competitionId));
+      await moveCompetitionCardToList(db, {
+        competitionId,
+        titles: [SOCIAL_PUBLISH_CARD_TITLE],
+        listTitle: APPROVED_LIST_TITLE,
+      });
       claimed = false;
     }
 

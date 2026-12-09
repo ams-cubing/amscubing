@@ -27,3 +27,10 @@ const BUDGET_CARD_MODES: Record<string, BudgetCardMode> = {
 export function budgetCardMode(title: string): BudgetCardMode | null {
   return BUDGET_CARD_MODES[title.trim()] ?? null;
 }
+
+/** Competition + championship titles for a budget stage card. */
+export function budgetCardTitlesForMode(mode: BudgetCardMode): string[] {
+  return Object.entries(BUDGET_CARD_MODES)
+    .filter(([, cardMode]) => cardMode === mode)
+    .map(([title]) => title);
+}

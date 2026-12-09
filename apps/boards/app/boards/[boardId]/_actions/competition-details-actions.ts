@@ -31,6 +31,7 @@ import {
   organizerExperienceWindow,
 } from "@/lib/wca-organizer-counts";
 import { requireSessionOrUnauthorized } from "@/lib/session";
+import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
@@ -327,6 +328,20 @@ export async function saveCompetitionDetailsFromCard(input: {
         updatedAt: new Date(),
       })
       .where(eq(competitions.id, competitionId));
+
+    const detailsComplete =
+      Boolean(name) &&
+      Boolean(nameReason) &&
+      parsed.data.stationCount != null &&
+      Boolean(mainEventId);
+    if (detailsComplete) {
+      await autoMoveCardToHecho({
+        boardId: parsed.data.boardId,
+        cardId: parsed.data.cardId,
+        actor: { id: actor.id, name: actor.name },
+        notifyReview: true,
+      });
+    }
 
     const data = await loadData(competitionId);
     if (!data) {
