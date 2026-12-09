@@ -54,6 +54,7 @@ import {
   createLabelAction,
   deleteCardAction,
   deleteCardCommentAction,
+  editCardCommentAction,
   deleteLabelAction,
   moveCardAction,
   removeAttachmentAction,
@@ -123,6 +124,7 @@ export function CardDialog({
   canApproveCards = false,
   canManageSocialPublish = false,
   boardsToolsEnabled = false,
+  currentUserId = null,
 }: {
   board: BoardDetail;
   card: BoardCard | null;
@@ -133,6 +135,7 @@ export function CardDialog({
   canManageSocialPublish?: boolean;
   /** In-app budget/categorías/detalles/staff/emails (beta grant). */
   boardsToolsEnabled?: boolean;
+  currentUserId?: string | null;
 }) {
   const [title, setTitle] = React.useState(card?.title ?? "");
   const [description, setDescription] = React.useState(card?.description ?? "");
@@ -853,6 +856,7 @@ export function CardDialog({
           <CardCommentsSection
             card={card}
             team={team}
+            currentUserId={currentUserId}
             commentBody={commentBody}
             pending={pending}
             onCommentBodyChange={setCommentBody}
@@ -861,6 +865,15 @@ export function CardDialog({
                 deleteCardCommentAction({
                   boardId: board.id,
                   commentId,
+                }),
+              )
+            }
+            onEdit={(commentId, body) =>
+              run("No se pudo editar el comentario", () =>
+                editCardCommentAction({
+                  boardId: board.id,
+                  commentId,
+                  body,
                 }),
               )
             }

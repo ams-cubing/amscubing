@@ -46,9 +46,9 @@ export const SEED_DELEGATES: SeedDelegate[] = [
   {
     name: "Leonardo Sánchez Del Toro",
     wcaId: "2016TORO03",
-    email: "leotorokr@gmail.com",
+    email: "ldeltoro@worldcubeassociation.org",
     regionId: "occidente",
-    title: "Delegado en Entrenamiento",
+    title: "Delegado Junior",
     location: "Nayarit — Occidente",
   },
   {

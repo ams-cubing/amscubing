@@ -237,6 +237,7 @@ export const cardComments = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
+    editedAt: timestamp("edited_at"),
   },
   (table) => [
     index("card_comment_card_idx").on(table.cardId),

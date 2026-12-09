@@ -884,6 +884,87 @@ export async function countUnreadNotifications(userId: string) {
   return row?.value ?? 0;
 }
 
+export type NotificationApp =
+  | "boards"
+  | "calendar"
+  | "blog"
+  | "courses"
+  | "web";
+
+/** Maps each notification type to the app that owns its primary destination. */
+export const NOTIFICATION_APP_BY_TYPE: Record<
+  NotificationType,
+  NotificationApp
+> = {
+  card_assigned: "boards",
+  card_comment: "boards",
+  card_mention: "boards",
+  card_ready_for_review: "boards",
+  board_member_joined: "boards",
+  equipment_confirmed: "boards",
+  budget_stage_approved: "boards",
+  beta_feature_changed: "boards",
+  delegate_added: "calendar",
+  delegate_removed: "calendar",
+  organizer_added: "calendar",
+  organizer_removed: "calendar",
+  competition_status_changed: "calendar",
+  competition_readiness: "calendar",
+  date_requested: "calendar",
+  date_request_accepted: "calendar",
+  date_request_declined: "calendar",
+  ultimatum_sent: "calendar",
+  equipment_requested: "calendar",
+  budget_plan_submitted: "calendar",
+  budget_expense_proposed: "calendar",
+  budget_mid_submitted: "calendar",
+  budget_final_submitted: "calendar",
+  blog_comment_pending: "blog",
+  blog_comment_approved: "blog",
+  blog_comment_hidden: "blog",
+  blog_staff_changed: "blog",
+  course_staff_changed: "courses",
+  course_completed: "courses",
+  course_published: "courses",
+  equipment_loaned: "web",
+  equipment_returned: "web",
+  equipment_transferred: "web",
+};
+
+export type UnreadByApp = Record<NotificationApp, number>;
+
+export function emptyUnreadByApp(): UnreadByApp {
+  return {
+    boards: 0,
+    calendar: 0,
+    blog: 0,
+    courses: 0,
+    web: 0,
+  };
+}
+
+export async function countUnreadNotificationsByApp(
+  userId: string,
+): Promise<UnreadByApp> {
+  const rows = await db
+    .select({
+      type: notifications.type,
+      value: count(),
+    })
+    .from(notifications)
+    .where(
+      and(eq(notifications.recipientId, userId), isNull(notifications.readAt)),
+    )
+    .groupBy(notifications.type);
+
+  const result = emptyUnreadByApp();
+  for (const row of rows) {
+    const app = NOTIFICATION_APP_BY_TYPE[row.type];
+    result[app] += Number(row.value);
+  }
+  return result;
+}
+
 export async function countUnreadNotificationsByCard(
   userId: string,
   boardId: number,

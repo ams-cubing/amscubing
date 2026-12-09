@@ -31,6 +31,12 @@ import {
   type CompetitionSponsor,
 } from "./schema/budget";
 import { competitions } from "./schema/competitions";
+import { equipmentTypes } from "./schema/equipment";
+import {
+  EquipmentError,
+  registerAcquisition,
+  type EquipmentDb,
+} from "./equipment";
 
 export class BudgetError extends Error {}
 
@@ -553,18 +559,23 @@ async function syncSystemLines(
                   count: actualPaying,
                 })
               : null,
+            receiptStatus: "in_drive",
             updatedAt: new Date(),
           })
           .where(eq(competitionBudgetLines.id, line.id)),
       );
     } else if (line.category === "comision_stripe") {
+      const stripeActualCents = hasActualRevenue
+        ? (budget.stripeFeeOverrideActualCents ?? stripeActual)
+        : null;
       updates.push(
         dbx
           .update(competitionBudgetLines)
           .set({
             label: BUDGET_LINE_CATEGORY_LABELS.comision_stripe,
             expectedCents: stripeExpected,
-            actualCents: hasActualRevenue ? stripeActual : null,
+            actualCents: stripeActualCents,
+            receiptStatus: "in_drive",
             updatedAt: new Date(),
           })
           .where(eq(competitionBudgetLines.id, line.id)),
@@ -716,7 +727,11 @@ export async function updateBudgetPlan(
     if (line.id) {
       const existing = existingById.get(line.id);
       if (!existing) throw new BudgetError("Renglón no encontrado");
-      if (existing.isSystem || existing.sponsorId != null) {
+      if (
+        existing.isSystem ||
+        existing.sponsorId != null ||
+        existing.equipmentAcquisitionId != null
+      ) {
         keptIds.add(line.id);
         continue;
       }
@@ -757,7 +772,10 @@ export async function updateBudgetPlan(
 
   const toDelete = sheet.lines.filter(
     (line) =>
-      !line.isSystem && line.sponsorId == null && !keptIds.has(line.id),
+      !line.isSystem &&
+      line.sponsorId == null &&
+      line.equipmentAcquisitionId == null &&
+      !keptIds.has(line.id),
   );
   if (toDelete.length > 0) {
     await dbx.delete(competitionBudgetLines).where(
@@ -787,6 +805,8 @@ export async function updateBudgetActuals(
     competitionId: number;
     registrationRevenueCents: number;
     refundedStripeChargeCount?: number;
+    /** null clears the override; undefined leaves it unchanged. */
+    stripeFeeOverrideActualCents?: number | null;
     remanenteNote?: string | null;
     lines: {
       id: number;
@@ -812,6 +832,20 @@ export async function updateBudgetActuals(
     refundedStripeChargeCount < 0
   ) {
     throw new BudgetError("Cargos Stripe reembolsados inválidos");
+  }
+
+  let stripeFeeOverrideActualCents =
+    sheet.budget.stripeFeeOverrideActualCents ?? null;
+  if (input.stripeFeeOverrideActualCents !== undefined) {
+    if (input.stripeFeeOverrideActualCents === null) {
+      stripeFeeOverrideActualCents = null;
+    } else {
+      assertNonNegativeCents(
+        input.stripeFeeOverrideActualCents,
+        "Comisión Stripe",
+      );
+      stripeFeeOverrideActualCents = input.stripeFeeOverrideActualCents;
+    }
   }
 
   const byId = new Map(sheet.lines.map((line) => [line.id, line]));
@@ -863,6 +897,7 @@ export async function updateBudgetActuals(
     .set({
       registrationRevenueCents: input.registrationRevenueCents,
       refundedStripeChargeCount,
+      stripeFeeOverrideActualCents,
       remanenteNote:
         input.remanenteNote !== undefined
           ? input.remanenteNote?.trim() || null
@@ -919,6 +954,7 @@ function assertReceiptsReady(sheet: CompetitionBudgetSheet) {
   }
   for (const line of sheet.lines) {
     if (line.kind !== "expense") continue;
+    if (line.isSystem) continue;
     if ((line.actualCents ?? 0) <= 0) continue;
     if (line.receiptStatus === "pending") {
       throw new BudgetError(
@@ -1279,6 +1315,109 @@ export async function removeCompetitionSponsor(
       ),
     );
   return ensureCompetitionBudget(dbx, input.competitionId);
+}
+
+/**
+ * Delegate-only: create a budget expense line for purchased equipment and
+ * register the acquisition in Equipo in the same transaction.
+ */
+export async function registerBudgetEquipmentPurchase(
+  dbx: DbOrTx,
+  input: {
+    competitionId: number;
+    actorUserId: string;
+    equipmentTypeId: number;
+    guardianUserId: string;
+    quantity: number;
+    unitCents: number;
+    date: string;
+    description?: string | null;
+    source?: string | null;
+  },
+): Promise<CompetitionBudgetSheet & { createdSkus: string[] }> {
+  if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+    throw new BudgetError("Cantidad de equipo inválida");
+  }
+  assertNonNegativeCents(input.unitCents, "Precio unitario del equipo");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    throw new BudgetError("Fecha de adquisición inválida");
+  }
+
+  const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
+  if (sheet.budget.status === "closed") {
+    throw new BudgetError("El presupuesto ya está cerrado");
+  }
+
+  const [type] = await dbx
+    .select()
+    .from(equipmentTypes)
+    .where(eq(equipmentTypes.id, input.equipmentTypeId))
+    .limit(1);
+  if (!type || type.archivedAt) {
+    throw new BudgetError("Tipo de equipo no encontrado");
+  }
+
+  const totalCents = input.quantity * input.unitCents;
+  assertNonNegativeCents(totalCents, "Total del equipo");
+  const label = `${type.name} (${input.quantity})`;
+  const description =
+    input.description?.trim() ||
+    `Compra para ${sheet.competition.name?.trim() || sheet.competition.city}`;
+  const source =
+    input.source?.trim() ||
+    sheet.competition.name?.trim() ||
+    sheet.competition.city;
+
+  let createdSkus: string[] = [];
+  let acquisitionId: number;
+  try {
+    const result = await registerAcquisition(dbx as EquipmentDb, {
+      actorId: input.actorUserId,
+      date: input.date,
+      description,
+      source,
+      kind: "purchase",
+      lines: [
+        {
+          typeId: type.id,
+          quantity: input.quantity,
+          guardianUserId: input.guardianUserId,
+        },
+      ],
+    });
+    acquisitionId = result.acquisitionId;
+    createdSkus = result.createdSkus;
+  } catch (error) {
+    if (error instanceof EquipmentError) {
+      throw new BudgetError(error.message);
+    }
+    throw error;
+  }
+
+  const maxSort = Math.max(0, ...sheet.lines.map((line) => line.sortOrder));
+  await dbx.insert(competitionBudgetLines).values({
+    budgetId: sheet.budget.id,
+    kind: "expense",
+    category: "equipo",
+    label,
+    expectedCents: totalCents,
+    expectedQuantity: input.quantity,
+    expectedUnitCents: input.unitCents,
+    actualCents: totalCents,
+    actualQuantity: input.quantity,
+    actualUnitCents: input.unitCents,
+    receiptStatus: "pending",
+    isSystem: false,
+    equipmentTypeId: type.id,
+    equipmentGuardianUserId: input.guardianUserId,
+    equipmentAcquisitionId: acquisitionId,
+    spendStatus: "none",
+    sortOrder: maxSort + 1,
+    notes: description,
+  });
+
+  const next = await ensureCompetitionBudget(dbx, input.competitionId);
+  return { ...next, createdSkus };
 }
 
 export type { BudgetSpendStatus };

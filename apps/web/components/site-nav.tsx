@@ -9,6 +9,7 @@ import { toSessionUser, type RawSessionUser } from "@workspace/auth/types";
 
 import { HeaderNotifications } from "@/components/header-notifications";
 import { SiteNavAccount } from "@/components/site-nav-account";
+import { getNotificationInbox } from "@/app/_actions/notifications";
 import {
   getBoardsUrl,
   getCalendarUrl,
@@ -80,6 +81,15 @@ async function SiteNavAccountFromSession({
     image?: string | null;
     email?: string | null;
   } | null = null;
+  let unreadByApp:
+    | Partial<{
+        boards: number;
+        calendar: number;
+        blog: number;
+        courses: number;
+        web: number;
+      }>
+    | undefined;
 
   if (process.env.BETTER_AUTH_SECRET) {
     try {
@@ -95,6 +105,8 @@ async function SiteNavAccountFromSession({
           image: user.image,
           email: user.email,
         };
+        const inbox = await getNotificationInbox().catch(() => null);
+        unreadByApp = inbox?.unreadByApp;
       }
     } catch {
       // Auth unavailable in local/static fallbacks.
@@ -105,6 +117,7 @@ async function SiteNavAccountFromSession({
     <SiteNavAccount
       showBoardsLink={showBoardsLink}
       initialUser={initialUser}
+      unreadByApp={unreadByApp}
       webUrl={webUrl}
       calendarUrl={calendarUrl}
       boardsUrl={boardsUrl}

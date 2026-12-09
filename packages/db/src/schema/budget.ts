@@ -13,6 +13,10 @@ import {
 
 import { user } from "./auth";
 import { competitions } from "./competitions";
+import {
+  equipmentAcquisitions,
+  equipmentTypes,
+} from "./equipment";
 
 export const budgetStatusEnum = pgEnum("competition_budget_status", [
   "draft",
@@ -40,6 +44,7 @@ export const budgetLineCategoryEnum = pgEnum(
     "comida_staff",
     "premios",
     "papeleria",
+    "equipo",
     "cuota_wca",
     "cuota_ams",
     "comision_stripe",
@@ -101,6 +106,11 @@ export const competitionBudgets = pgTable("competition_budget", {
   refundedStripeChargeCount: integer("refunded_stripe_charge_count")
     .notNull()
     .default(0),
+  /**
+   * Manual override for the Comisión Stripe actual amount (cents).
+   * When null, syncSystemLines uses the 3.6% + $3 formula.
+   */
+  stripeFeeOverrideActualCents: integer("stripe_fee_override_actual_cents"),
   receiptsDriveUrl: text("receipts_drive_url"),
   spreadsheetUrl: text("spreadsheet_url"),
   remanenteNote: text("remanente_note"),
@@ -201,6 +211,19 @@ export const competitionBudgetLines = pgTable(
     sponsorId: integer("sponsor_id").references(() => competitionSponsors.id, {
       onDelete: "cascade",
     }),
+    /** Delegate-registered equipment purchase linked to Equipo. */
+    equipmentTypeId: integer("equipment_type_id").references(
+      () => equipmentTypes.id,
+      { onDelete: "set null" },
+    ),
+    equipmentGuardianUserId: text("equipment_guardian_user_id").references(
+      () => user.id,
+      { onDelete: "set null" },
+    ),
+    equipmentAcquisitionId: integer("equipment_acquisition_id").references(
+      () => equipmentAcquisitions.id,
+      { onDelete: "set null" },
+    ),
     sortOrder: integer("sort_order").notNull().default(0),
     notes: text("notes"),
     spendApprovedByUserId: text("spend_approved_by_user_id").references(
@@ -214,6 +237,9 @@ export const competitionBudgetLines = pgTable(
   (table) => [
     index("competition_budget_line_budget_idx").on(table.budgetId),
     unique("competition_budget_line_sponsor_unique").on(table.sponsorId),
+    unique("competition_budget_line_equipment_acquisition_unique").on(
+      table.equipmentAcquisitionId,
+    ),
   ],
 );
 

@@ -23,7 +23,10 @@ import { log } from "@workspace/server/log";
 import { sendBoardNotificationEmail } from "@/lib/board-emails";
 import { commentRecipients } from "@/lib/comment-recipients";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
-import { addCardCommentSchema } from "@/app/_lib/validations";
+import {
+  addCardCommentSchema,
+  editCardCommentSchema,
+} from "@/app/_lib/validations";
 
 import {
   assertCardOnBoard,
@@ -210,4 +213,119 @@ export async function deleteCardCommentAction(input: {
   await db.delete(cardComments).where(eq(cardComments.id, input.commentId));
 
   revalidatePath(`/boards/${input.boardId}`);
+}
+
+export async function editCardCommentAction(input: {
+  boardId: number;
+  commentId: number;
+  body: string;
+}) {
+  const validated = editCardCommentSchema.parse(input);
+  const user = await requireBoardAccess(validated.boardId);
+  const comment = await assertCommentOnBoard(
+    validated.boardId,
+    validated.commentId,
+  );
+
+  if (comment.authorId !== user.id) {
+    throw new Error("Solo puedes editar tus propios comentarios");
+  }
+
+  const body = validated.body;
+  const [team, roleGroups] = await Promise.all([
+    boardTeamUsers(db, validated.boardId),
+    boardTeamByRole(db, validated.boardId),
+  ]);
+  const parsedMentions = parseMentions(body);
+  const mentioned = resolveAllMentionedUsers(parsedMentions, roleGroups);
+  const resolvedUserMentions = resolveMentionedUsers(
+    parsedMentions.userWcaIds,
+    roleGroups.all,
+  );
+  if (parsedMentions.userWcaIds.length > resolvedUserMentions.length) {
+    throw new Error("Una o más menciones no son válidas para este tablero");
+  }
+
+  const previousMentions = new Set(
+    resolveAllMentionedUsers(parseMentions(comment.body), roleGroups).map(
+      (member) => member.userId,
+    ),
+  );
+  const newlyMentioned = mentioned.filter(
+    (member) =>
+      !previousMentions.has(member.userId) && member.userId !== user.id,
+  );
+
+  await db
+    .update(cardComments)
+    .set({ body, editedAt: new Date() })
+    .where(eq(cardComments.id, validated.commentId));
+
+  if (newlyMentioned.length > 0) {
+    const board = await db.query.boards.findFirst({
+      where: eq(boards.id, validated.boardId),
+      columns: { name: true },
+    });
+    const card = await db.query.cards.findFirst({
+      where: eq(cards.id, comment.cardId),
+      columns: { title: true },
+    });
+    const urls = {
+      calendarUrl: getCalendarUrl(),
+      boardsUrl: getBoardsUrl(),
+    };
+    const cardHref = hrefForNotification("card_mention", {
+      urls,
+      recipientRole: "user",
+      boardId: validated.boardId,
+      cardId: comment.cardId,
+    });
+
+    await insertNotifications(
+      db,
+      newlyMentioned.map((member) => ({
+        recipientId: member.userId,
+        actorId: user.id,
+        type: "card_mention" as const,
+        title: formatNotificationTitle("card_mention", {
+          cardTitle: card?.title,
+          actorName: user.name,
+        }),
+        href: cardHref,
+        payload: {
+          boardId: validated.boardId,
+          boardName: board?.name,
+          cardId: comment.cardId,
+          cardTitle: card?.title,
+          actorName: user.name,
+        },
+      })),
+    );
+
+    const boardHref = `${getBoardsUrl().replace(/\/$/, "")}/boards/${validated.boardId}?card=${comment.cardId}`;
+    const bodyHtml = `<p>${escapeHtml(body).replaceAll("\n", "<br/>")}</p>`;
+    for (const member of newlyMentioned) {
+      const profile = team.find((person) => person.id === member.userId);
+      if (!profile?.email) continue;
+      try {
+        await sendBoardNotificationEmail({
+          to: profile.email,
+          recipientName: profile.name,
+          subject: `${user.name} te mencionó en un comentario`,
+          title: `${user.name} te mencionó en un comentario`,
+          bodyHtml,
+          ctaLabel: "Ver comentario",
+          ctaHref: boardHref,
+        });
+      } catch (err) {
+        log.error("boards.comment_edit_email_failed", {
+          boardId: validated.boardId,
+          commentId: validated.commentId,
+          error: err,
+        });
+      }
+    }
+  }
+
+  revalidatePath(`/boards/${validated.boardId}`);
 }

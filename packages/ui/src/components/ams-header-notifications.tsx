@@ -3,23 +3,32 @@ import {
   type NotificationInboxItem,
 } from "@workspace/ui/components/notification-inbox";
 
-type Inbox = { items: NotificationInboxItem[]; unreadCount: number };
+type Inbox = {
+  items: NotificationInboxItem[];
+  unreadCount: number;
+  unreadByApp?: Record<string, number>;
+};
 
 /** Server component: loads the inbox and renders it styled for the navy AMS header. */
 export async function AmsHeaderNotifications({
   getInbox,
+  initialInbox,
   onMarkRead,
   onMarkAllRead,
 }: {
   getInbox: () => Promise<Inbox>;
-  onMarkRead: (id: number) => Promise<void>;
-  onMarkAllRead: () => Promise<void>;
+  /** When the layout already loaded the inbox (e.g. for unreadByApp). */
+  initialInbox?: Inbox | null;
+  onMarkRead: (id: number) => Promise<void> | void;
+  onMarkAllRead: () => Promise<void> | void;
 }) {
-  let inbox: Inbox;
-  try {
-    inbox = await getInbox();
-  } catch {
-    return null;
+  let inbox: Inbox | null = initialInbox ?? null;
+  if (!inbox) {
+    try {
+      inbox = await getInbox();
+    } catch {
+      return null;
+    }
   }
 
   return (

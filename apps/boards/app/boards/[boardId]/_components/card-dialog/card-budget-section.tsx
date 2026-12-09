@@ -36,11 +36,14 @@ import { getCalendarUrl } from "@/lib/urls";
 import {
   estimateRegistrationRevenueFromWca,
   loadBudgetCard,
+  loadBudgetEquipmentOptions,
+  registerBudgetEquipmentFromCard,
   saveBudgetActualsFromCard,
   saveBudgetPlanFromCard,
   setBudgetUsesStripeFromCard,
   setBudgetWaiveDuesFromCard,
   type BudgetCardData,
+  type BudgetEquipmentOptions,
 } from "../../_actions/budget-actions";
 import type { BudgetCardMode } from "../../_lib/budget-cards";
 import type { BoardDetail } from "../../_lib/types";
@@ -59,6 +62,7 @@ type PlanLineDraft = {
   detailsOpen: boolean;
   isSystem: boolean;
   fromSponsor: boolean;
+  fromEquipment: boolean;
 };
 
 type ActualLineDraft = {
@@ -66,6 +70,7 @@ type ActualLineDraft = {
   label: string;
   kind: "expense" | "income";
   isSystem: boolean;
+  fromEquipment: boolean;
   expectedCents: number;
   actual: string;
   quantity: string;
@@ -200,6 +205,7 @@ export function CardBudgetSection({
   const [actualLines, setActualLines] = React.useState<ActualLineDraft[]>([]);
   const [revenue, setRevenue] = React.useState("");
   const [refundedCharges, setRefundedCharges] = React.useState("0");
+  const [stripeOverride, setStripeOverride] = React.useState("");
   const [remanenteNote, setRemanenteNote] = React.useState("");
   const [wcaHint, setWcaHint] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
@@ -216,6 +222,11 @@ export function CardBudgetSection({
         : "",
     );
     setRefundedCharges(String(next.budget.refundedStripeChargeCount ?? 0));
+    setStripeOverride(
+      next.budget.stripeFeeOverrideActualCents != null
+        ? formatMxnInput(next.budget.stripeFeeOverrideActualCents)
+        : "",
+    );
     setRemanenteNote(next.budget.remanenteNote ?? "");
     setPlanLines(
       next.lines.map((line) => ({
@@ -238,6 +249,7 @@ export function CardBudgetSection({
         ),
         isSystem: line.isSystem,
         fromSponsor: line.sponsorId != null,
+        fromEquipment: line.equipmentAcquisitionId != null,
       })),
     );
     setActualLines(
@@ -246,6 +258,7 @@ export function CardBudgetSection({
         label: line.label,
         kind: line.kind,
         isSystem: line.isSystem,
+        fromEquipment: line.equipmentAcquisitionId != null,
         expectedCents: line.expectedCents,
         actual:
           line.actualCents != null ? formatMxnInput(line.actualCents) : "",
@@ -443,6 +456,19 @@ export function CardBudgetSection({
       toast.error("Revisa los cargos Stripe reembolsados");
       return;
     }
+    let stripeFeeOverrideActualCents: number | null | undefined;
+    if (data?.budget.usesStripe) {
+      if (!stripeOverride.trim()) {
+        stripeFeeOverrideActualCents = null;
+      } else {
+        const parsed = parseMxnToCents(stripeOverride);
+        if (parsed == null) {
+          toast.error("Revisa la comisión Stripe");
+          return;
+        }
+        stripeFeeOverrideActualCents = parsed;
+      }
+    }
     const lines: {
       id: number;
       actualCents: number;
@@ -493,6 +519,7 @@ export function CardBudgetSection({
         cardId,
         registrationRevenueCents: revenueCents,
         refundedStripeChargeCount,
+        stripeFeeOverrideActualCents,
         remanenteNote: mode === "final" ? remanenteNote : undefined,
         lines,
         stage: mode === "final" ? "final" : "mid",
@@ -690,7 +717,9 @@ export function CardBudgetSection({
                 line.unit,
                 line.expected,
               ).drivenByQty;
-              const editable = canEditPlan && !line.isSystem && !line.fromSponsor;
+              const locked =
+                line.isSystem || line.fromSponsor || line.fromEquipment;
+              const editable = canEditPlan && !locked;
               return (
               <li
                 key={line.id ?? `new-${index}`}
@@ -700,15 +729,17 @@ export function CardBudgetSection({
                   <p className="text-sm font-medium">
                     {line.label ||
                       BUDGET_LINE_CATEGORY_LABELS[line.category]}
-                    {line.isSystem || line.fromSponsor ? (
+                    {locked ? (
                       <span className="text-muted-foreground ml-2 text-xs">
-                        {line.fromSponsor
-                          ? "(patrocinio)"
-                          : "(automático)"}
+                        {line.fromEquipment
+                          ? "(equipo)"
+                          : line.fromSponsor
+                            ? "(patrocinio)"
+                            : "(automático)"}
                       </span>
                     ) : null}
                   </p>
-                  {!line.isSystem && !line.fromSponsor && canEditPlan ? (
+                  {!locked && canEditPlan ? (
                     <Button
                       type="button"
                       size="icon"
@@ -751,7 +782,7 @@ export function CardBudgetSection({
                     }
                     aria-label="Monto esperado"
                   />
-                  {!line.isSystem && !line.fromSponsor ? (
+                  {!locked ? (
                     <Input
                       value={line.label}
                       onChange={(e) =>
@@ -768,9 +799,11 @@ export function CardBudgetSection({
                     />
                   ) : (
                     <p className="text-muted-foreground self-center text-xs">
-                      {line.fromSponsor
-                        ? "Desde Patrocinios"
-                        : BUDGET_LINE_CATEGORY_LABELS[line.category]}
+                      {line.fromEquipment
+                        ? "Registrado en Equipo"
+                        : line.fromSponsor
+                          ? "Desde Patrocinios"
+                          : BUDGET_LINE_CATEGORY_LABELS[line.category]}
                     </p>
                   )}
                 </div>
@@ -884,6 +917,7 @@ export function CardBudgetSection({
                       detailsOpen: false,
                       isSystem: false,
                       fromSponsor: false,
+                      fromEquipment: false,
                     },
                   ])
                 }
@@ -910,6 +944,7 @@ export function CardBudgetSection({
                       detailsOpen: false,
                       isSystem: false,
                       fromSponsor: false,
+                      fromEquipment: false,
                     },
                   ])
                 }
@@ -1039,21 +1074,39 @@ export function CardBudgetSection({
               </div>
             ) : null}
             {data.budget.usesStripe ? (
-              <div className="space-y-1">
-                <Label htmlFor="budget-refunded">
-                  Cargos Stripe reembolsados
-                </Label>
-                <Input
-                  id="budget-refunded"
-                  value={refundedCharges}
-                  onChange={(e) => setRefundedCharges(e.target.value)}
-                  disabled={!canEditActuals || pending}
-                  inputMode="numeric"
-                />
-                <p className="text-muted-foreground text-xs">
-                  Stripe no cobra reembolso extra; conserva 3.6% + $3 del cargo
-                  original (incluye donación de ese cargo si aplicaba).
-                </p>
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="budget-refunded">
+                    Cargos Stripe reembolsados
+                  </Label>
+                  <Input
+                    id="budget-refunded"
+                    value={refundedCharges}
+                    onChange={(e) => setRefundedCharges(e.target.value)}
+                    disabled={!canEditActuals || pending}
+                    inputMode="numeric"
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    Stripe no cobra reembolso extra; conserva 3.6% + $3 del cargo
+                    original (incluye donación de ese cargo si aplicaba).
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="budget-stripe-override">
+                    Comisión Stripe real (opcional)
+                  </Label>
+                  <MoneyInput
+                    id="budget-stripe-override"
+                    value={stripeOverride}
+                    onChange={setStripeOverride}
+                    disabled={!canEditActuals || pending}
+                    aria-label="Comisión Stripe real"
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    Vacío = cálculo 3.6% + $3. Usa el total real del dashboard
+                    (p. ej. con IVA) si difiere.
+                  </p>
+                </div>
               </div>
             ) : null}
           </div>
@@ -1065,16 +1118,25 @@ export function CardBudgetSection({
                 line.unit,
                 line.actual || "0",
               ).drivenByQty;
-              const editable = canEditActuals && !line.isSystem;
+              const editable =
+                canEditActuals && !line.isSystem && !line.fromEquipment;
               return (
               <li
                 key={line.id}
                 className="bg-muted/40 space-y-2 rounded-md border p-3"
               >
                 <div>
-                  <p className="text-sm font-medium">{line.label}</p>
+                  <p className="text-sm font-medium">
+                    {line.label}
+                    {line.fromEquipment ? (
+                      <span className="text-muted-foreground ml-2 text-xs">
+                        (equipo)
+                      </span>
+                    ) : null}
+                  </p>
                   <p className="text-muted-foreground text-xs">
                     Esperado {formatMxnCents(line.expectedCents)}
+                    {line.fromEquipment ? " · Registrado en Equipo" : ""}
                   </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -1133,7 +1195,11 @@ export function CardBudgetSection({
                     </select>
                   ) : (
                     <p className="text-muted-foreground self-center text-xs">
-                      {line.isSystem ? "Calculado automáticamente" : "Ingreso"}
+                      {line.isSystem
+                        ? "Calculado automáticamente"
+                        : line.fromEquipment
+                          ? "Equipo"
+                          : "Ingreso"}
                     </p>
                   )}
                 </div>
@@ -1298,6 +1364,213 @@ export function CardBudgetSection({
           ) : null}
         </div>
       )}
+
+      {isDelegate && data.budget.status !== "closed" ? (
+        <BudgetEquipmentPurchase
+          boardId={board.id}
+          cardId={cardId}
+          competitionName={
+            board.competition?.name?.trim() ||
+            board.competition?.city ||
+            "competencia"
+          }
+          pending={pending}
+          startTransition={startTransition}
+          onApplied={apply}
+        />
+      ) : null}
     </section>
+  );
+}
+
+function todayIsoMexico() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function BudgetEquipmentPurchase({
+  boardId,
+  cardId,
+  competitionName,
+  pending,
+  startTransition,
+  onApplied,
+}: {
+  boardId: number;
+  cardId: number;
+  competitionName: string;
+  pending: boolean;
+  startTransition: (fn: () => void) => void;
+  onApplied: (next: BudgetCardData | null) => void;
+}) {
+  const [options, setOptions] = React.useState<BudgetEquipmentOptions | null>(
+    null,
+  );
+  const [typeId, setTypeId] = React.useState("");
+  const [guardianId, setGuardianId] = React.useState("");
+  const [quantity, setQuantity] = React.useState("1");
+  const [unit, setUnit] = React.useState("");
+  const [date, setDate] = React.useState(todayIsoMexico);
+  const [description, setDescription] = React.useState("");
+
+  React.useEffect(() => {
+    let cancelled = false;
+    loadBudgetEquipmentOptions({ boardId }).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      setOptions(result.data);
+      setGuardianId((prev) => prev || result.data.guardians[0]?.id || "");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [boardId]);
+
+  function submit() {
+    const equipmentTypeId = Number(typeId);
+    const qty = Number(quantity);
+    const unitCents = parseMxnToCents(unit);
+    if (!Number.isInteger(equipmentTypeId) || equipmentTypeId <= 0) {
+      toast.error("Elige el tipo de equipo");
+      return;
+    }
+    if (!guardianId) {
+      toast.error("Elige el guardián");
+      return;
+    }
+    if (!Number.isInteger(qty) || qty <= 0) {
+      toast.error("Cantidad inválida");
+      return;
+    }
+    if (unitCents == null) {
+      toast.error("Revisa el precio unitario");
+      return;
+    }
+    startTransition(async () => {
+      const result = await registerBudgetEquipmentFromCard({
+        boardId,
+        cardId,
+        equipmentTypeId,
+        guardianUserId: guardianId,
+        quantity: qty,
+        unitCents,
+        date,
+        description: description.trim() || undefined,
+        source: competitionName,
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      onApplied(result.data);
+      setQuantity("1");
+      setUnit("");
+      setDescription("");
+      toast.success(result.message);
+    });
+  }
+
+  return (
+    <div className="space-y-3 rounded-md border p-3">
+      <div>
+        <p className="text-sm font-medium">Registrar equipo comprado</p>
+        <p className="text-muted-foreground text-xs">
+          Solo delegados. Crea el gasto en el presupuesto y lo suma al
+          inventario de Equipo.
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="budget-equip-type">Tipo</Label>
+          <select
+            id="budget-equip-type"
+            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+            value={typeId}
+            disabled={pending || !options}
+            onChange={(e) => setTypeId(e.target.value)}
+          >
+            <option value="">Selecciona…</option>
+            {(options?.types ?? []).map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="budget-equip-guardian">Guardián</Label>
+          <select
+            id="budget-equip-guardian"
+            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+            value={guardianId}
+            disabled={pending || !options}
+            onChange={(e) => setGuardianId(e.target.value)}
+          >
+            <option value="">Selecciona…</option>
+            {(options?.guardians ?? []).map((guardian) => (
+              <option key={guardian.id} value={guardian.id}>
+                {guardian.name}
+                {guardian.wcaId ? ` (${guardian.wcaId})` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="budget-equip-qty">Cantidad</Label>
+          <Input
+            id="budget-equip-qty"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            disabled={pending}
+            inputMode="numeric"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="budget-equip-unit">Precio unitario</Label>
+          <MoneyInput
+            id="budget-equip-unit"
+            value={unit}
+            onChange={setUnit}
+            disabled={pending}
+            aria-label="Precio unitario del equipo"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="budget-equip-date">Fecha</Label>
+          <Input
+            id="budget-equip-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            disabled={pending}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="budget-equip-desc">Descripción (opcional)</Label>
+          <Input
+            id="budget-equip-desc"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={pending}
+            placeholder={`Compra para ${competitionName}`}
+          />
+        </div>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        disabled={pending || !options}
+        onClick={submit}
+      >
+        Registrar en Equipo
+      </Button>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { log } from "@workspace/server/log";
 import { wcaCompetitionIdFromUrl } from "@/lib/wca-authenticated-wcif";
 
 const WCA_API = "https://www.worldcubeassociation.org/api/v0/competitions";
-const TZ = "America/Mexico_City";
+const DEFAULT_TZ = "America/Mexico_City";
 
 export type WcifScheduleActivity = {
   name?: string | null;
@@ -17,6 +17,7 @@ export type WcifScheduleActivity = {
 export type PublicWcifSchedule = {
   schedule?: {
     venues?: Array<{
+      timezone?: string | null;
       rooms?: Array<{
         name?: string | null;
         activities?: WcifScheduleActivity[] | null;
@@ -31,6 +32,24 @@ export type InformativeEmailWcaDefaults = {
   tutorialTime: string;
   scheduleOverview: string;
 };
+
+function resolveScheduleTimezone(
+  wcif: PublicWcifSchedule | null | undefined,
+): string {
+  for (const venue of wcif?.schedule?.venues ?? []) {
+    const tz = venue.timezone?.trim();
+    if (!tz) continue;
+    const hasActivities = (venue.rooms ?? []).some(
+      (room) => (room.activities ?? []).length > 0,
+    );
+    if (hasActivities) return tz;
+  }
+  for (const venue of wcif?.schedule?.venues ?? []) {
+    const tz = venue.timezone?.trim();
+    if (tz) return tz;
+  }
+  return DEFAULT_TZ;
+}
 
 function topLevelActivities(wcif: PublicWcifSchedule | null | undefined) {
   const out: WcifScheduleActivity[] = [];
@@ -64,23 +83,25 @@ function findByCode(
 /** e.g. "sábado – 8:00" or "sábado 16 de mayo – 8:00–9:00". */
 export function formatActivityLabel(
   activity: WcifScheduleActivity | null | undefined,
+  timeZone: string = DEFAULT_TZ,
 ): string {
   const startIso = activity?.startTime?.trim();
   if (!startIso) return "";
   const start = new Date(startIso);
   if (Number.isNaN(start.getTime())) return "";
 
+  const tz = timeZone.trim() || DEFAULT_TZ;
   const weekday = new Intl.DateTimeFormat("es-MX", {
-    timeZone: TZ,
+    timeZone: tz,
     weekday: "long",
   }).format(start);
   const dayMonth = new Intl.DateTimeFormat("es-MX", {
-    timeZone: TZ,
+    timeZone: tz,
     day: "numeric",
     month: "long",
   }).format(start);
   const time = new Intl.DateTimeFormat("es-MX", {
-    timeZone: TZ,
+    timeZone: tz,
     hour: "numeric",
     minute: "2-digit",
     hour12: false,
@@ -92,7 +113,7 @@ export function formatActivityLabel(
     const end = new Date(endIso);
     if (!Number.isNaN(end.getTime())) {
       endTime = new Intl.DateTimeFormat("es-MX", {
-        timeZone: TZ,
+        timeZone: tz,
         hour: "numeric",
         minute: "2-digit",
         hour12: false,
@@ -124,10 +145,11 @@ export function scheduleOverviewFromWcif(
 ): string {
   const activities = topLevelActivities(wcif);
   if (activities.length === 0) return "";
+  const tz = resolveScheduleTimezone(wcif);
 
   const lines: string[] = [];
   for (const activity of activities) {
-    const when = formatActivityLabel(activity);
+    const when = formatActivityLabel(activity, tz);
     const name =
       activity.name?.trim() || activity.activityCode?.trim() || "Actividad";
     if (!when) continue;
@@ -140,11 +162,14 @@ export function checkInAndTutorialFromWcif(
   wcif: PublicWcifSchedule | null | undefined,
 ): { checkIn: string; tutorialTime: string } {
   const activities = topLevelActivities(wcif);
+  const tz = resolveScheduleTimezone(wcif);
   const checkIn = formatActivityLabel(
     findByCode(activities, ["other-checkin", "other-registration"]),
+    tz,
   );
   const tutorialTime = formatActivityLabel(
     findByCode(activities, ["other-tutorial"]),
+    tz,
   );
   return { checkIn, tutorialTime };
 }

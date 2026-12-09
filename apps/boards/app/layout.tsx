@@ -88,14 +88,10 @@ async function BoardsAmsNavWrapper() {
 
   const showBoardsLink = await canAccessBoardsApp(user);
   const urls = boardsNavUrls();
-  const actions =
-    user != null ? (
-      <AmsHeaderNotifications
-        getInbox={getNotificationInbox}
-        onMarkRead={markNotificationReadAction}
-        onMarkAllRead={markAllNotificationsReadAction}
-      />
-    ) : null;
+  const inbox =
+    user != null
+      ? await getNotificationInbox().catch(() => null)
+      : null;
 
   return (
     <AmsAppNav
@@ -109,7 +105,17 @@ async function BoardsAmsNavWrapper() {
           : null
       }
       showBoardsLink={showBoardsLink}
-      actions={actions}
+      unreadByApp={inbox?.unreadByApp}
+      actions={
+        user != null ? (
+          <AmsHeaderNotifications
+            getInbox={getNotificationInbox}
+            initialInbox={inbox}
+            onMarkRead={markNotificationReadAction}
+            onMarkAllRead={markAllNotificationsReadAction}
+          />
+        ) : null
+      }
       urls={urls}
       onSignOut={signOutAction}
     />
