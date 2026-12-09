@@ -69,6 +69,7 @@ type ActualLineDraft = {
   id: number;
   label: string;
   kind: "expense" | "income";
+  category: BudgetLineCategory;
   isSystem: boolean;
   fromEquipment: boolean;
   expectedCents: number;
@@ -205,7 +206,6 @@ export function CardBudgetSection({
   const [actualLines, setActualLines] = React.useState<ActualLineDraft[]>([]);
   const [revenue, setRevenue] = React.useState("");
   const [refundedCharges, setRefundedCharges] = React.useState("0");
-  const [stripeOverride, setStripeOverride] = React.useState("");
   const [remanenteNote, setRemanenteNote] = React.useState("");
   const [wcaHint, setWcaHint] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
@@ -222,11 +222,6 @@ export function CardBudgetSection({
         : "",
     );
     setRefundedCharges(String(next.budget.refundedStripeChargeCount ?? 0));
-    setStripeOverride(
-      next.budget.stripeFeeOverrideActualCents != null
-        ? formatMxnInput(next.budget.stripeFeeOverrideActualCents)
-        : "",
-    );
     setRemanenteNote(next.budget.remanenteNote ?? "");
     setPlanLines(
       next.lines.map((line) => ({
@@ -257,6 +252,7 @@ export function CardBudgetSection({
         id: line.id,
         label: line.label,
         kind: line.kind,
+        category: line.category,
         isSystem: line.isSystem,
         fromEquipment: line.equipmentAcquisitionId != null,
         expectedCents: line.expectedCents,
@@ -456,19 +452,6 @@ export function CardBudgetSection({
       toast.error("Revisa los cargos Stripe reembolsados");
       return;
     }
-    let stripeFeeOverrideActualCents: number | null | undefined;
-    if (data?.budget.usesStripe) {
-      if (!stripeOverride.trim()) {
-        stripeFeeOverrideActualCents = null;
-      } else {
-        const parsed = parseMxnToCents(stripeOverride);
-        if (parsed == null) {
-          toast.error("Revisa la comisión Stripe");
-          return;
-        }
-        stripeFeeOverrideActualCents = parsed;
-      }
-    }
     const lines: {
       id: number;
       actualCents: number;
@@ -479,18 +462,20 @@ export function CardBudgetSection({
       notes?: string;
     }[] = [];
     for (const line of actualLines) {
-      if (line.isSystem) continue;
+      const stripeEditable =
+        line.isSystem && line.category === "comision_stripe";
+      if (line.isSystem && !stripeEditable) continue;
       const quantity = line.quantity.trim()
         ? parseOptionalQuantity(line.quantity)
         : null;
-      if (line.quantity.trim() && quantity == null) {
+      if (!stripeEditable && line.quantity.trim() && quantity == null) {
         toast.error(`Cantidad inválida en «${line.label}»`);
         return;
       }
       const unitCents = line.unit.trim()
         ? parseMxnToCents(line.unit)
         : null;
-      if (line.unit.trim() && unitCents == null) {
+      if (!stripeEditable && line.unit.trim() && unitCents == null) {
         toast.error(`Precio unitario inválido en «${line.label}»`);
         return;
       }
@@ -506,8 +491,8 @@ export function CardBudgetSection({
       lines.push({
         id: line.id,
         actualCents,
-        actualQuantity: quantity,
-        actualUnitCents: unitCents,
+        actualQuantity: stripeEditable ? null : quantity,
+        actualUnitCents: stripeEditable ? null : unitCents,
         receiptStatus: line.receiptStatus,
         receiptMissingReason: line.receiptMissingReason || undefined,
         notes: line.notes || undefined,
@@ -519,7 +504,6 @@ export function CardBudgetSection({
         cardId,
         registrationRevenueCents: revenueCents,
         refundedStripeChargeCount,
-        stripeFeeOverrideActualCents,
         remanenteNote: mode === "final" ? remanenteNote : undefined,
         lines,
         stage: mode === "final" ? "final" : "mid",
@@ -1074,39 +1058,23 @@ export function CardBudgetSection({
               </div>
             ) : null}
             {data.budget.usesStripe ? (
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="budget-refunded">
-                    Cargos Stripe reembolsados
-                  </Label>
-                  <Input
-                    id="budget-refunded"
-                    value={refundedCharges}
-                    onChange={(e) => setRefundedCharges(e.target.value)}
-                    disabled={!canEditActuals || pending}
-                    inputMode="numeric"
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    Stripe no cobra reembolso extra; conserva 3.6% + $3 del cargo
-                    original (incluye donación de ese cargo si aplicaba).
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="budget-stripe-override">
-                    Comisión Stripe real (opcional)
-                  </Label>
-                  <MoneyInput
-                    id="budget-stripe-override"
-                    value={stripeOverride}
-                    onChange={setStripeOverride}
-                    disabled={!canEditActuals || pending}
-                    aria-label="Comisión Stripe real"
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    Vacío = cálculo 3.6% + $3. Usa el total real del dashboard
-                    (p. ej. con IVA) si difiere.
-                  </p>
-                </div>
+              <div className="space-y-1">
+                <Label htmlFor="budget-refunded">
+                  Cargos Stripe reembolsados
+                </Label>
+                <Input
+                  id="budget-refunded"
+                  value={refundedCharges}
+                  onChange={(e) => setRefundedCharges(e.target.value)}
+                  disabled={!canEditActuals || pending}
+                  inputMode="numeric"
+                />
+                <p className="text-muted-foreground text-xs">
+                  Stripe no cobra reembolso extra; conserva 3.6% + $3 del cargo
+                  original (incluye donación de ese cargo si aplicaba). La
+                  comisión de abajo se puede editar si el dashboard difiere
+                  (p. ej. con IVA).
+                </p>
               </div>
             ) : null}
           </div>
@@ -1118,8 +1086,11 @@ export function CardBudgetSection({
                 line.unit,
                 line.actual || "0",
               ).drivenByQty;
+              const stripeEditable =
+                line.isSystem && line.category === "comision_stripe";
               const editable =
-                canEditActuals && !line.isSystem && !line.fromEquipment;
+                canEditActuals &&
+                ((!line.isSystem && !line.fromEquipment) || stripeEditable);
               return (
               <li
                 key={line.id}
@@ -1137,6 +1108,7 @@ export function CardBudgetSection({
                   <p className="text-muted-foreground text-xs">
                     Esperado {formatMxnCents(line.expectedCents)}
                     {line.fromEquipment ? " · Registrado en Equipo" : ""}
+                    {stripeEditable ? " · Editable" : ""}
                   </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -1195,11 +1167,13 @@ export function CardBudgetSection({
                     </select>
                   ) : (
                     <p className="text-muted-foreground self-center text-xs">
-                      {line.isSystem
-                        ? "Calculado automáticamente"
-                        : line.fromEquipment
-                          ? "Equipo"
-                          : "Ingreso"}
+                      {stripeEditable
+                        ? "Sin comprobante (Stripe)"
+                        : line.isSystem
+                          ? "Calculado automáticamente"
+                          : line.fromEquipment
+                            ? "Equipo"
+                            : "Ingreso"}
                     </p>
                   )}
                 </div>
@@ -1222,7 +1196,7 @@ export function CardBudgetSection({
                     placeholder="Motivo sin comprobante"
                   />
                 ) : null}
-                {editable ? (
+                {editable && !stripeEditable ? (
                   <div className="space-y-2">
                     <Button
                       type="button"
