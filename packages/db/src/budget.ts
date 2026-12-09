@@ -852,7 +852,17 @@ export async function updateBudgetActuals(
   for (const line of input.lines) {
     const existing = byId.get(line.id);
     if (!existing) throw new BudgetError("Renglón no encontrado");
-    if (existing.isSystem) continue;
+    if (existing.isSystem) {
+      // Comisión Stripe actual is editable; store as override so sync keeps it.
+      if (
+        existing.category === STRIPE_FEE_CATEGORY &&
+        input.stripeFeeOverrideActualCents === undefined
+      ) {
+        assertNonNegativeCents(line.actualCents, "Comisión Stripe");
+        stripeFeeOverrideActualCents = line.actualCents;
+      }
+      continue;
+    }
     const actualQuantity = normalizeOptionalQuantity(
       line.actualQuantity,
       "Cantidad real",
