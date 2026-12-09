@@ -470,6 +470,13 @@
       "when": 1795565000000,
       "tag": "0066_budget_stripe_toggle_waive_dues",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795566000000,
+      "tag": "0067_budget_stripe_override_equipo_comment_edit",
+      "breakpoints": true
     }
   ]
 }

@@ -41,3 +41,9 @@ export const addCardCommentSchema = z.object({
   cardId: cardIdSchema,
   body: z.string().trim().min(1, "El comentario no puede estar vacío"),
 });
+
+export const editCardCommentSchema = z.object({
+  boardId: boardIdSchema,
+  commentId: z.number().int().positive(),
+  body: z.string().trim().min(1, "El comentario no puede estar vacío"),
+});

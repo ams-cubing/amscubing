@@ -6,6 +6,7 @@ import {
   AmsAccountMenu,
   type AmsAccountMenuUrls,
   type AmsAccountUser,
+  type AmsUnreadByApp,
 } from "@workspace/ui/components/ams-account-menu";
 import {
   AmsSiteNav,
@@ -17,6 +18,7 @@ export function AmsAppNav({
   active = null,
   user,
   showBoardsLink = false,
+  unreadByApp,
   actions,
   urls,
   onSignOut,
@@ -24,6 +26,7 @@ export function AmsAppNav({
   active?: AmsNavItemLabel | null;
   user: AmsAccountUser | null;
   showBoardsLink?: boolean;
+  unreadByApp?: AmsUnreadByApp;
   actions?: ReactNode;
   urls: AmsAccountMenuUrls;
   onSignOut?: () => void | Promise<void>;
@@ -37,6 +40,7 @@ export function AmsAppNav({
         <AmsAccountMenu
           user={user}
           showBoardsLink={showBoardsLink}
+          unreadByApp={unreadByApp}
           urls={urls}
           onSignOut={
             onSignOut

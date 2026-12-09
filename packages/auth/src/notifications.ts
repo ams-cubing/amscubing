@@ -2,6 +2,8 @@ import { headers } from "next/headers";
 
 import {
   countUnreadNotifications,
+  countUnreadNotificationsByApp,
+  emptyUnreadByApp,
   listNotificationsForUser,
   markAllNotificationsRead,
   markNotificationRead,
@@ -26,12 +28,19 @@ export function createNotificationHandlers(
   return {
     async getInbox() {
       const userId = await currentUserId();
-      if (!userId) return { items: [], unreadCount: 0 };
-      const [items, unreadCount] = await Promise.all([
+      if (!userId) {
+        return {
+          items: [],
+          unreadCount: 0,
+          unreadByApp: emptyUnreadByApp(),
+        };
+      }
+      const [items, unreadCount, unreadByApp] = await Promise.all([
         listNotificationsForUser(userId),
         countUnreadNotifications(userId),
+        countUnreadNotificationsByApp(userId),
       ]);
-      return { items, unreadCount };
+      return { items, unreadCount, unreadByApp };
     },
     async markRead(id: number) {
       const userId = await currentUserId();

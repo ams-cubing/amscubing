@@ -39,6 +39,24 @@ export type AmsAccountMenuUrls = {
   signInHref: string;
 };
 
+export type AmsUnreadByApp = Partial<{
+  boards: number;
+  calendar: number;
+  blog: number;
+  courses: number;
+  web: number;
+}>;
+
+function AppUnreadBadge({ count }: { count?: number }) {
+  if (!count || count <= 0) return null;
+  const label = count > 99 ? "99+" : String(count);
+  return (
+    <span className="bg-destructive text-destructive-foreground ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] leading-none font-medium">
+      {label}
+    </span>
+  );
+}
+
 function getInitials(name: string) {
   return name
     .split(" ")
@@ -77,6 +95,7 @@ export function AmsAccountMenu({
   isPending = false,
   urls,
   showBoardsLink = false,
+  unreadByApp,
   onSignOut,
   extraItems,
 }: {
@@ -84,6 +103,7 @@ export function AmsAccountMenu({
   isPending?: boolean;
   urls: AmsAccountMenuUrls;
   showBoardsLink?: boolean;
+  unreadByApp?: AmsUnreadByApp;
   onSignOut?: () => void | Promise<void>;
   extraItems?: ReactNode;
 }) {
@@ -140,6 +160,7 @@ export function AmsAccountMenu({
           <a href={urls.calendarUrl}>
             <CalendarDays />
             Calendario
+            <AppUnreadBadge count={unreadByApp?.calendar} />
           </a>
         </DropdownMenuItem>
         {showBoardsLink ? (
@@ -147,6 +168,7 @@ export function AmsAccountMenu({
             <a href={urls.boardsUrl}>
               <LayoutDashboard />
               Tableros
+              <AppUnreadBadge count={unreadByApp?.boards} />
             </a>
           </DropdownMenuItem>
         ) : null}
@@ -154,6 +176,7 @@ export function AmsAccountMenu({
           <a href={urls.coursesUrl} target="_blank" rel="noopener noreferrer">
             <GraduationCap />
             Cursos
+            <AppUnreadBadge count={unreadByApp?.courses} />
           </a>
         </DropdownMenuItem>
         {extraItems}

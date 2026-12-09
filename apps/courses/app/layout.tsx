@@ -90,6 +90,9 @@ const publicLinks = [{ label: "Explorar", href: "/" }];
 
 async function CoursesNav() {
   const viewer = await getViewer();
+  const inbox = viewer
+    ? await getNotificationInbox().catch(() => null)
+    : null;
   return (
     <AmsAppNav
       active="Cursos"
@@ -99,10 +102,12 @@ async function CoursesNav() {
           : null
       }
       showBoardsLink={await canAccessBoardsApp(viewer)}
+      unreadByApp={inbox?.unreadByApp}
       actions={
         viewer ? (
           <AmsHeaderNotifications
             getInbox={getNotificationInbox}
+            initialInbox={inbox}
             onMarkRead={markNotificationReadAction}
             onMarkAllRead={markAllNotificationsReadAction}
           />

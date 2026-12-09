@@ -33,6 +33,7 @@ describe("WCIF schedule helpers", () => {
     schedule: {
       venues: [
         {
+          timezone: "America/Mexico_City",
           rooms: [
             {
               name: "Main",
@@ -63,7 +64,7 @@ describe("WCIF schedule helpers", () => {
     },
   };
 
-  it("formats activity labels in Mexico City time", () => {
+  it("formats activity labels in Mexico City time by default", () => {
     const label = formatActivityLabel({
       startTime: "2026-05-16T14:00:00.000Z",
       endTime: "2026-05-16T14:30:00.000Z",
@@ -71,6 +72,19 @@ describe("WCIF schedule helpers", () => {
     expect(label).toMatch(/sábado/i);
     expect(label).toContain("16 de mayo");
     expect(label).toMatch(/8:00/);
+  });
+
+  it("formats activity labels in the venue timezone", () => {
+    const label = formatActivityLabel(
+      {
+        startTime: "2026-05-16T14:00:00.000Z",
+        endTime: "2026-05-16T14:30:00.000Z",
+      },
+      "America/Tijuana",
+    );
+    expect(label).toMatch(/sábado/i);
+    expect(label).toContain("16 de mayo");
+    expect(label).toMatch(/7:00/);
   });
 
   it("pulls check-in and tutorial by activity code", () => {
@@ -89,5 +103,30 @@ describe("WCIF schedule helpers", () => {
     expect(overview.indexOf("Check-in")).toBeLessThan(
       overview.indexOf("Tutorial"),
     );
+  });
+
+  it("uses WCIF venue timezone for the overview", () => {
+    const tijuana: PublicWcifSchedule = {
+      schedule: {
+        venues: [
+          {
+            timezone: "America/Tijuana",
+            rooms: [
+              {
+                activities: [
+                  {
+                    name: "Check-in",
+                    activityCode: "other-checkin",
+                    startTime: "2026-05-16T14:00:00.000Z",
+                    endTime: "2026-05-16T14:30:00.000Z",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect(scheduleOverviewFromWcif(tijuana)).toMatch(/7:00/);
   });
 });

@@ -39,6 +39,7 @@ export const BUDGET_LINE_CATEGORY_LABELS: Record<BudgetLineCategory, string> = {
   comida_staff: "Comida de staff",
   premios: "Premios",
   papeleria: "Papelería",
+  equipo: "Equipo",
   cuota_wca: "Cuota WCA (máx. 5% / $10)",
   cuota_ams: "Cuota AMS (máx. 5% / $10)",
   comision_stripe: "Comisión Stripe (3.6% + $3)",

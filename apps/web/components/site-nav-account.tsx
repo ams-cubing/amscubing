@@ -11,6 +11,7 @@ import { COURSES_URL } from "@/lib/content";
 export function SiteNavAccount({
   showBoardsLink = false,
   initialUser,
+  unreadByApp,
   webUrl,
   calendarUrl,
   boardsUrl,
@@ -18,6 +19,13 @@ export function SiteNavAccount({
 }: {
   showBoardsLink?: boolean;
   initialUser?: AmsAccountUser | null;
+  unreadByApp?: Partial<{
+    boards: number;
+    calendar: number;
+    blog: number;
+    courses: number;
+    web: number;
+  }>;
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
@@ -40,6 +48,7 @@ export function SiteNavAccount({
       user={user}
       isPending={isPending && !initialUser}
       showBoardsLink={showBoardsLink}
+      unreadByApp={unreadByApp}
       urls={{
         webUrl,
         calendarUrl,

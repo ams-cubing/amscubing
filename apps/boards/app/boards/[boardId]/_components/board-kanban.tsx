@@ -65,6 +65,7 @@ export function BoardKanban({
   canManageSocialPublish = false,
   boardsToolsEnabled = false,
   unreadByCard = {},
+  currentUserId = null,
 }: {
   board: BoardDetail;
   readOnly?: boolean;
@@ -73,6 +74,7 @@ export function BoardKanban({
   canManageSocialPublish?: boolean;
   boardsToolsEnabled?: boolean;
   unreadByCard?: Record<number, number>;
+  currentUserId?: string | null;
 }) {
   const router = useRouter();
   const [columns, setColumns] = React.useState<ColumnsState>(() =>
@@ -348,6 +350,7 @@ export function BoardKanban({
           canApproveCards={canApproveCards}
           canManageSocialPublish={canManageSocialPublish}
           boardsToolsEnabled={boardsToolsEnabled}
+          currentUserId={currentUserId}
         />
       </CardSpecialSectionBoundary>
     </div>

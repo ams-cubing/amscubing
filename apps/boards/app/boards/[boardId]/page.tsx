@@ -214,6 +214,7 @@ export default async function BoardPage({
         canManageSocialPublish={isDelegate}
         boardsToolsEnabled={boardsToolsEnabled}
         unreadByCard={unreadByCard}
+        currentUserId={user.id}
       />
     </div>
   );

@@ -7,6 +7,7 @@ import { db } from "@workspace/db";
 import {
   BudgetError,
   ensureCompetitionBudget,
+  registerBudgetEquipmentPurchase,
   removeCompetitionSponsor,
   setBudgetPayingCompetitorCount,
   setBudgetUsesStripe,
@@ -17,6 +18,12 @@ import {
   upsertCompetitionSponsor,
   type CompetitionBudgetSheet,
 } from "@workspace/db/budget";
+import {
+  listEquipmentGuardians,
+  listEquipmentTypes,
+  type EquipmentPerson,
+} from "@workspace/db/equipment";
+import type { EquipmentType } from "@workspace/db/schema";
 import {
   budgetSubmittedNotificationRow,
   competitionDelegatesOnly,
@@ -119,6 +126,7 @@ const lineCategory = z.enum([
   "comida_staff",
   "premios",
   "papeleria",
+  "equipo",
   "cuota_wca",
   "cuota_ams",
   "comision_stripe",
@@ -244,6 +252,14 @@ export async function saveBudgetPlanFromCard(
 const saveActualsSchema = cardSchema.extend({
   registrationRevenueCents: z.number().int().min(0).max(50_000_000_00),
   refundedStripeChargeCount: z.number().int().min(0).max(5000).optional(),
+  /** null clears override; omit to leave unchanged. */
+  stripeFeeOverrideActualCents: z
+    .number()
+    .int()
+    .min(0)
+    .max(50_000_000_00)
+    .nullable()
+    .optional(),
   remanenteNote: z.string().max(2000).optional(),
   lines: z
     .array(
@@ -305,6 +321,7 @@ export async function saveBudgetActualsFromCard(
         competitionId,
         registrationRevenueCents: input.registrationRevenueCents,
         refundedStripeChargeCount: input.refundedStripeChargeCount,
+        stripeFeeOverrideActualCents: input.stripeFeeOverrideActualCents,
         remanenteNote: input.remanenteNote,
         lines: input.lines,
       });
@@ -494,6 +511,125 @@ export async function setBudgetUsesStripeFromCard(
     }
     log.error("boards.budget.uses_stripe_failed", { error, competitionId });
     return { ok: false, message: "No se pudo actualizar Stripe" };
+  }
+}
+
+export type BudgetEquipmentOptions = {
+  types: EquipmentType[];
+  guardians: EquipmentPerson[];
+};
+
+export async function loadBudgetEquipmentOptions(input: {
+  boardId: number;
+}): Promise<
+  | { ok: true; data: BudgetEquipmentOptions }
+  | { ok: false; message: string }
+> {
+  const delegate = await requireDelegate();
+  if (!delegate.ok) {
+    return { ok: false, message: delegate.message };
+  }
+  if (!(await canAccessBoard(delegate.session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  if (!(await boardHasToolsBeta(input.boardId))) {
+    return { ok: false, message: BOARDS_TOOLS_DENIED_MESSAGE };
+  }
+  const [types, guardians] = await Promise.all([
+    listEquipmentTypes(db),
+    listEquipmentGuardians(db),
+  ]);
+  return {
+    ok: true,
+    data: {
+      types: types.filter((type) => !type.obsoleteAt),
+      guardians,
+    },
+  };
+}
+
+const registerEquipmentSchema = cardSchema.extend({
+  equipmentTypeId: z.number().int().positive(),
+  guardianUserId: z.string().min(1),
+  quantity: z.number().int().positive().max(1000),
+  unitCents: z.number().int().min(0).max(50_000_000_00),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  description: z.string().max(500).optional(),
+  source: z.string().max(120).optional(),
+});
+
+export async function registerBudgetEquipmentFromCard(
+  raw: z.input<typeof registerEquipmentSchema>,
+): Promise<BudgetMutationResult & { createdSkus?: string[] }> {
+  const parsed = registerEquipmentSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa los datos del equipo" };
+  }
+  const input = parsed.data;
+  const delegate = await requireDelegate();
+  if (!delegate.ok) {
+    return { ok: false, message: delegate.message };
+  }
+  if (!(await canAccessBoard(delegate.session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  if (!(await rateLimit(delegate.session.user.id))) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de seguir editando el presupuesto",
+    };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["plan", "mid", "final"],
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    const result = await db.transaction(async (tx) =>
+      registerBudgetEquipmentPurchase(tx, {
+        competitionId,
+        actorUserId: delegate.session.user.id,
+        equipmentTypeId: input.equipmentTypeId,
+        guardianUserId: input.guardianUserId,
+        quantity: input.quantity,
+        unitCents: input.unitCents,
+        date: input.date,
+        description: input.description,
+        source: input.source,
+      }),
+    );
+    const { createdSkus, ...data } = result;
+    log.info("boards.budget.equipment_registered", {
+      competitionId,
+      acquisitionLineCount: 1,
+      createdSkus: createdSkus.length,
+      actorId: delegate.session.user.id,
+    });
+    return {
+      ok: true,
+      message: createdSkus.length
+        ? `Equipo registrado en inventario (${createdSkus.length} SKU)`
+        : "Equipo registrado en inventario y presupuesto",
+      data,
+      createdSkus,
+    };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.equipment_failed", { error, competitionId });
+    return { ok: false, message: "No se pudo registrar el equipo" };
   }
 }
 

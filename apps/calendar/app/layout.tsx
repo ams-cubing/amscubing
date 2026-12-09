@@ -113,6 +113,11 @@ async function CalendarAmsNavWrapper() {
     ? toSessionUser(session.user as RawSessionUser)
     : null;
 
+  const inbox =
+    normalizedUser != null
+      ? await getNotificationInbox().catch(() => null)
+      : null;
+
   return (
     <AmsAppNav
       user={
@@ -125,10 +130,12 @@ async function CalendarAmsNavWrapper() {
           : null
       }
       showBoardsLink={await canSeeBoardsNav(normalizedUser)}
+      unreadByApp={inbox?.unreadByApp}
       actions={
         normalizedUser != null ? (
           <AmsHeaderNotifications
             getInbox={getNotificationInbox}
+            initialInbox={inbox}
             onMarkRead={markNotificationReadAction}
             onMarkAllRead={markAllNotificationsReadAction}
           />
