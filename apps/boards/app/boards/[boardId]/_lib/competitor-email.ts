@@ -137,10 +137,17 @@ export function teamFooterPeopleFromCompetition(competition: {
 }): CompetitionTeamFooterPerson[] {
   const people: CompetitionTeamFooterPerson[] = [];
   const seen = new Set<string>();
+  // Quien es delegado y organizador a la vez aparece solo como delegado.
+  const delegateIds = new Set(
+    competition.delegates.flatMap((row) =>
+      row.delegate ? [row.delegate.id] : [],
+    ),
+  );
 
   for (const row of competition.organizers) {
     const organizer = row.organizer;
     if (!organizer?.name.trim()) continue;
+    if (delegateIds.has(organizer.id)) continue;
     if (seen.has(organizer.id)) continue;
     seen.add(organizer.id);
     people.push({

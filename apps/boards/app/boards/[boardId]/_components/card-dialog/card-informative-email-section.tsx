@@ -20,14 +20,15 @@ import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
   loadInformativeEmailCard,
+  previewInformativeEmail,
   previewInformativeEmailRecipients,
   saveInformativeEmailDraft,
   sendInformativeEmail,
   type InformativeEmailDraftData,
+  type InformativeEmailPreview,
 } from "../../_actions/informative-email-actions";
 import { isInformativeEmailCard } from "../../_lib/informative-email-card";
 import type { BoardDetail } from "../../_lib/types";
-import { MarkdownContent } from "./markdown-content";
 
 export { isInformativeEmailCard };
 
@@ -57,6 +58,10 @@ export function CardInformativeEmailSection({
   const [thanks, setThanks] = React.useState("");
   const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle");
   const [showPreview, setShowPreview] = React.useState(true);
+  const [emailPreview, setEmailPreview] =
+    React.useState<InformativeEmailPreview | null>(null);
+  const [emailPreviewLoading, setEmailPreviewLoading] = React.useState(false);
+  const previewGenerationRef = React.useRef(0);
   const [recipientCount, setRecipientCount] = React.useState<number | null>(
     null,
   );
@@ -111,7 +116,7 @@ export function CardInformativeEmailSection({
   );
 
   const persistDraft = React.useCallback(async () => {
-    if (!data?.canSend || readOnly) return;
+    if (!data?.canEdit || readOnly) return;
     const generation = ++saveGenerationRef.current;
     setSaveStatus("saving");
     const result = await saveInformativeEmailDraft({
@@ -126,19 +131,44 @@ export function CardInformativeEmailSection({
       setSaveStatus("error");
       toast.error(result.message);
     }
-  }, [board.id, cardId, data?.canSend, draftPayload, readOnly]);
+  }, [board.id, cardId, data?.canEdit, draftPayload, readOnly]);
 
   React.useEffect(() => {
     if (skipAutosaveRef.current) {
       skipAutosaveRef.current = false;
       return;
     }
-    if (!data?.canSend || readOnly) return;
+    if (!data?.canEdit || readOnly) return;
     const handle = window.setTimeout(() => {
       void persistDraft();
     }, 800);
     return () => window.clearTimeout(handle);
-  }, [data?.canSend, draftPayload, persistDraft, readOnly]);
+  }, [data?.canEdit, draftPayload, persistDraft, readOnly]);
+
+  // Vista previa completa: el HTML exacto que recibirán los competidores.
+  const hasData = data != null;
+  React.useEffect(() => {
+    if (!hasData || !showPreview) return;
+    if (!subject.trim() || !body.trim()) return;
+    const generation = ++previewGenerationRef.current;
+    setEmailPreviewLoading(true);
+    const handle = window.setTimeout(() => {
+      void previewInformativeEmail({
+        boardId: board.id,
+        cardId,
+        ...draftPayload(),
+      }).then((result) => {
+        if (generation !== previewGenerationRef.current) return;
+        setEmailPreviewLoading(false);
+        if (result.ok) {
+          setEmailPreview(result.preview);
+        } else {
+          toast.error(result.message);
+        }
+      });
+    }, 1000);
+    return () => window.clearTimeout(handle);
+  }, [board.id, cardId, hasData, showPreview, subject, body, draftPayload]);
 
   if (!competition) {
     return (
@@ -169,7 +199,8 @@ export function CardInformativeEmailSection({
     );
   }
 
-  const editable = data.canSend && !readOnly;
+  const editable = data.canEdit && !readOnly;
+  const canSend = data.canSend && !readOnly;
   const alreadySent = Boolean(data.sentAt);
   const checkInHref = `/boards/${board.id}/registro/check-in`;
   const hasWcaAuto =
@@ -234,10 +265,15 @@ export function CardInformativeEmailSection({
         </p>
       </div>
 
-      {!data.canSend ? (
+      {!data.canEdit ? (
         <p className="text-muted-foreground text-sm">
-          Solo delegados u organizadores de la competencia pueden editar,
-          descargar el registro y enviar este correo.
+          Solo delegados u organizadores de la competencia pueden editar y
+          descargar el registro de este correo.
+        </p>
+      ) : !data.canSend ? (
+        <p className="text-muted-foreground text-sm">
+          Prepara el borrador y revisa la vista previa. Solo un delegado puede
+          aprobar y enviar este correo.
         </p>
       ) : null}
 
@@ -258,7 +294,7 @@ export function CardInformativeEmailSection({
         </p>
       ) : null}
 
-      {data.canSend ? (
+      {data.canEdit ? (
         <div>
           <Button type="button" size="sm" variant="outline" asChild>
             <a href={checkInHref} target="_blank" rel="noreferrer">
@@ -301,11 +337,63 @@ export function CardInformativeEmailSection({
       </div>
 
       {showPreview ? (
-        <div className="rounded-md border bg-muted/20 p-3">
-          <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
-            Vista previa
-          </p>
-          <MarkdownContent content={body} />
+        <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              Vista previa del correo completo
+            </p>
+            {emailPreviewLoading ? (
+              <span className="text-muted-foreground text-xs">
+                Actualizando…
+              </span>
+            ) : null}
+          </div>
+          {emailPreview ? (
+            <>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs leading-5">
+                <dt className="text-muted-foreground">De</dt>
+                <dd>
+                  {emailPreview.fromName} &lt;{emailPreview.fromAddress}&gt;
+                </dd>
+                <dt className="text-muted-foreground">Responder a</dt>
+                <dd>
+                  {emailPreview.replyTo ? (
+                    emailPreview.replyTo
+                  ) : (
+                    <span className="text-muted-foreground">
+                      el correo del delegado que apruebe y envíe
+                    </span>
+                  )}
+                </dd>
+                <dt className="text-muted-foreground">Para</dt>
+                <dd>
+                  {recipientCount != null
+                    ? `${recipientCount} competidores aceptados en la WCA (un correo por persona)`
+                    : "Competidores aceptados en la WCA (un correo por persona)"}
+                </dd>
+                <dt className="text-muted-foreground">Asunto</dt>
+                <dd className="font-medium">{emailPreview.subject}</dd>
+              </dl>
+              <p className="text-muted-foreground text-xs leading-5">
+                El correo sale desde la dirección de la AMS (
+                {emailPreview.fromAddress}), que no recibe mensajes. Las
+                respuestas de los competidores llegan al correo del delegado que
+                lo envía.
+              </p>
+              <iframe
+                title="Vista previa del correo informativo"
+                srcDoc={emailPreview.html}
+                sandbox=""
+                className="h-[560px] w-full rounded-md border bg-white"
+              />
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              {emailPreviewLoading
+                ? "Generando vista previa…"
+                : "Escribe un asunto y un cuerpo para ver la vista previa."}
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -452,27 +540,29 @@ export function CardInformativeEmailSection({
           >
             {previewPending ? "Consultando…" : "Actualizar destinatarios"}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={sendPending || !subject.trim() || !body.trim()}
-            onClick={() => {
-              if (recipientCount == null) {
-                toast.message(
-                  "Consulta primero los destinatarios para confirmar el conteo",
-                );
-                runPreview();
-                return;
-              }
-              if (recipientCount === 0) {
-                toast.error("No hay destinatarios para enviar");
-                return;
-              }
-              setConfirmOpen(true);
-            }}
-          >
-            {sendPending ? "Enviando…" : "Enviar correo"}
-          </Button>
+          {canSend ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={sendPending || !subject.trim() || !body.trim()}
+              onClick={() => {
+                if (recipientCount == null) {
+                  toast.message(
+                    "Consulta primero los destinatarios para confirmar el conteo",
+                  );
+                  runPreview();
+                  return;
+                }
+                if (recipientCount === 0) {
+                  toast.error("No hay destinatarios para enviar");
+                  return;
+                }
+                setConfirmOpen(true);
+              }}
+            >
+              {sendPending ? "Enviando…" : "Aprobar y enviar"}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -482,14 +572,32 @@ export function CardInformativeEmailSection({
             <DialogTitle>
               {alreadySent
                 ? "Reenviar correo informativo"
-                : "Enviar correo informativo"}
+                : "Aprobar y enviar correo informativo"}
             </DialogTitle>
             <DialogDescription>
               {alreadySent
                 ? `Este correo ya se envió antes. ¿Reenviar ahora a ${recipientCount ?? "?"} competidores?`
-                : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona).`}
+                : `Al aprobar, se enviará a ${recipientCount ?? "?"} competidores (un correo por persona) y la tarjeta quedará terminada.`}
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-1 text-sm">
+            <p>
+              <span className="text-muted-foreground">Enviado desde: </span>
+              {emailPreview
+                ? `${emailPreview.fromName} <${emailPreview.fromAddress}>`
+                : "Asociación Mexicana de Speedcubing <no-reply@amscubing.org>"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">
+                Las respuestas llegarán a:{" "}
+              </span>
+              {emailPreview?.replyTo ?? "tu correo de la cuenta"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Asunto: </span>
+              {subject}
+            </p>
+          </div>
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="ghost" disabled={sendPending}>
@@ -504,7 +612,7 @@ export function CardInformativeEmailSection({
                 ? "Enviando…"
                 : alreadySent
                   ? "Reenviar"
-                  : "Enviar"}
+                  : "Aprobar y enviar"}
             </Button>
           </DialogFooter>
         </DialogContent>
