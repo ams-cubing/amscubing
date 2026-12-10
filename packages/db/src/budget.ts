@@ -808,6 +808,8 @@ export async function updateBudgetActuals(
     /** null clears the override; undefined leaves it unchanged. */
     stripeFeeOverrideActualCents?: number | null;
     remanenteNote?: string | null;
+    /** Stage being edited; a pending review of that stage is pulled back. */
+    stage?: "mid" | "final";
     lines: {
       id: number;
       actualCents: number;
@@ -822,6 +824,19 @@ export async function updateBudgetActuals(
   assertNonNegativeCents(input.registrationRevenueCents, "Ingresos de inscripción");
   const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
   requireActualsEditable(sheet.budget.status);
+
+  // Editing a stage that was already sent pulls it back to the organizers.
+  const pendingStage =
+    sheet.budget.status === "mid_submitted"
+      ? "mid"
+      : sheet.budget.status === "final_submitted"
+        ? "final"
+        : null;
+  if (pendingStage && input.stage && input.stage !== pendingStage) {
+    throw new BudgetError(
+      "Esta etapa ya fue enviada; los costos reales ya no se pueden editar aquí",
+    );
+  }
 
   const refundedStripeChargeCount =
     input.refundedStripeChargeCount !== undefined
@@ -912,6 +927,19 @@ export async function updateBudgetActuals(
         input.remanenteNote !== undefined
           ? input.remanenteNote?.trim() || null
           : sheet.budget.remanenteNote,
+      ...(pendingStage === "mid"
+        ? {
+            status: "plan_approved" as const,
+            midSubmittedByUserId: null,
+            midSubmittedAt: null,
+          }
+        : pendingStage === "final"
+          ? {
+              status: "mid_approved" as const,
+              finalSubmittedByUserId: null,
+              finalSubmittedAt: null,
+            }
+          : {}),
       updatedAt: new Date(),
     })
     .where(eq(competitionBudgets.id, sheet.budget.id));

@@ -239,10 +239,9 @@ export function CardFinalEmailSection({
       <div>
         <h3 className="text-sm font-semibold">Correo de agradecimiento</h3>
         <p className="text-muted-foreground mt-1 text-xs leading-5">
-          Se envía a competidores aceptados del WCIF autenticado (un correo por
-          persona). El cuerpo admite Markdown; al enviar se insertan el logo de
-          la competencia, el equipo y la tabla del
-          resumen de gastos.
+          Se envía a competidores aceptados en la WCA (un correo por persona).
+          El cuerpo admite Markdown; al enviar se insertan el logo de la
+          competencia, el equipo y la tabla del resumen de gastos.
         </p>
       </div>
 

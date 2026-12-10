@@ -164,17 +164,13 @@ export const SCRAMBLE_GENERATION_CARD: TemplateCard = {
   labels: ["post_announce"],
   description:
     "**Objetivo:** Generar, imprimir y resguardar las mezclas de la competencia. **Solo el delegado completa esta tarjeta.**\n\nCumple la [**WCA Scramble Accountability Policy (WSAP)**](https://documents.worldcubeassociation.org/documents/policies/external/WSAP.pdf). Genera las mezclas con la herramienta oficial una vez que grupos y horario estén listos; imprime, embolsa y guarda un respaldo seguro.\n\n**Nota:** Los organizadores pueden ver el avance, pero no mueven ni marcan esta tarjeta.",
-  checklist: {
-    title: "Mezclas",
-    items: [
-      "WCIF y grupos listos (Groupifier u otra herramienta)",
-      "Mezclas generadas con la herramienta oficial",
-      "Mezclas impresas y embolsadas por grupo/ronda",
-      "Scramble checker habilitado para top ranks",
-      "Respaldo de mezclas resguardado de forma segura",
-    ],
-  },
 };
+
+/** Checklists removed from template cards; the seed deletes them from every board. */
+export const RETIRED_TEMPLATE_CHECKLISTS: readonly {
+  cardTitle: string;
+  checklistTitle: string;
+}[] = [{ cardTitle: SCRAMBLE_GENERATION_CARD_TITLE, checklistTitle: "Mezclas" }];
 
 export const ORGANIZER_RESOURCES_CARD: TemplateCard = {
   title: "Recursos para Organizadores",
@@ -377,7 +373,7 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     list: "Por Hacer",
     labels: ["post_announce"],
     description:
-      "**Objetivo:** Preparar el registro (gafetes/kits) y enviar el correo informativo a competidores aceptados.\n\n**Correo informativo:** Usa la sección **Correo informativo** de esta tarjeta. Solo **delegados u organizadores** pueden editar y enviar. Cada destinatario recibe su propio correo (equivalente a CCO), con datos del WCIF autenticado.\n\n**Lista de registro:** Descarga el CSV de check-in desde la misma sección (asistencia, kit/gafete y verificación de datos de nuevos).\n\n**Paso extra.-** Si usan Drive/Excel propio, súbelo como adjunto de la tarjeta.\n\n**Nota:** Si enviaste por error un correo en CC en lugar de CCO, contacta a tu delegado cuanto antes.",
+      "**Objetivo:** Preparar el registro (gafetes/kits) y enviar el correo informativo a competidores aceptados.\n\n**Correo informativo:** Usa la sección **Correo informativo** de esta tarjeta. Solo **delegados u organizadores** pueden editar y enviar. Cada destinatario recibe su propio correo (equivalente a CCO), con datos de la WCA.\n\n**Lista de registro:** Descarga el CSV de check-in desde la misma sección (asistencia, kit/gafete y verificación de datos de nuevos).\n\n**Paso extra.-** Si usan Drive/Excel propio, súbelo como adjunto de la tarjeta.\n\n**Nota:** Si enviaste por error un correo en CC en lugar de CCO, contacta a tu delegado cuanto antes.",
     attachments: [
       {
         name: "Plantilla de Correo Informativo",
@@ -398,7 +394,7 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     list: "Por Hacer",
     labels: ["post_celebrate"],
     description:
-      "**Objetivo:**  \nEnviar un correo para dar claridad al uso de recursos durante la competencia, agradecer a los patrocinadores y a los competidores asistentes.\n\n**Envío en la app:**  \nUsa la sección **Correo de agradecimiento** de esta tarjeta. Los destinatarios se toman del WCIF autenticado (competidores aceptados). Solo **delegados u organizadores** de la competencia pueden enviar. Cada destinatario recibe su propio correo (equivalente a CCO).\n\n**Pasos:**\n\n1. Completa o revisa el borrador (asunto, cuerpo y enlaces opcionales: encuesta, reconocimientos, fotos, resumen de gastos).\n2. Actualiza el conteo de destinatarios (requiere cuenta WCA con permiso `manage_competitions` sobre la competencia).\n3. Envía el correo desde la sección tras revisar el contenido.\n4. Opcional: sube capturas o archivos de respaldo como adjuntos de la tarjeta.\n\n**Nota:**  \nSi tienes dudas revisa la [**Plantilla de Correo Final**.](https://docs.google.com/document/d/1hGkNz_hwaXkArgqhUFEiR0AZ10Qt1Yxk/edit?usp=sharing&ouid=102609333583581616395&rtpof=true&sd=true)",
+      "**Objetivo:**  \nEnviar un correo para dar claridad al uso de recursos durante la competencia, agradecer a los patrocinadores y a los competidores asistentes.\n\n**Envío en la app:**  \nUsa la sección **Correo de agradecimiento** de esta tarjeta. Los destinatarios son los competidores aceptados en la WCA. Solo **delegados u organizadores** de la competencia pueden enviar. Cada destinatario recibe su propio correo (equivalente a CCO).\n\n**Pasos:**\n\n1. Completa o revisa el borrador (asunto, cuerpo y enlaces opcionales: encuesta, reconocimientos, fotos, resumen de gastos).\n2. Actualiza el conteo de destinatarios (requiere cuenta WCA con permiso `manage_competitions` sobre la competencia).\n3. Envía el correo desde la sección tras revisar el contenido.\n4. Opcional: sube capturas o archivos de respaldo como adjuntos de la tarjeta.\n\n**Nota:**  \nSi tienes dudas revisa la [**Plantilla de Correo Final**.](https://docs.google.com/document/d/1hGkNz_hwaXkArgqhUFEiR0AZ10Qt1Yxk/edit?usp=sharing&ouid=102609333583581616395&rtpof=true&sd=true)",
   },
   {
     title: BUDGET_FINAL_CARD_TITLE,
@@ -431,6 +427,7 @@ export const COMPETITION_BOARD_TEMPLATE: BoardTemplateDefinition = {
   lists: TEMPLATE_LISTS,
   cards: TEMPLATE_CARDS,
   retiredCardTitles: REMOVED_TEMPLATE_CARD_TITLES,
+  retiredChecklists: RETIRED_TEMPLATE_CHECKLISTS,
   renamedCardTitles: {
     ...CATEGORIES_SCHEDULE_RENAMED_TITLES,
     ...BUDGET_RENAMED_CARD_TITLES,

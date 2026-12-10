@@ -46,10 +46,13 @@ export function CompetitionForm({
   delegates,
   competition,
   boardState = null,
+  defaultDelegateWcaId,
 }: {
   delegates: DelegateOption[];
   competition?: FullCompetition;
   boardState?: BoardTemplateState | null;
+  /** New competitions start with this delegate selected and as primary. */
+  defaultDelegateWcaId?: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [selectedOrganizers, setSelectedOrganizers] = useState<
@@ -107,8 +110,8 @@ export function CompetitionForm({
           statusPublic: "reserved",
           statusInternal: "looking_for_venue",
           notes: "",
-          delegateWcaIds: [],
-          primaryDelegateWcaId: "",
+          delegateWcaIds: defaultDelegateWcaId ? [defaultDelegateWcaId] : [],
+          primaryDelegateWcaId: defaultDelegateWcaId ?? "",
           organizerUserIds: [],
           primaryOrganizerUserId: "",
           assignBoard: true,

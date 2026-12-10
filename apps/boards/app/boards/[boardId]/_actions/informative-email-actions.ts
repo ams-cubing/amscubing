@@ -252,7 +252,7 @@ function appendOptionalFieldsToBody(
       fields.scheduleOverview?.trim() &&
       !body.includes(fields.scheduleOverview.trim())
         ? [
-            "Resumen del horario (según el WCIF de la competencia):",
+            "Resumen del horario (según la página de la competencia en la WCA):",
             "",
             fields.scheduleOverview.trim(),
           ].join("\n")
@@ -584,7 +584,7 @@ export async function sendInformativeEmail(
     return {
       ok: false,
       message:
-        "No hay competidores aceptados con correo en el WCIF de esta competencia.",
+        "No hay competidores aceptados con correo en la WCA para esta competencia.",
     };
   }
 

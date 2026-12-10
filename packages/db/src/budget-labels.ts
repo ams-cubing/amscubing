@@ -106,10 +106,16 @@ export const PLAN_EDITABLE_STATUSES: readonly BudgetStatus[] = [
   "plan_submitted",
 ];
 
-/** Organizers can edit actuals/receipts in these statuses (not while a stage is pending review). */
+/**
+ * Organizers can edit actuals/receipts in these statuses. Editing while a stage
+ * is pending review pulls it back (like the plan), so it can be corrected and
+ * resubmitted.
+ */
 export const ACTUALS_EDITABLE_STATUSES: readonly BudgetStatus[] = [
   "plan_approved",
+  "mid_submitted",
   "mid_approved",
+  "final_submitted",
 ];
 
 /** After plan approval we can sync paying counts from public WCIF. */

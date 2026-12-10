@@ -515,7 +515,7 @@ export async function sendFinalEmail(
     return {
       ok: false,
       message:
-        "No hay competidores aceptados con correo en el WCIF de esta competencia.",
+        "No hay competidores aceptados con correo en la WCA para esta competencia.",
     };
   }
 

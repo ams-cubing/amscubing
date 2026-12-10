@@ -330,13 +330,20 @@ export async function saveBudgetActualsFromCard(
   }
 
   try {
+    let resubmitting = false;
     const data = await db.transaction(async (tx) => {
+      const before = await ensureCompetitionBudget(tx, competitionId);
+      resubmitting =
+        input.submit &&
+        before.budget.status ===
+          (input.stage === "mid" ? "mid_submitted" : "final_submitted");
       let sheet = await updateBudgetActuals(tx, {
         competitionId,
         registrationRevenueCents: input.registrationRevenueCents,
         refundedStripeChargeCount: input.refundedStripeChargeCount,
         stripeFeeOverrideActualCents: input.stripeFeeOverrideActualCents,
         remanenteNote: input.remanenteNote,
+        stage: input.stage,
         lines: input.lines,
       });
       if (input.submit) {
@@ -378,8 +385,12 @@ export async function saveBudgetActualsFromCard(
       ok: true,
       message: input.submit
         ? input.stage === "mid"
-          ? "Primer avance enviado al delegado"
-          : "Informe final enviado al delegado"
+          ? resubmitting
+            ? "Primer avance reenviado al delegado"
+            : "Primer avance enviado al delegado"
+          : resubmitting
+            ? "Informe final reenviado al delegado"
+            : "Informe final enviado al delegado"
         : "Costos reales guardados",
       data,
     };
@@ -539,6 +550,8 @@ export async function setBudgetUsesStripeFromCard(
 export type BudgetEquipmentOptions = {
   types: EquipmentType[];
   guardians: EquipmentPerson[];
+  /** The delegate loading the form; default guardian when they are one. */
+  currentUserId: string;
 };
 
 export async function loadBudgetEquipmentOptions(input: {
@@ -566,6 +579,7 @@ export async function loadBudgetEquipmentOptions(input: {
     data: {
       types: types.filter((type) => !type.obsoleteAt),
       guardians,
+      currentUserId: delegate.session.user.id,
     },
   };
 }

@@ -341,7 +341,12 @@ export function CardBudgetSection({
   const canEditActuals =
     !readOnly &&
     (data.budget.status === "plan_approved" ||
-      data.budget.status === "mid_approved");
+      data.budget.status === "mid_approved" ||
+      (mode === "mid" && data.budget.status === "mid_submitted") ||
+      (mode === "final" && data.budget.status === "final_submitted"));
+  const actualsResubmit =
+    (mode === "mid" && data.budget.status === "mid_submitted") ||
+    (mode === "final" && data.budget.status === "final_submitted");
   const canToggleStripe =
     canEditPlan && !data.budget.usesStripeFromWca;
   const canWaiveDues = isDelegate && !readOnly && data.budget.status !== "closed";
@@ -1322,8 +1327,12 @@ export function CardBudgetSection({
                 onClick={() => runActuals(true)}
               >
                 {mode === "final"
-                  ? "Enviar informe final"
-                  : "Enviar primer avance"}
+                  ? actualsResubmit
+                    ? "Reenviar informe final"
+                    : "Enviar informe final"
+                  : actualsResubmit
+                    ? "Reenviar primer avance"
+                    : "Enviar primer avance"}
               </Button>
             </div>
           ) : null}
@@ -1404,7 +1413,9 @@ function BudgetEquipmentPurchase({
         return;
       }
       setOptions(result.data);
-      setGuardianId((prev) => prev || result.data.guardians[0]?.id || "");
+      const { guardians, currentUserId } = result.data;
+      const self = guardians.find((guardian) => guardian.id === currentUserId);
+      setGuardianId((prev) => prev || self?.id || guardians[0]?.id || "");
     });
     return () => {
       cancelled = true;

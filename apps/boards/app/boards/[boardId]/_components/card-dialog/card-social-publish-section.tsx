@@ -75,16 +75,31 @@ export function CardSocialPublishSection({
   const [preview, setPreview] = React.useState<PreviewState>({
     status: "idle",
   });
-  const skipAutosaveRef = React.useRef(true);
   const saveGenerationRef = React.useRef(0);
+  // The board page re-renders (new `competition` object) after every save, so
+  // effects must depend on values, not on object identity, or autosave and the
+  // preview would loop forever.
+  const competitionRef = React.useRef(competition);
+  competitionRef.current = competition;
+  const hasCompetition = Boolean(competition);
+  const lastSavedRef = React.useRef(lastSaved);
+  lastSavedRef.current = lastSaved;
 
   React.useEffect(() => {
-    skipAutosaveRef.current = true;
     const next = {
       customText: competition?.socialCustomText ?? "",
       tags: competition?.socialTags ?? "",
       flyerUrl: competition?.socialFlyerUrl ?? null,
     };
+    const saved = lastSavedRef.current;
+    // Echo of our own save: keep what the user is typing.
+    if (
+      next.customText === saved.customText &&
+      next.tags === saved.tags &&
+      next.flyerUrl === saved.flyerUrl
+    ) {
+      return;
+    }
     setCustomText(next.customText);
     setTags(next.tags);
     setFlyerUrl(next.flyerUrl);
@@ -102,7 +117,7 @@ export function CardSocialPublishSection({
       tags: string;
       flyerUrl: string | null;
     }) => {
-      if (!competition || readOnly) return;
+      if (!hasCompetition || readOnly) return;
       const generation = ++saveGenerationRef.current;
       setSaveStatus("saving");
       const result = await saveCompetitionSocialFields({
@@ -121,7 +136,7 @@ export function CardSocialPublishSection({
         toast.error(result.message);
       }
     },
-    [board.id, cardId, competition, readOnly],
+    [board.id, cardId, hasCompetition, readOnly],
   );
 
   const { startUpload, isUploading } = useUploadThing("socialFlyer", {
@@ -140,6 +155,7 @@ export function CardSocialPublishSection({
 
   const loadPreview = React.useCallback(
     (text: string, tagValue: string, flyer: string | null) => {
+      const competition = competitionRef.current;
       if (!competition) {
         setPreview({ status: "idle" });
         return;
@@ -187,11 +203,23 @@ export function CardSocialPublishSection({
         }
       })();
     },
-    [competition],
+    [],
   );
 
+  const previewSourceKey = competition
+    ? JSON.stringify([
+        competition.wcaCompetitionUrl,
+        competition.city,
+        competition.state?.name ?? null,
+        competition.name,
+        competition.startDate,
+        competition.endDate,
+        competition.capacity,
+      ])
+    : null;
+
   React.useEffect(() => {
-    if (!competition) {
+    if (!previewSourceKey) {
       setPreview({ status: "idle" });
       return;
     }
@@ -199,19 +227,23 @@ export function CardSocialPublishSection({
       loadPreview(customText, tags, flyerUrl);
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [competition, customText, tags, flyerUrl, loadPreview]);
+  }, [previewSourceKey, customText, tags, flyerUrl, loadPreview]);
 
   React.useEffect(() => {
-    if (!competition || readOnly) return;
-    if (skipAutosaveRef.current) {
-      skipAutosaveRef.current = false;
+    if (!hasCompetition || readOnly) return;
+    const saved = lastSavedRef.current;
+    if (
+      customText === saved.customText &&
+      tags === saved.tags &&
+      flyerUrl === saved.flyerUrl
+    ) {
       return;
     }
     const timer = window.setTimeout(() => {
       void persistFields({ customText, tags, flyerUrl });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [competition, readOnly, customText, tags, flyerUrl, persistFields]);
+  }, [hasCompetition, readOnly, customText, tags, flyerUrl, persistFields]);
 
   if (!competition) {
     return (
