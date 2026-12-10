@@ -227,10 +227,10 @@ export function CardInformativeEmailSection({
       <div>
         <h3 className="text-sm font-semibold">Correo informativo</h3>
         <p className="text-muted-foreground mt-1 text-xs leading-5">
-          Se envía a competidores aceptados del WCIF autenticado (un correo por
-          persona). El cuerpo admite Markdown; el pie con el logo de la
-          competencia y el equipo se agrega al enviar. Dirección, check-in,
-          tutorial y resumen de horario salen de la WCA / WCIF público.
+          Se envía a competidores aceptados en la WCA (un correo por persona).
+          El cuerpo admite Markdown; el pie con el logo de la competencia y el
+          equipo se agrega al enviar. Dirección, check-in, tutorial y resumen
+          de horario salen de la WCA.
         </p>
       </div>
 
@@ -311,7 +311,7 @@ export function CardInformativeEmailSection({
 
       {hasWcaAuto ? (
         <div className="space-y-2 rounded-md border border-dashed bg-muted/10 p-3 text-xs leading-5">
-          <p className="font-medium">Datos tomados de la WCA / WCIF</p>
+          <p className="font-medium">Datos tomados de la WCA</p>
           {data.address?.trim() ? (
             <p>
               <span className="text-muted-foreground">Dirección: </span>

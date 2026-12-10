@@ -768,9 +768,42 @@ async function removeRetiredTemplateCards(template: BoardTemplateDefinition) {
   }
 }
 
+/** Deletes retired checklists (with their items) from every board's matching card. */
+async function removeRetiredTemplateChecklists(
+  template: BoardTemplateDefinition,
+) {
+  for (const retired of template.retiredChecklists ?? []) {
+    const cardRows = await db
+      .select({ id: cards.id })
+      .from(cards)
+      .where(eq(cards.title, retired.cardTitle));
+    if (cardRows.length === 0) continue;
+
+    const removed = await db
+      .delete(checklists)
+      .where(
+        and(
+          inArray(
+            checklists.cardId,
+            cardRows.map((row) => row.id),
+          ),
+          eq(checklists.title, retired.checklistTitle),
+        ),
+      )
+      .returning({ id: checklists.id });
+
+    if (removed.length > 0) {
+      console.log(
+        `🗑️  Removed ${removed.length} «${retired.checklistTitle}» checklist(s) from «${retired.cardTitle}» cards`,
+      );
+    }
+  }
+}
+
 async function seedBoardTemplate(template: BoardTemplateDefinition) {
   await renameTemplateCards(template);
   await removeRetiredTemplateCards(template);
+  await removeRetiredTemplateChecklists(template);
 
   const existing = await db.query.boards.findFirst({
     where: templateBoardWhere(template),
@@ -811,6 +844,7 @@ export async function reseedAmsBoardTemplate(key: BoardTemplateKey) {
   const template = BOARD_TEMPLATES[key];
   await renameTemplateCards(template);
   await removeRetiredTemplateCards(template);
+  await removeRetiredTemplateChecklists(template);
 
   const removed = await db
     .delete(boards)

@@ -821,7 +821,7 @@ export function competitionInformativeMarkdownBody(
   if (input.scheduleOverview?.trim()) {
     lines.push(
       "",
-      "Resumen del horario (según el WCIF de la competencia):",
+      "Resumen del horario (según la página de la competencia en la WCA):",
       "",
       input.scheduleOverview.trim(),
     );
