@@ -16,7 +16,10 @@ export { AMS_EMAIL, escapeHtml, renderEmailLayout } from "./layout";
 /** Placeholder in the Markdown draft replaced by the budget HTML table on send. */
 export const BUDGET_SUMMARY_PLACEHOLDER = "{{resumen_gastos}}";
 
-const FROM = "Asociación Mexicana de Speedcubing <no-reply@amscubing.org>";
+/** Remitente de todos los correos de la plataforma (no admite respuestas). */
+export const EMAIL_FROM_NAME = "Asociación Mexicana de Speedcubing";
+export const EMAIL_FROM_ADDRESS = "no-reply@amscubing.org";
+const FROM = `${EMAIL_FROM_NAME} <${EMAIL_FROM_ADDRESS}>`;
 
 let resendClient: Resend | null = null;
 

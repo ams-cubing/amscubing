@@ -25,6 +25,7 @@ import {
   formatPublicStatus,
   getPublicStatusColor,
 } from "@/lib/competition-status";
+import { formatCompetitionDateLabel } from "@/lib/competition-dates";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
 
@@ -130,7 +131,10 @@ export default async function BoardPage({
               <p className="text-sm text-muted-foreground">
                 {board.competition.city}
                 {board.competition.startDate
-                  ? ` · ${board.competition.startDate}`
+                  ? ` · ${formatCompetitionDateLabel(
+                      board.competition.startDate,
+                      board.competition.endDate ?? board.competition.startDate,
+                    )}`
                   : ""}
               </p>
             )}

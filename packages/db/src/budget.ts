@@ -2,7 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { db } from "./index";
 import {
-  ACTUALS_EDITABLE_STATUSES,
+  ACTUALS_EDITABLE_STATUS_BY_STAGE,
   ALWAYS_SYSTEM_FEE_CATEGORIES,
   BUDGET_LINE_CATEGORY_LABELS,
   DEFAULT_EXPENSE_CATEGORIES,
@@ -673,8 +673,8 @@ function requirePlanEditable(status: BudgetStatus) {
   }
 }
 
-function requireActualsEditable(status: BudgetStatus) {
-  if (!ACTUALS_EDITABLE_STATUSES.includes(status)) {
+function requireActualsEditable(status: BudgetStatus, stage: "mid" | "final") {
+  if (status !== ACTUALS_EDITABLE_STATUS_BY_STAGE[stage]) {
     throw new BudgetError(
       "Los costos reales no se pueden editar en esta etapa",
     );
@@ -808,10 +808,23 @@ export async function updateBudgetActuals(
     /** null clears the override; undefined leaves it unchanged. */
     stripeFeeOverrideActualCents?: number | null;
     remanenteNote?: string | null;
-    /** Stage being edited; a pending review of that stage is pulled back. */
-    stage?: "mid" | "final";
+    /** Stage being edited; only editable before sending or after a return. */
+    stage: "mid" | "final";
     lines: {
       id: number;
+      /** Only applied to lines added during an actuals stage (expected 0). */
+      label?: string;
+      actualCents: number;
+      actualQuantity?: number | null;
+      actualUnitCents?: number | null;
+      receiptStatus: BudgetReceiptStatus;
+      receiptMissingReason?: string | null;
+      notes?: string | null;
+    }[];
+    /** Expenses/income added by organizers while reporting actuals. */
+    newLines?: {
+      kind: "expense" | "income";
+      label: string;
       actualCents: number;
       actualQuantity?: number | null;
       actualUnitCents?: number | null;
@@ -823,20 +836,7 @@ export async function updateBudgetActuals(
 ) {
   assertNonNegativeCents(input.registrationRevenueCents, "Ingresos de inscripción");
   const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
-  requireActualsEditable(sheet.budget.status);
-
-  // Editing a stage that was already sent pulls it back to the organizers.
-  const pendingStage =
-    sheet.budget.status === "mid_submitted"
-      ? "mid"
-      : sheet.budget.status === "final_submitted"
-        ? "final"
-        : null;
-  if (pendingStage && input.stage && input.stage !== pendingStage) {
-    throw new BudgetError(
-      "Esta etapa ya fue enviada; los costos reales ya no se pueden editar aquí",
-    );
-  }
+  requireActualsEditable(sheet.budget.status, input.stage);
 
   const refundedStripeChargeCount =
     input.refundedStripeChargeCount !== undefined
@@ -900,9 +900,16 @@ export async function updateBudgetActuals(
         "Indica el motivo si no hay comprobante para un gasto",
       );
     }
+    const addedInActuals =
+      existing.expectedCents === 0 &&
+      existing.sponsorId == null &&
+      existing.equipmentAcquisitionId == null;
     await dbx
       .update(competitionBudgetLines)
       .set({
+        ...(addedInActuals && line.label?.trim()
+          ? { label: line.label.trim() }
+          : {}),
         actualCents,
         actualQuantity,
         actualUnitCents,
@@ -917,6 +924,55 @@ export async function updateBudgetActuals(
       .where(eq(competitionBudgetLines.id, line.id));
   }
 
+  let nextSort = Math.max(0, ...sheet.lines.map((l) => l.sortOrder));
+  for (const line of input.newLines ?? []) {
+    const label = line.label.trim();
+    if (!label) throw new BudgetError("Escribe la etiqueta del nuevo renglón");
+    const actualQuantity = normalizeOptionalQuantity(
+      line.actualQuantity,
+      "Cantidad real",
+    );
+    const actualUnitCents = normalizeOptionalUnitCents(
+      line.actualUnitCents,
+      "Precio unitario real",
+    );
+    const actualCents = resolveLineTotalCents({
+      quantity: actualQuantity,
+      unitCents: actualUnitCents,
+      fallbackCents: line.actualCents,
+    });
+    assertNonNegativeCents(actualCents, "Monto real");
+    const receiptStatus: BudgetReceiptStatus =
+      line.kind === "income" ? "pending" : line.receiptStatus;
+    if (
+      receiptStatus === "missing_reason" &&
+      !line.receiptMissingReason?.trim()
+    ) {
+      throw new BudgetError(
+        "Indica el motivo si no hay comprobante para un gasto",
+      );
+    }
+    nextSort += 1;
+    await dbx.insert(competitionBudgetLines).values({
+      budgetId: sheet.budget.id,
+      kind: line.kind,
+      category: "otros",
+      label,
+      expectedCents: 0,
+      actualCents,
+      actualQuantity,
+      actualUnitCents,
+      spendStatus: "none",
+      receiptStatus,
+      receiptMissingReason:
+        receiptStatus === "missing_reason"
+          ? line.receiptMissingReason?.trim() || null
+          : null,
+      notes: line.notes?.trim() || null,
+      sortOrder: nextSort,
+    });
+  }
+
   await dbx
     .update(competitionBudgets)
     .set({
@@ -927,19 +983,6 @@ export async function updateBudgetActuals(
         input.remanenteNote !== undefined
           ? input.remanenteNote?.trim() || null
           : sheet.budget.remanenteNote,
-      ...(pendingStage === "mid"
-        ? {
-            status: "plan_approved" as const,
-            midSubmittedByUserId: null,
-            midSubmittedAt: null,
-          }
-        : pendingStage === "final"
-          ? {
-              status: "mid_approved" as const,
-              finalSubmittedByUserId: null,
-              finalSubmittedAt: null,
-            }
-          : {}),
       updatedAt: new Date(),
     })
     .where(eq(competitionBudgets.id, sheet.budget.id));
@@ -1022,8 +1065,8 @@ export async function submitBudgetStage(
   const now = new Date();
 
   if (input.stage === "plan") {
-    if (sheet.budget.status !== "draft" && sheet.budget.status !== "plan_submitted") {
-      throw new BudgetError("El presupuesto ya fue aprobado o avanzó de etapa");
+    if (sheet.budget.status !== "draft") {
+      throw new BudgetError("El presupuesto ya fue enviado o avanzó de etapa");
     }
     if (sheet.budget.proposedRegistrationFeeCents <= 0) {
       throw new BudgetError("Define la cuota de inscripción propuesta");

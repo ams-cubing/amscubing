@@ -5,6 +5,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import {
+  APPROVED_LIST_TITLE,
+  HECHO_LIST_TITLE,
+  moveBoardCardToList,
+} from "@workspace/db/board-card-move";
 import { INFORMATIVE_EMAIL_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import { CHAMPIONSHIP_INFORMATIVE_EMAIL_CARD_TITLE } from "@workspace/db/data/ams-championship-template";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
@@ -16,6 +21,8 @@ import {
   competitionInformativeSubject,
   competitionScheduleUrl,
   competitionTeamEmailFooterHtml,
+  EMAIL_FROM_ADDRESS,
+  EMAIL_FROM_NAME,
   isDeliverableEmail,
   markdownEmailBodyToHtml,
   renderEmailLayout,
@@ -24,11 +31,10 @@ import {
 import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
-import { requireSessionOrUnauthorized } from "@/lib/session";
+import { requireDelegate, requireSessionOrUnauthorized } from "@/lib/session";
 import { loadInformativeEmailWcaDefaults } from "@/lib/wca-informative-defaults";
 import { wcaCompetitionIdFromUrl } from "@/lib/wca-authenticated-wcif";
 
-import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import {
   assertCardOnBoard,
   requireBoardAccess,
@@ -308,6 +314,61 @@ function appendOptionalFieldsToBody(
   return `${body.trimEnd()}\n${sections.join("\n")}`;
 }
 
+type InformativeCompetition = NonNullable<
+  Awaited<ReturnType<typeof loadCompetitionForBoard>>
+>;
+
+/** Renders the exact HTML that recipients get (body + WCA extras + team footer). */
+async function renderInformativeEmail(
+  competition: InformativeCompetition,
+  input: {
+    subject: string;
+    body: string;
+    updateNote: string | null;
+    mapsUrl: string | null;
+    parking: string | null;
+    unofficialEvents: string | null;
+    thanks: string | null;
+  },
+) {
+  const wcaDefaults = await loadInformativeEmailWcaDefaults(
+    competition.wcaCompetitionUrl,
+  );
+  const scheduleUrl =
+    resolvedScheduleUrl(competition.wcaCompetitionUrl) || null;
+  const groupsUrl =
+    resolvedGroupsUrl(competition.wcaCompetitionUrl) || null;
+  const bodyWithOptionals = appendOptionalFieldsToBody(input.body, {
+    updateNote: input.updateNote,
+    checkIn: wcaDefaults.checkIn || null,
+    tutorialTime: wcaDefaults.tutorialTime || null,
+    scheduleOverview: wcaDefaults.scheduleOverview || null,
+    scheduleUrl,
+    address: wcaDefaults.address || null,
+    mapsUrl: input.mapsUrl,
+    parking: input.parking,
+    unofficialEvents: input.unofficialEvents,
+    groupsUrl,
+    thanks: input.thanks,
+  });
+
+  const competitionLogoUrl = await loadCompetitionLogoUrl(
+    competition.wcaCompetitionUrl,
+  );
+  const teamFooter = competitionTeamEmailFooterHtml({
+    people: teamFooterPeopleFromCompetition(competition),
+    logoUrl: competitionLogoUrl,
+    competitionName: competition.name,
+  });
+  const html = renderEmailLayout({
+    previewText: input.subject,
+    title: input.subject,
+    bodyHtml: `${markdownEmailBodyToHtml(bodyWithOptionals)}${teamFooter}`,
+  });
+
+  return { html, wcaDefaults, scheduleUrl, groupsUrl };
+}
+
 export type InformativeEmailDraftData = {
   subject: string;
   body: string;
@@ -329,6 +390,9 @@ export type InformativeEmailDraftData = {
   thanks: string;
   sentAt: string | null;
   sentRecipientCount: number | null;
+  /** Delegados y organizadores de la competencia editan el borrador. */
+  canEdit: boolean;
+  /** Solo un delegado aprueba y envía el correo. */
   canSend: boolean;
   wcaCompetitionUrl: string | null;
 };
@@ -369,7 +433,8 @@ export async function loadInformativeEmailCard(input: {
       ...draft,
       sentAt: competition.informativeEmailSentAt?.toISOString() ?? null,
       sentRecipientCount: competition.informativeEmailRecipientCount,
-      canSend: role.ok,
+      canEdit: role.ok,
+      canSend: role.ok && session.user.role === "delegate",
       wcaCompetitionUrl: competition.wcaCompetitionUrl,
     },
   };
@@ -514,6 +579,82 @@ export async function previewInformativeEmailRecipients(input: {
   };
 }
 
+export type InformativeEmailPreview = {
+  subject: string;
+  /** Full HTML document exactly as recipients receive it. */
+  html: string;
+  fromName: string;
+  fromAddress: string;
+  /** Delegate's address that receives replies; null when the viewer can't send. */
+  replyTo: string | null;
+};
+
+export async function previewInformativeEmail(
+  raw: z.input<typeof draftSchema>,
+): Promise<ActionFail | ActionOk<{ preview: InformativeEmailPreview }>> {
+  const parsed = draftSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa el asunto, el cuerpo y los campos" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  await assertInformativeEmailCard(input.boardId, input.cardId);
+
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const role = await assertCompetitionDelegateOrOrganizer({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!role.ok) return role;
+
+  const { allowed } = await consumeRateLimit({
+    key: `boards:informative-email-render:user:${actor.id}`,
+    windowMs: 10 * 60 * 1000,
+    max: 120,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de volver a actualizar la vista previa",
+    };
+  }
+
+  const { html } = await renderInformativeEmail(competition, input);
+
+  let replyTo: string | null = null;
+  if (actor.role === "delegate") {
+    const sender = await db.query.user.findFirst({
+      where: eq(user.id, actor.id),
+      columns: { email: true },
+    });
+    replyTo = sender && isDeliverableEmail(sender.email) ? sender.email : null;
+  }
+
+  return {
+    ok: true,
+    message: "Vista previa actualizada",
+    preview: {
+      subject: input.subject,
+      html,
+      fromName: EMAIL_FROM_NAME,
+      fromAddress: EMAIL_FROM_ADDRESS,
+      replyTo,
+    },
+  };
+}
+
 const sendSchema = draftSchema.extend({
   confirmResend: z.boolean().optional(),
 });
@@ -530,6 +671,13 @@ export async function sendInformativeEmail(
   const betaDenied = await boardsToolsBetaDenial(input.boardId);
   if (betaDenied) {
     return { ok: false, message: betaDenied };
+  }
+  const delegateGate = await requireDelegate();
+  if (!delegateGate.ok) {
+    return {
+      ok: false,
+      message: "Solo un delegado puede aprobar y enviar el correo informativo",
+    };
   }
   await assertInformativeEmailCard(input.boardId, input.cardId);
 
@@ -595,26 +743,8 @@ export async function sendInformativeEmail(
   const replyTo =
     sender && isDeliverableEmail(sender.email) ? sender.email : undefined;
 
-  const wcaDefaults = await loadInformativeEmailWcaDefaults(
-    competition.wcaCompetitionUrl,
-  );
-  const scheduleUrl =
-    resolvedScheduleUrl(competition.wcaCompetitionUrl) || null;
-  const groupsUrl =
-    resolvedGroupsUrl(competition.wcaCompetitionUrl) || null;
-  const bodyWithOptionals = appendOptionalFieldsToBody(input.body, {
-    updateNote: input.updateNote,
-    checkIn: wcaDefaults.checkIn || null,
-    tutorialTime: wcaDefaults.tutorialTime || null,
-    scheduleOverview: wcaDefaults.scheduleOverview || null,
-    scheduleUrl,
-    address: wcaDefaults.address || null,
-    mapsUrl: input.mapsUrl,
-    parking: input.parking,
-    unofficialEvents: input.unofficialEvents,
-    groupsUrl,
-    thanks: input.thanks,
-  });
+  const { html, wcaDefaults, scheduleUrl, groupsUrl } =
+    await renderInformativeEmail(competition, input);
 
   await db
     .update(competitions)
@@ -634,20 +764,6 @@ export async function sendInformativeEmail(
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, competition.id));
-
-  const competitionLogoUrl = await loadCompetitionLogoUrl(
-    competition.wcaCompetitionUrl,
-  );
-  const teamFooter = competitionTeamEmailFooterHtml({
-    people: teamFooterPeopleFromCompetition(competition),
-    logoUrl: competitionLogoUrl,
-    competitionName: competition.name,
-  });
-  const html = renderEmailLayout({
-    previewText: input.subject,
-    title: input.subject,
-    bodyHtml: `${markdownEmailBodyToHtml(bodyWithOptionals)}${teamFooter}`,
-  });
 
   const sent = await sendEmails(
     loaded.recipients.map((recipient) => ({
@@ -683,12 +799,19 @@ export async function sendInformativeEmail(
     })
     .where(eq(competitions.id, competition.id));
 
-  await autoMoveCardToHecho({
+  // El delegado aprobó y envió: la tarjeta queda terminada (Aprobado).
+  const moved = await moveBoardCardToList(db, {
     boardId: input.boardId,
     cardId: input.cardId,
-    actor: { id: actor.id, name: actor.name },
-    notifyReview: true,
+    listTitle: APPROVED_LIST_TITLE,
   });
+  if (!moved.moved && moved.reason === "no_list") {
+    await moveBoardCardToList(db, {
+      boardId: input.boardId,
+      cardId: input.cardId,
+      listTitle: HECHO_LIST_TITLE,
+    });
+  }
 
   log.info("boards.informative_email_sent", {
     competitionId: competition.id,

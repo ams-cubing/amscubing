@@ -199,11 +199,7 @@ export async function saveBudgetPlanFromCard(
   }
 
   try {
-    let resubmitting = false;
     const data = await db.transaction(async (tx) => {
-      const before = await ensureCompetitionBudget(tx, competitionId);
-      resubmitting =
-        input.submit && before.budget.status === "plan_submitted";
       let sheet = await updateBudgetPlan(tx, {
         competitionId,
         proposedRegistrationFeeCents: input.proposedRegistrationFeeCents,
@@ -245,9 +241,7 @@ export async function saveBudgetPlanFromCard(
     return {
       ok: true,
       message: input.submit
-        ? resubmitting
-          ? "Presupuesto reenviado al delegado"
-          : "Presupuesto enviado al delegado"
+        ? "Presupuesto enviado al delegado"
         : "Presupuesto guardado",
       data,
     };
@@ -279,6 +273,7 @@ const saveActualsSchema = cardSchema.extend({
     .array(
       z.object({
         id: z.number().int().positive(),
+        label: z.string().max(160).optional(),
         actualCents: z.number().int().min(0).max(50_000_000_00),
         actualQuantity: z.number().int().min(0).max(100_000).nullable().optional(),
         actualUnitCents: z
@@ -294,6 +289,27 @@ const saveActualsSchema = cardSchema.extend({
       }),
     )
     .max(80),
+  newLines: z
+    .array(
+      z.object({
+        kind: z.enum(["expense", "income"]),
+        label: z.string().max(160),
+        actualCents: z.number().int().min(0).max(50_000_000_00),
+        actualQuantity: z.number().int().min(0).max(100_000).nullable().optional(),
+        actualUnitCents: z
+          .number()
+          .int()
+          .min(0)
+          .max(50_000_000_00)
+          .nullable()
+          .optional(),
+        receiptStatus: z.enum(["pending", "in_drive", "missing_reason"]),
+        receiptMissingReason: z.string().max(500).optional(),
+        notes: z.string().max(1000).optional(),
+      }),
+    )
+    .max(40)
+    .optional(),
   stage: z.enum(["mid", "final"]),
   submit: z.boolean(),
 });
@@ -330,13 +346,7 @@ export async function saveBudgetActualsFromCard(
   }
 
   try {
-    let resubmitting = false;
     const data = await db.transaction(async (tx) => {
-      const before = await ensureCompetitionBudget(tx, competitionId);
-      resubmitting =
-        input.submit &&
-        before.budget.status ===
-          (input.stage === "mid" ? "mid_submitted" : "final_submitted");
       let sheet = await updateBudgetActuals(tx, {
         competitionId,
         registrationRevenueCents: input.registrationRevenueCents,
@@ -345,6 +355,7 @@ export async function saveBudgetActualsFromCard(
         remanenteNote: input.remanenteNote,
         stage: input.stage,
         lines: input.lines,
+        newLines: input.newLines,
       });
       if (input.submit) {
         sheet = await submitBudgetStage(tx, {
@@ -385,12 +396,8 @@ export async function saveBudgetActualsFromCard(
       ok: true,
       message: input.submit
         ? input.stage === "mid"
-          ? resubmitting
-            ? "Primer avance reenviado al delegado"
-            : "Primer avance enviado al delegado"
-          : resubmitting
-            ? "Informe final reenviado al delegado"
-            : "Informe final enviado al delegado"
+          ? "Primer avance enviado al delegado"
+          : "Informe final enviado al delegado"
         : "Costos reales guardados",
       data,
     };
@@ -520,10 +527,7 @@ export async function setBudgetUsesStripeFromCard(
         message: "Stripe ya viene de la WCA y no se puede cambiar a mano",
       };
     }
-    if (
-      before.budget.status !== "draft" &&
-      before.budget.status !== "plan_submitted"
-    ) {
+    if (before.budget.status !== "draft") {
       return {
         ok: false,
         message: "El presupuesto ya no se puede editar en esta etapa",
