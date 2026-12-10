@@ -74,6 +74,8 @@ type ActualLineDraft = {
   isSystem: boolean;
   fromEquipment: boolean;
   expectedCents: number;
+  /** Added by organizers during an actuals stage: label can be fixed. */
+  labelEditable: boolean;
   actual: string;
   quantity: string;
   unit: string;
@@ -81,6 +83,15 @@ type ActualLineDraft = {
   receiptMissingReason: string;
   notes: string;
   detailsOpen: boolean;
+};
+
+type NewActualLineDraft = {
+  key: number;
+  kind: "expense" | "income";
+  label: string;
+  actual: string;
+  receiptStatus: BudgetReceiptStatus;
+  receiptMissingReason: string;
 };
 
 function parseOptionalQuantity(raw: string): number | null {
@@ -205,6 +216,9 @@ export function CardBudgetSection({
   const [competitors, setCompetitors] = React.useState("");
   const [planLines, setPlanLines] = React.useState<PlanLineDraft[]>([]);
   const [actualLines, setActualLines] = React.useState<ActualLineDraft[]>([]);
+  const [newLines, setNewLines] = React.useState<NewActualLineDraft[]>([]);
+  const newLineKey = React.useRef(0);
+  const [equipmentOpen, setEquipmentOpen] = React.useState(false);
   const [revenue, setRevenue] = React.useState("");
   const [refundedCharges, setRefundedCharges] = React.useState("0");
   const [remanenteNote, setRemanenteNote] = React.useState("");
@@ -258,6 +272,11 @@ export function CardBudgetSection({
         isSystem: line.isSystem,
         fromEquipment: line.equipmentAcquisitionId != null,
         expectedCents: line.expectedCents,
+        labelEditable:
+          !line.isSystem &&
+          line.expectedCents === 0 &&
+          line.sponsorId == null &&
+          line.equipmentAcquisitionId == null,
         actual:
           line.actualCents != null ? formatMxnInput(line.actualCents) : "",
         quantity:
@@ -276,6 +295,7 @@ export function CardBudgetSection({
         ),
       })),
     );
+    setNewLines([]);
   }, []);
 
   React.useEffect(() => {
@@ -335,45 +355,17 @@ export function CardBudgetSection({
     );
   }
 
-  const canEditPlan =
-    !readOnly &&
-    (data.budget.status === "draft" || data.budget.status === "plan_submitted");
+  // Once sent, the budget is locked until the delegate returns it.
+  const canEditPlan = !readOnly && data.budget.status === "draft";
   const canEditActuals =
     !readOnly &&
-    (data.budget.status === "plan_approved" ||
-      data.budget.status === "mid_approved" ||
-      (mode === "mid" && data.budget.status === "mid_submitted") ||
-      (mode === "final" && data.budget.status === "final_submitted"));
-  const actualsResubmit =
-    (mode === "mid" && data.budget.status === "mid_submitted") ||
-    (mode === "final" && data.budget.status === "final_submitted");
+    ((mode === "mid" && data.budget.status === "plan_approved") ||
+      (mode === "final" && data.budget.status === "mid_approved"));
   const canToggleStripe =
     canEditPlan && !data.budget.usesStripeFromWca;
   const canWaiveDues = isDelegate && !readOnly && data.budget.status !== "closed";
-
-  const planDirty =
-    data.budget.status === "plan_submitted" &&
-    (parseMxnToCents(fee) !== data.budget.proposedRegistrationFeeCents ||
-      competitors !== String(data.budget.expectedCompetitorCount) ||
-      planLines.length !== data.lines.length ||
-      planLines.some((line, index) => {
-        const saved = data.lines[index];
-        if (!saved) return true;
-        const qty = parseOptionalQuantity(line.quantity);
-        const unit = line.unit.trim()
-          ? parseMxnToCents(line.unit)
-          : null;
-        return (
-          line.id !== saved.id ||
-          line.kind !== saved.kind ||
-          line.category !== saved.category ||
-          line.label !== saved.label ||
-          parseMxnToCents(line.expected) !== saved.expectedCents ||
-          qty !== (saved.expectedQuantity ?? null) ||
-          unit !== (saved.expectedUnitCents ?? null) ||
-          line.notes !== (saved.notes ?? "")
-        );
-      }));
+  const canRegisterEquipment =
+    isDelegate && !readOnly && data.budget.status !== "closed";
 
   function runPlan(submit: boolean) {
     const feeCents = parseMxnToCents(fee);
@@ -462,6 +454,7 @@ export function CardBudgetSection({
     }
     const lines: {
       id: number;
+      label?: string;
       actualCents: number;
       actualQuantity?: number | null;
       actualUnitCents?: number | null;
@@ -498,12 +491,38 @@ export function CardBudgetSection({
       }
       lines.push({
         id: line.id,
+        label: line.labelEditable ? line.label : undefined,
         actualCents,
         actualQuantity: stripeEditable ? null : quantity,
         actualUnitCents: stripeEditable ? null : unitCents,
         receiptStatus: line.receiptStatus,
         receiptMissingReason: line.receiptMissingReason || undefined,
         notes: line.notes || undefined,
+      });
+    }
+    const added: {
+      kind: "expense" | "income";
+      label: string;
+      actualCents: number;
+      receiptStatus: BudgetReceiptStatus;
+      receiptMissingReason?: string;
+    }[] = [];
+    for (const line of newLines) {
+      if (!line.label.trim()) {
+        toast.error("Escribe la etiqueta del nuevo renglón");
+        return;
+      }
+      const actualCents = parseMxnToCents(line.actual || "0");
+      if (actualCents == null) {
+        toast.error(`Monto inválido en «${line.label}»`);
+        return;
+      }
+      added.push({
+        kind: line.kind,
+        label: line.label.trim(),
+        actualCents,
+        receiptStatus: line.kind === "income" ? "pending" : line.receiptStatus,
+        receiptMissingReason: line.receiptMissingReason || undefined,
       });
     }
     startTransition(async () => {
@@ -514,6 +533,7 @@ export function CardBudgetSection({
         refundedStripeChargeCount,
         remanenteNote: mode === "final" ? remanenteNote : undefined,
         lines,
+        newLines: added,
         stage: mode === "final" ? "final" : "mid",
         submit,
       });
@@ -526,6 +546,37 @@ export function CardBudgetSection({
       if (submit) router.refresh();
     });
   }
+
+  function addNewLine(kind: "expense" | "income") {
+    newLineKey.current += 1;
+    const key = newLineKey.current;
+    setNewLines((rows) => [
+      ...rows,
+      {
+        key,
+        kind,
+        label: "",
+        actual: "0",
+        receiptStatus: "pending",
+        receiptMissingReason: "",
+      },
+    ]);
+  }
+
+  const editRowShown = mode === "plan" ? canEditPlan : canEditActuals;
+  const equipmentButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={pending}
+      aria-expanded={equipmentOpen}
+      onClick={() => setEquipmentOpen((open) => !open)}
+    >
+      <Plus className="size-4" />
+      Equipo
+    </Button>
+  );
 
   const awaitingStageReview =
     data.budget.status === "plan_submitted" ||
@@ -945,6 +996,7 @@ export function CardBudgetSection({
                 <Plus className="size-4" />
                 Ingreso
               </Button>
+              {canRegisterEquipment ? equipmentButton : null}
               <Button
                 type="button"
                 size="sm"
@@ -957,12 +1009,10 @@ export function CardBudgetSection({
                 type="button"
                 size="sm"
                 variant="brand"
-                disabled={pending || (data.budget.status === "plan_submitted" && !planDirty)}
+                disabled={pending}
                 onClick={() => runPlan(true)}
               >
-                {data.budget.status === "plan_submitted"
-                  ? "Reenviar al delegado"
-                  : "Enviar al delegado"}
+                Enviar al delegado
               </Button>
             </div>
           ) : null}
@@ -1106,7 +1156,29 @@ export function CardBudgetSection({
                 className="bg-muted/40 space-y-2 rounded-md border p-3"
               >
                 <div>
-                  <p className="text-sm font-medium">
+                  {line.labelEditable && editable ? (
+                    <Input
+                      value={line.label}
+                      onChange={(e) =>
+                        setActualLines((rows) =>
+                          rows.map((row) =>
+                            row.id === line.id
+                              ? { ...row, label: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      disabled={pending}
+                      placeholder="Etiqueta"
+                      aria-label="Etiqueta"
+                    />
+                  ) : null}
+                  <p
+                    className={cn(
+                      "text-sm font-medium",
+                      line.labelEditable && editable && "sr-only",
+                    )}
+                  >
                     {line.label}
                     {line.fromEquipment ? (
                       <span className="text-muted-foreground ml-2 text-xs">
@@ -1294,6 +1366,107 @@ export function CardBudgetSection({
               </li>
               );
             })}
+            {newLines.map((line) => (
+              <li
+                key={`new-${line.key}`}
+                className="bg-muted/40 space-y-2 rounded-md border p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">
+                    {line.kind === "expense" ? "Nuevo gasto" : "Nuevo ingreso"}
+                  </p>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() =>
+                      setNewLines((rows) =>
+                        rows.filter((row) => row.key !== line.key),
+                      )
+                    }
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input
+                    value={line.label}
+                    onChange={(e) =>
+                      setNewLines((rows) =>
+                        rows.map((row) =>
+                          row.key === line.key
+                            ? { ...row, label: e.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                    disabled={pending}
+                    placeholder="Etiqueta"
+                    aria-label="Etiqueta"
+                  />
+                  <MoneyInput
+                    value={line.actual}
+                    onChange={(actual) =>
+                      setNewLines((rows) =>
+                        rows.map((row) =>
+                          row.key === line.key ? { ...row, actual } : row,
+                        ),
+                      )
+                    }
+                    disabled={pending}
+                    aria-label="Monto real"
+                  />
+                  {line.kind === "expense" ? (
+                    <select
+                      className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                      value={line.receiptStatus}
+                      disabled={pending}
+                      onChange={(e) =>
+                        setNewLines((rows) =>
+                          rows.map((row) =>
+                            row.key === line.key
+                              ? {
+                                  ...row,
+                                  receiptStatus: e.target
+                                    .value as BudgetReceiptStatus,
+                                }
+                              : row,
+                          ),
+                        )
+                      }
+                    >
+                      {(
+                        Object.keys(
+                          BUDGET_RECEIPT_STATUS_LABELS,
+                        ) as BudgetReceiptStatus[]
+                      ).map((status) => (
+                        <option key={status} value={status}>
+                          {BUDGET_RECEIPT_STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
+                {line.kind === "expense" &&
+                line.receiptStatus === "missing_reason" ? (
+                  <Input
+                    value={line.receiptMissingReason}
+                    onChange={(e) =>
+                      setNewLines((rows) =>
+                        rows.map((row) =>
+                          row.key === line.key
+                            ? { ...row, receiptMissingReason: e.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                    disabled={pending}
+                    placeholder="Motivo sin comprobante"
+                  />
+                ) : null}
+              </li>
+            ))}
           </ul>
 
           {mode === "final" ? (
@@ -1313,6 +1486,27 @@ export function CardBudgetSection({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => addNewLine("expense")}
+              >
+                <Plus className="size-4" />
+                Gasto
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => addNewLine("income")}
+              >
+                <Plus className="size-4" />
+                Ingreso
+              </Button>
+              {canRegisterEquipment ? equipmentButton : null}
+              <Button
+                type="button"
                 size="sm"
                 disabled={pending}
                 onClick={() => runActuals(false)}
@@ -1327,12 +1521,8 @@ export function CardBudgetSection({
                 onClick={() => runActuals(true)}
               >
                 {mode === "final"
-                  ? actualsResubmit
-                    ? "Reenviar informe final"
-                    : "Enviar informe final"
-                  : actualsResubmit
-                    ? "Reenviar primer avance"
-                    : "Enviar primer avance"}
+                  ? "Enviar informe final"
+                  : "Enviar primer avance"}
               </Button>
             </div>
           ) : null}
@@ -1352,7 +1542,11 @@ export function CardBudgetSection({
         </div>
       )}
 
-      {isDelegate && data.budget.status !== "closed" ? (
+      {canRegisterEquipment && !editRowShown ? (
+        <div className="flex flex-wrap gap-2">{equipmentButton}</div>
+      ) : null}
+
+      {canRegisterEquipment && equipmentOpen ? (
         <BudgetEquipmentPurchase
           boardId={board.id}
           cardId={cardId}
@@ -1363,7 +1557,11 @@ export function CardBudgetSection({
           }
           pending={pending}
           startTransition={startTransition}
-          onApplied={apply}
+          onApplied={(next) => {
+            apply(next);
+            setEquipmentOpen(false);
+          }}
+          onCancel={() => setEquipmentOpen(false)}
         />
       ) : null}
     </section>
@@ -1386,6 +1584,7 @@ function BudgetEquipmentPurchase({
   pending,
   startTransition,
   onApplied,
+  onCancel,
 }: {
   boardId: number;
   cardId: number;
@@ -1393,6 +1592,7 @@ function BudgetEquipmentPurchase({
   pending: boolean;
   startTransition: (fn: () => void) => void;
   onApplied: (next: BudgetCardData | null) => void;
+  onCancel: () => void;
 }) {
   const [options, setOptions] = React.useState<BudgetEquipmentOptions | null>(
     null,
@@ -1552,14 +1752,25 @@ function BudgetEquipmentPurchase({
           />
         </div>
       </div>
-      <Button
-        type="button"
-        size="sm"
-        disabled={pending || !options}
-        onClick={submit}
-      >
-        Registrar en Equipo
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={pending || !options}
+          onClick={submit}
+        >
+          Registrar en Equipo
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={onCancel}
+        >
+          Cancelar
+        </Button>
+      </div>
     </div>
   );
 }

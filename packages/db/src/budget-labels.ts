@@ -101,22 +101,17 @@ export const FEE_FLOOR_CENTS_PER_COMPETITOR = 1000; // $10 MXN
 export const STRIPE_RATE_BPS = 360; // 3.6%
 export const STRIPE_FIXED_CENTS = 300; // $3 MXN
 
-export const PLAN_EDITABLE_STATUSES: readonly BudgetStatus[] = [
-  "draft",
-  "plan_submitted",
-];
+/** Organizers can edit the plan only until it is sent (or after a return). */
+export const PLAN_EDITABLE_STATUSES: readonly BudgetStatus[] = ["draft"];
 
 /**
- * Organizers can edit actuals/receipts in these statuses. Editing while a stage
- * is pending review pulls it back (like the plan), so it can be corrected and
- * resubmitted.
+ * Organizers can edit actuals/receipts only before a stage is sent (or after
+ * the delegate returns it). Each stage has its own editable status.
  */
-export const ACTUALS_EDITABLE_STATUSES: readonly BudgetStatus[] = [
-  "plan_approved",
-  "mid_submitted",
-  "mid_approved",
-  "final_submitted",
-];
+export const ACTUALS_EDITABLE_STATUS_BY_STAGE = {
+  mid: "plan_approved",
+  final: "mid_approved",
+} as const satisfies Record<"mid" | "final", BudgetStatus>;
 
 /** After plan approval we can sync paying counts from public WCIF. */
 export const PAYING_COUNT_SYNC_STATUSES: readonly BudgetStatus[] = [
