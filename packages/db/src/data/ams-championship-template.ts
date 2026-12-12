@@ -1,6 +1,7 @@
 /** AMS championship org board template (based on Mexican Championship 2027). */
 
 import {
+  CUSTOM_EMAIL_CARD_TITLE,
   EQUIPMENT_CARD,
   SCRAMBLE_GENERATION_CARD,
   ORGANIZER_DUTIES_CARD_TITLE,
@@ -109,7 +110,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_organization"],
     description:
-      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este Trello.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
+      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este tablero.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
     checklist: {
       title: ORGANIZER_DUTIES_CHECKLIST_TITLE,
       items: [],
@@ -321,6 +322,13 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
         url: "https://docs.google.com/document/d/1yQMBQY1mR4Zw3aqO8GdaB7bOkcG1wOSC/edit?usp=sharing&ouid=115645000405842078592&rtpof=true&sd=true",
       },
     ],
+  },
+  {
+    title: CUSTOM_EMAIL_CARD_TITLE,
+    list: "Por Hacer",
+    labels: ["post_announce", "communication"],
+    description:
+      "**Objetivo:** Enviar un correo personalizado a los competidores aceptados cuando haga falta un aviso que no cubre el informativo ni el de agradecimiento.\n\n**En la app:** Usa la sección **Correo personalizado** de esta tarjeta. Si Resend no está disponible, descarga destinatarios y HTML y marca el envío como manual.",
   },
   {
     title: "Diseño y papelería",

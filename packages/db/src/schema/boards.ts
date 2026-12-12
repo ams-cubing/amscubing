@@ -4,6 +4,8 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
+  pgEnum,
   pgTable,
   serial,
   text,
@@ -246,3 +248,34 @@ export const cardComments = pgTable(
 );
 
 export type CardComment = InferSelectModel<typeof cardComments>;
+
+export const cardActivityActionEnum = pgEnum("card_activity_action", [
+  "moved_list",
+  "member_assigned",
+  "member_unassigned",
+  "checklist_item_toggled",
+  "card_created",
+  "card_updated",
+]);
+
+export const cardActivities = pgTable(
+  "card_activity",
+  {
+    id: serial("id").primaryKey(),
+    cardId: integer("card_id")
+      .notNull()
+      .references(() => cards.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    action: cardActivityActionEnum("action").notNull(),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("card_activity_card_idx").on(table.cardId, table.createdAt),
+    index("card_activity_actor_idx").on(table.actorId),
+  ],
+);
+
+export type CardActivity = InferSelectModel<typeof cardActivities>;

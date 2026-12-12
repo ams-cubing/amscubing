@@ -114,6 +114,10 @@ vi.mock("@workspace/db/board-card-move", () => ({
   }),
 }));
 
+vi.mock("@workspace/db/card-activity", () => ({
+  recordCardActivity: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@workspace/db", () => ({
   db: {
     query: {

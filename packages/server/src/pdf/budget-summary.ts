@@ -15,6 +15,7 @@ export type BudgetSummaryPdfInput = {
     proposedRegistrationFeeCents: number;
     expectedCompetitorCount: number;
     payingCompetitorCount?: number | null;
+    acceptedCompetitorCount?: number | null;
     registrationRevenueCents: number | null;
     receiptsDriveUrl: string | null;
     spreadsheetUrl: string | null;
@@ -124,9 +125,15 @@ export async function createBudgetSummaryPdf(
     `Cuota propuesta: ${mxn(input.budget.proposedRegistrationFeeCents)} · Competidores esperados: ${input.budget.expectedCompetitorCount}`,
     { size: 9 },
   );
+  if (input.budget.acceptedCompetitorCount != null) {
+    doc.paragraph(
+      `Inscritos aceptados (WCA, cuotas WCA/AMS): ${input.budget.acceptedCompetitorCount}`,
+      { size: 9 },
+    );
+  }
   if (input.budget.payingCompetitorCount != null) {
     doc.paragraph(
-      `Inscritos que pagan (WCA): ${input.budget.payingCompetitorCount}`,
+      `Inscritos que pagan (WCA, Stripe/ingresos): ${input.budget.payingCompetitorCount}`,
       { size: 9 },
     );
   }

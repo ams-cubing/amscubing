@@ -35,6 +35,7 @@ export function BoardReadinessBanner({
     isDelegate &&
     suggestion.readyToApply &&
     suggestion.kindLabel === "apply_status";
+  const statusLabel = suggestion.statusLabel ?? suggestion.label;
 
   function applySuggestion() {
     startTransition(async () => {
@@ -45,7 +46,7 @@ export function BoardReadinessBanner({
             kind: suggestion.kind,
           }),
         {
-          successMessage: `Estatus actualizado: ${suggestion.label}`,
+          successMessage: `Estatus actualizado: ${statusLabel}`,
           errorMessage: "No se pudo aplicar la sugerencia",
           onSuccess: () => setConfirmOpen(false),
         },
@@ -95,7 +96,7 @@ export function BoardReadinessBanner({
           <DialogHeader>
             <DialogTitle>¿Actualizar estatus?</DialogTitle>
             <DialogDescription>
-              ¿Actualizar el estatus de la competencia a «{suggestion.label}»?
+              ¿Actualizar el estatus de la competencia a «{statusLabel}»?
               Esta acción requiere confirmación y notificará al equipo.
             </DialogDescription>
           </DialogHeader>

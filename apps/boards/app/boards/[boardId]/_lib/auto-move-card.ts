@@ -13,7 +13,7 @@ import { boards } from "@workspace/db/schema";
 import { notifyHechoReview } from "@/lib/board-notifications";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
 
-type DbOrTx = Pick<typeof db, "select" | "update" | "query">;
+type DbOrTx = Pick<typeof db, "select" | "update" | "query" | "insert">;
 
 /**
  * Move a board card to Hecho after a workflow completion.
@@ -33,6 +33,7 @@ export async function autoMoveCardToHecho(input: {
     boardId: input.boardId,
     cardId: input.cardId,
     listTitle: HECHO_LIST_TITLE,
+    actorId: input.actor.id,
   });
 
   if (moved.moved) {

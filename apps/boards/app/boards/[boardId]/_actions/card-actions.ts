@@ -10,6 +10,7 @@ import {
   RESOURCES_LIST_TITLE,
   isListTitle,
 } from "@workspace/db/board-readiness";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { SCRAMBLE_GENERATION_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import {
   formatNotificationTitle,
@@ -101,6 +102,15 @@ export async function moveCardAction(input: {
     ),
   );
 
+  if (fromListTitle !== toListTitle) {
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "moved_list",
+      details: { fromListTitle, toListTitle },
+    });
+  }
+
   const board = await db.query.boards.findFirst({
     where: eq(boards.id, input.boardId),
     columns: { competitionId: true, name: true },
@@ -156,8 +166,13 @@ export async function updateCardAction(input: {
   description?: string | null;
   dueDate?: string | null;
 }) {
-  await requireBoardAccess(input.boardId);
+  const actor = await requireBoardAccess(input.boardId);
   await assertCardOnBoard(input.boardId, input.cardId);
+
+  const changed: string[] = [];
+  if (input.title !== undefined) changed.push("title");
+  if (input.description !== undefined) changed.push("description");
+  if (input.dueDate !== undefined) changed.push("dueDate");
 
   await db
     .update(cards)
@@ -176,6 +191,15 @@ export async function updateCardAction(input: {
         : {}),
     })
     .where(eq(cards.id, input.cardId));
+
+  if (changed.length > 0) {
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: { fields: changed },
+    });
+  }
 
   revalidatePath(`/boards/${input.boardId}`);
 }
@@ -213,6 +237,20 @@ export async function toggleCardMemberAction(input: {
         columns: { name: true },
       });
       assignedCardTitle = card?.title;
+
+      const assignee = await tx.query.user.findFirst({
+        where: eq(user.id, input.userId),
+        columns: { name: true },
+      });
+      await recordCardActivity(tx, {
+        cardId: input.cardId,
+        actorId: actor.id,
+        action: "member_assigned",
+        details: {
+          userId: input.userId,
+          userName: assignee?.name ?? null,
+        },
+      });
 
       await insertNotifications(tx, [
         {
@@ -266,6 +304,10 @@ export async function toggleCardMemberAction(input: {
       }
     }
   } else {
+    const removed = await db.query.user.findFirst({
+      where: eq(user.id, input.userId),
+      columns: { name: true },
+    });
     await db
       .delete(cardMembers)
       .where(
@@ -274,6 +316,15 @@ export async function toggleCardMemberAction(input: {
           eq(cardMembers.userId, input.userId),
         ),
       );
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "member_unassigned",
+      details: {
+        userId: input.userId,
+        userName: removed?.name ?? null,
+      },
+    });
   }
 
   revalidatePath(`/boards/${input.boardId}`);
@@ -285,7 +336,7 @@ export async function createCardAction(input: {
   title: string;
 }) {
   const validated = createCardSchema.parse(input);
-  await requireBoardAccess(validated.boardId);
+  const actor = await requireBoardAccess(validated.boardId);
   await assertListOnBoard(validated.boardId, validated.listId);
 
   const existing = await db.query.cards.findMany({
@@ -295,11 +346,23 @@ export async function createCardAction(input: {
   const nextPosition =
     existing.reduce((max, card) => Math.max(max, card.position), -1) + 1;
 
-  await db.insert(cards).values({
-    listId: validated.listId,
-    title: validated.title,
-    position: nextPosition,
-  });
+  const [created] = await db
+    .insert(cards)
+    .values({
+      listId: validated.listId,
+      title: validated.title,
+      position: nextPosition,
+    })
+    .returning({ id: cards.id });
+
+  if (created) {
+    await recordCardActivity(db, {
+      cardId: created.id,
+      actorId: actor.id,
+      action: "card_created",
+      details: { title: validated.title },
+    });
+  }
 
   revalidatePath(`/boards/${validated.boardId}`);
 }

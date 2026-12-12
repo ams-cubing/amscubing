@@ -29,6 +29,7 @@ vi.mock("@workspace/db/schema", () => ({
   logs: { name: "log", actorId: "actor_id" },
   boardInvites: { name: "board_invite", createdByUserId: "created_by_user_id" },
   cardComments: { name: "card_comment", authorId: "author_id" },
+  cardActivities: { name: "card_activity", actorId: "actor_id" },
   courses: { name: "course", createdBy: "created_by" },
   blogPosts: { name: "blog_post", authorId: "author_id" },
   blogComments: { name: "blog_comment", authorId: "author_id" },
@@ -69,10 +70,10 @@ describe("mergeUserIntoStub", () => {
     expect(set).toHaveBeenCalledWith({ createdBy: "stub-id" });
     expect(set).toHaveBeenCalledWith({ claimedBy: "stub-id" });
     expect(set).toHaveBeenCalledWith({ targetId: "stub-id" });
-    expect(update).toHaveBeenCalledTimes(14);
+    expect(update).toHaveBeenCalledTimes(15);
     expect(execute).toHaveBeenCalledTimes(10);
     expect(del).toHaveBeenCalledTimes(1);
     expect(deleteWhere).toHaveBeenCalledTimes(1);
-    expect(where).toHaveBeenCalledTimes(14);
+    expect(where).toHaveBeenCalledTimes(15);
   });
 });
