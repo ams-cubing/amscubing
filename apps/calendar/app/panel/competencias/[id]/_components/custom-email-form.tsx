@@ -19,34 +19,25 @@ import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
-  loadCustomEmailCard,
+  loadCustomEmailDraft,
   markCustomEmailSentManually,
   previewCustomEmailHtml,
   previewCustomEmailRecipients,
   saveCustomEmailDraft,
   sendCustomEmail,
   type CustomEmailDraftData,
-} from "../../_actions/custom-email-actions";
-import { isCustomEmailCard } from "../../_lib/custom-email-card";
-import type { BoardDetail } from "../../_lib/types";
+} from "../_actions/custom-email-actions";
 import { CompetitorEmailFallback } from "./competitor-email-fallback";
 import { MarkdownContent } from "./markdown-content";
 
-export { isCustomEmailCard };
-
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
-export function CardCustomEmailSection({
-  board,
-  cardId,
-  readOnly,
+export function CustomEmailForm({
+  competitionId,
 }: {
-  board: BoardDetail;
-  cardId: number;
-  readOnly?: boolean;
+  competitionId: number;
 }) {
   const router = useRouter();
-  const competition = board.competition;
   const [data, setData] = React.useState<CustomEmailDraftData | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [subject, setSubject] = React.useState("");
@@ -66,7 +57,7 @@ export function CardCustomEmailSection({
   React.useEffect(() => {
     let cancelled = false;
     setLoadError(null);
-    void loadCustomEmailCard({ boardId: board.id, cardId }).then((result) => {
+    void loadCustomEmailDraft({ competitionId }).then((result) => {
       if (cancelled) return;
       if (!result.ok) {
         setLoadError(result.message);
@@ -84,16 +75,14 @@ export function CardCustomEmailSection({
     return () => {
       cancelled = true;
     };
-  }, [board.id, cardId, competition?.id]);
+  }, [competitionId]);
 
   const persistDraft = React.useCallback(
     async (next: { subject: string; body: string }) => {
-      if (!data?.canSend || readOnly) return;
       const generation = ++saveGenerationRef.current;
       setSaveStatus("saving");
       const result = await saveCustomEmailDraft({
-        boardId: board.id,
-        cardId,
+        competitionId,
         ...next,
       });
       if (generation !== saveGenerationRef.current) return;
@@ -104,7 +93,7 @@ export function CardCustomEmailSection({
         toast.error(result.message);
       }
     },
-    [board.id, cardId, data?.canSend, readOnly],
+    [competitionId],
   );
 
   React.useEffect(() => {
@@ -112,28 +101,16 @@ export function CardCustomEmailSection({
       skipAutosaveRef.current = false;
       return;
     }
-    if (!data?.canSend || readOnly) return;
+    if (!data) return;
     const handle = window.setTimeout(() => {
       void persistDraft({ subject, body });
     }, 800);
     return () => window.clearTimeout(handle);
-  }, [subject, body, data?.canSend, readOnly, persistDraft]);
-
-  if (!competition) {
-    return (
-      <section className="space-y-2 rounded-lg border border-dashed p-4">
-        <h3 className="text-sm font-semibold">Correo personalizado</h3>
-        <p className="text-muted-foreground text-sm">
-          Este tablero no está ligado a una competencia.
-        </p>
-      </section>
-    );
-  }
+  }, [subject, body, data, persistDraft]);
 
   if (loadError) {
     return (
       <section className="space-y-2 rounded-lg border border-dashed p-4">
-        <h3 className="text-sm font-semibold">Correo personalizado</h3>
         <p className="text-sm text-rose-700">{loadError}</p>
       </section>
     );
@@ -142,21 +119,16 @@ export function CardCustomEmailSection({
   if (!data) {
     return (
       <section className="space-y-2 rounded-lg border p-4">
-        <h3 className="text-sm font-semibold">Correo personalizado</h3>
         <p className="text-muted-foreground text-sm">Cargando borrador…</p>
       </section>
     );
   }
 
-  const editable = data.canSend && !readOnly;
   const alreadySent = Boolean(data.sentAt);
 
   const runPreview = () => {
     startPreview(async () => {
-      const result = await previewCustomEmailRecipients({
-        boardId: board.id,
-        cardId,
-      });
+      const result = await previewCustomEmailRecipients({ competitionId });
       if (!result.ok) {
         toast.error(result.message);
         return;
@@ -184,8 +156,7 @@ export function CardCustomEmailSection({
   const runSend = (confirmResend: boolean) => {
     startSend(async () => {
       const result = await sendCustomEmail({
-        boardId: board.id,
-        cardId,
+        competitionId,
         subject,
         body,
         confirmResend,
@@ -201,22 +172,13 @@ export function CardCustomEmailSection({
   };
 
   return (
-    <section className="space-y-4 rounded-lg border p-4">
+    <section className="bg-card space-y-4 rounded-lg border p-4 shadow-sm md:p-5">
       <div>
-        <h3 className="text-sm font-semibold">Correo personalizado</h3>
-        <p className="text-muted-foreground mt-1 text-xs leading-5">
+        <p className="text-muted-foreground text-sm leading-5">
           Aviso ad hoc a competidores aceptados en la WCA (un correo por
-          persona). El cuerpo admite Markdown. Esta tarjeta no se mueve sola al
-          enviar.
+          persona). El cuerpo admite Markdown.
         </p>
       </div>
-
-      {!data.canSend ? (
-        <p className="text-muted-foreground text-sm">
-          Solo delegados u organizadores de la competencia pueden editar y
-          enviar este correo.
-        </p>
-      ) : null}
 
       {alreadySent ? (
         <p className="text-sm text-emerald-800">
@@ -236,20 +198,18 @@ export function CardCustomEmailSection({
       ) : null}
 
       <div className="space-y-2">
-        <Label htmlFor={`custom-email-subject-${cardId}`}>Asunto</Label>
+        <Label htmlFor="custom-email-subject">Asunto</Label>
         <Input
-          id={`custom-email-subject-${cardId}`}
+          id="custom-email-subject"
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
-          disabled={!editable || sendPending}
+          disabled={sendPending}
         />
       </div>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor={`custom-email-body-${cardId}`}>
-            Cuerpo (Markdown)
-          </Label>
+          <Label htmlFor="custom-email-body">Cuerpo (Markdown)</Label>
           <Button
             type="button"
             size="sm"
@@ -260,10 +220,10 @@ export function CardCustomEmailSection({
           </Button>
         </div>
         <Textarea
-          id={`custom-email-body-${cardId}`}
+          id="custom-email-body"
           value={body}
           onChange={(event) => setBody(event.target.value)}
-          disabled={!editable || sendPending}
+          disabled={sendPending}
           rows={14}
           className="font-mono text-xs leading-5"
         />
@@ -278,17 +238,15 @@ export function CardCustomEmailSection({
         </div>
       ) : null}
 
-      {editable ? (
-        <p className="text-muted-foreground text-xs">
-          {saveStatus === "saving"
-            ? "Guardando borrador…"
-            : saveStatus === "saved"
-              ? "Borrador guardado"
-              : saveStatus === "error"
-                ? "No se pudo guardar el borrador"
-                : "Los cambios se guardan solos"}
-        </p>
-      ) : null}
+      <p className="text-muted-foreground text-xs">
+        {saveStatus === "saving"
+          ? "Guardando borrador…"
+          : saveStatus === "saved"
+            ? "Borrador guardado"
+            : saveStatus === "error"
+              ? "No se pudo guardar el borrador"
+              : "Los cambios se guardan solos"}
+      </p>
 
       {recipientCount != null ? (
         <div className="space-y-1 text-sm">
@@ -304,71 +262,65 @@ export function CardCustomEmailSection({
         </div>
       ) : null}
 
-      {editable ? (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={previewPending || sendPending}
-            onClick={runPreview}
-          >
-            {previewPending ? "Consultando…" : "Actualizar destinatarios"}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={sendPending || !subject.trim() || !body.trim()}
-            onClick={() => {
-              if (recipientCount == null) {
-                toast.message(
-                  "Consulta primero los destinatarios para confirmar el conteo",
-                );
-                runPreview();
-                return;
-              }
-              if (recipientCount === 0) {
-                toast.error("No hay destinatarios para enviar");
-                return;
-              }
-              setConfirmOpen(true);
-            }}
-          >
-            {sendPending ? "Enviando…" : "Enviar correo"}
-          </Button>
-        </div>
-      ) : null}
-
-      {editable ? (
-        <CompetitorEmailFallback
-          boardId={board.id}
-          alreadySent={alreadySent}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={previewPending || sendPending}
+          onClick={runPreview}
+        >
+          {previewPending ? "Consultando…" : "Actualizar destinatarios"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
           disabled={sendPending || !subject.trim() || !body.trim()}
-          filenameBase="correo-personalizado"
-          onFetchHtml={async () => {
-            const result = await previewCustomEmailHtml({
-              boardId: board.id,
-              cardId,
-              subject,
-              body,
-            });
-            if (!result.ok) return result;
-            return { ok: true, html: result.html };
+          onClick={() => {
+            if (recipientCount == null) {
+              toast.message(
+                "Consulta primero los destinatarios para confirmar el conteo",
+              );
+              runPreview();
+              return;
+            }
+            if (recipientCount === 0) {
+              toast.error("No hay destinatarios para enviar");
+              return;
+            }
+            setConfirmOpen(true);
           }}
-          onMarkManual={async (confirmResend) => {
-            const result = await markCustomEmailSentManually({
-              boardId: board.id,
-              cardId,
-              subject,
-              body,
-              recipientCount: recipientCount ?? undefined,
-              confirmResend,
-            });
-            if (result.ok) applySent(result.recipientCount);
-            return result;
-          }}
-        />
-      ) : null}
+        >
+          {sendPending ? "Enviando…" : "Enviar correo"}
+        </Button>
+      </div>
+
+      <CompetitorEmailFallback
+        competitionId={competitionId}
+        alreadySent={alreadySent}
+        disabled={sendPending || !subject.trim() || !body.trim()}
+        filenameBase="correo-personalizado"
+        onFetchHtml={async () => {
+          const result = await previewCustomEmailHtml({
+            competitionId,
+            subject,
+            body,
+          });
+          if (!result.ok) return result;
+          return { ok: true, html: result.html };
+        }}
+        onMarkManual={async (confirmResend) => {
+          const result = await markCustomEmailSentManually({
+            competitionId,
+            subject,
+            body,
+            recipientCount: recipientCount ?? undefined,
+            confirmResend,
+          });
+          if (result.ok) applySent(result.recipientCount);
+          return result;
+        }}
+      />
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-md">

@@ -282,8 +282,8 @@ export function CompetitionForm({
                       </FormLabel>
                       <FormDescription>
                         Presupuesto, categorías/horario, detalles, staff y
-                        correos informativo/final en el tablero y en Costos del
-                        panel.
+                        correos informativo/final en el tablero; costos y correo
+                        personalizado en el panel.
                       </FormDescription>
                     </div>
                   </FormItem>

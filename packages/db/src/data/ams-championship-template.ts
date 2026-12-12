@@ -97,6 +97,7 @@ export const CHAMPIONSHIP_RETIRED_CARD_TITLES = [
   "Buscar patrocionos",
   "Categorías y horario",
   "Drive Documentación",
+  CUSTOM_EMAIL_CARD_TITLE,
 ] as const;
 
 export const CHAMPIONSHIP_BUDGET_RENAMED_CARD_TITLES = {
@@ -322,13 +323,6 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
         url: "https://docs.google.com/document/d/1yQMBQY1mR4Zw3aqO8GdaB7bOkcG1wOSC/edit?usp=sharing&ouid=115645000405842078592&rtpof=true&sd=true",
       },
     ],
-  },
-  {
-    title: CUSTOM_EMAIL_CARD_TITLE,
-    list: "Por Hacer",
-    labels: ["post_announce", "communication"],
-    description:
-      "**Objetivo:** Enviar un correo personalizado a los competidores aceptados cuando haga falta un aviso que no cubre el informativo ni el de agradecimiento.\n\n**En la app:** Usa la sección **Correo personalizado** de esta tarjeta. Si Resend no está disponible, descarga destinatarios y HTML y marca el envío como manual.",
   },
   {
     title: "Diseño y papelería",

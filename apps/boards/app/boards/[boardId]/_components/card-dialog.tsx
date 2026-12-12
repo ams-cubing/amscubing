@@ -88,10 +88,6 @@ import {
   isEquipmentCard,
 } from "./card-dialog/card-equipment-section";
 import {
-  CardCustomEmailSection,
-  isCustomEmailCard,
-} from "./card-dialog/card-custom-email-section";
-import {
   CardFinalEmailSection,
   isFinalEmailCard,
 } from "./card-dialog/card-final-email-section";
@@ -737,16 +733,6 @@ export function CardDialog({
             {boardsToolsEnabled && isFinalEmailCard(card.title) ? (
               <CardSpecialSectionBoundary title="Correo de agradecimiento">
                 <CardFinalEmailSection
-                  board={board}
-                  cardId={card.id}
-                  readOnly={readOnly}
-                />
-              </CardSpecialSectionBoundary>
-            ) : null}
-
-            {boardsToolsEnabled && isCustomEmailCard(card.title) ? (
-              <CardSpecialSectionBoundary title="Correo personalizado">
-                <CardCustomEmailSection
                   board={board}
                   cardId={card.id}
                   readOnly={readOnly}

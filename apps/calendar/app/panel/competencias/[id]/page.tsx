@@ -9,6 +9,7 @@ import { requireDelegate } from "@/lib/session";
 
 import { CompetitionDetailView } from "./_components/competition-detail-view";
 import { CompetitionBudgetSection } from "./_components/competition-budget-section";
+import { CompetitionCustomEmailSection } from "./_components/competition-custom-email-section";
 import { CompetitionEquipmentSection } from "./_components/competition-equipment-section";
 import { DetailsDialog } from "./_components/details-dialog";
 import {
@@ -83,6 +84,7 @@ async function PageContent({
 
         <CompetitionEquipmentSection competitionId={competition.id} />
         <CompetitionBudgetSection competitionId={competition.id} />
+        <CompetitionCustomEmailSection competitionId={competition.id} />
 
         <div className="bg-card border rounded-lg p-4 md:p-6 shadow-sm">
           <h2 className="text-lg md:text-xl font-bold mb-4">
