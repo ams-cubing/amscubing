@@ -70,10 +70,10 @@ describe("mergeUserIntoStub", () => {
     expect(set).toHaveBeenCalledWith({ createdBy: "stub-id" });
     expect(set).toHaveBeenCalledWith({ claimedBy: "stub-id" });
     expect(set).toHaveBeenCalledWith({ targetId: "stub-id" });
-    expect(update).toHaveBeenCalledTimes(14);
+    expect(update).toHaveBeenCalledTimes(15);
     expect(execute).toHaveBeenCalledTimes(10);
     expect(del).toHaveBeenCalledTimes(1);
     expect(deleteWhere).toHaveBeenCalledTimes(1);
-    expect(where).toHaveBeenCalledTimes(14);
+    expect(where).toHaveBeenCalledTimes(15);
   });
 });
