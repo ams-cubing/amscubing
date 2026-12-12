@@ -16,6 +16,85 @@ import type { TeamPerson } from "../../_lib/team";
 import { CommentBody } from "./comment-body";
 import { MentionTextarea } from "./mention-textarea";
 
+type TimelineComment = {
+  kind: "comment";
+  id: string;
+  at: Date;
+  comment: BoardCard["comments"][number];
+};
+
+type TimelineActivity = {
+  kind: "activity";
+  id: string;
+  at: Date;
+  activity: BoardCard["activities"][number];
+};
+
+type TimelineItem = TimelineComment | TimelineActivity;
+
+function activityCopy(
+  activity: BoardCard["activities"][number],
+): string {
+  const actorName = activity.actor?.name?.trim() || "Alguien";
+  const details = (activity.details ?? {}) as Record<string, unknown>;
+  switch (activity.action) {
+    case "moved_list": {
+      const from =
+        typeof details.fromListTitle === "string"
+          ? details.fromListTitle
+          : "?";
+      const to =
+        typeof details.toListTitle === "string" ? details.toListTitle : "?";
+      return `${actorName} movió esta tarjeta de ${from} a ${to}`;
+    }
+    case "member_assigned": {
+      const userName =
+        typeof details.userName === "string" && details.userName.trim()
+          ? details.userName
+          : "alguien";
+      return `${actorName} asignó a ${userName}`;
+    }
+    case "member_unassigned": {
+      const userName =
+        typeof details.userName === "string" && details.userName.trim()
+          ? details.userName
+          : "alguien";
+      return `${actorName} quitó a ${userName}`;
+    }
+    case "checklist_item_toggled": {
+      const title =
+        typeof details.title === "string" && details.title.trim()
+          ? details.title
+          : "un ítem";
+      return details.done
+        ? `${actorName} marcó «${title}»`
+        : `${actorName} desmarcó «${title}»`;
+    }
+    case "card_created":
+      return `${actorName} creó esta tarjeta`;
+    case "card_updated": {
+      const fields = Array.isArray(details.fields)
+        ? details.fields.filter((f): f is string => typeof f === "string")
+        : [];
+      if (fields.includes("title") && fields.includes("description")) {
+        return `${actorName} actualizó el título y la descripción`;
+      }
+      if (fields.includes("title")) {
+        return `${actorName} actualizó el título`;
+      }
+      if (fields.includes("description")) {
+        return `${actorName} actualizó la descripción`;
+      }
+      if (fields.includes("dueDate")) {
+        return `${actorName} actualizó la fecha límite`;
+      }
+      return `${actorName} actualizó la tarjeta`;
+    }
+    default:
+      return `${actorName} realizó un cambio`;
+  }
+}
+
 export function CardCommentsSection({
   card,
   team,
@@ -40,6 +119,29 @@ export function CardCommentsSection({
   const [editingId, setEditingId] = React.useState<number | null>(null);
   const [editBody, setEditBody] = React.useState("");
 
+  const timeline = React.useMemo(() => {
+    const items: TimelineItem[] = [
+      ...card.comments.map(
+        (comment): TimelineComment => ({
+          kind: "comment",
+          id: `comment-${comment.id}`,
+          at: new Date(comment.createdAt),
+          comment,
+        }),
+      ),
+      ...(card.activities ?? []).map(
+        (activity): TimelineActivity => ({
+          kind: "activity",
+          id: `activity-${activity.id}`,
+          at: new Date(activity.createdAt),
+          activity,
+        }),
+      ),
+    ];
+    items.sort((a, b) => a.at.getTime() - b.at.getTime());
+    return items;
+  }, [card.activities, card.comments]);
+
   return (
     <div className="flex min-h-0 min-w-0 flex-col border-t bg-muted/20 lg:h-full lg:overflow-hidden lg:border-t-0 lg:border-l">
       <div className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
@@ -47,16 +149,41 @@ export function CardCommentsSection({
         <h3 className="min-w-0 text-sm font-medium">Comentarios y actividad</h3>
       </div>
       <div className="min-w-0 space-y-4 px-4 py-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        {card.comments.length === 0 ? (
+        {timeline.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Aún no hay comentarios.
+            Aún no hay comentarios ni actividad.
           </p>
         ) : (
-          card.comments.map((comment) => {
+          timeline.map((item) => {
+            if (item.kind === "activity") {
+              return (
+                <div key={item.id} className="flex min-w-0 gap-3">
+                  <Avatar className="size-8 shrink-0">
+                    <AvatarImage
+                      src={item.activity.actor?.image || undefined}
+                      alt={item.activity.actor?.name || "Sistema"}
+                    />
+                    <AvatarFallback>
+                      {initials(item.activity.actor?.name || "?")}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-sm text-muted-foreground">
+                      {activityCopy(item.activity)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatCommentTime(item.activity.createdAt)}
+                    </p>
+                  </div>
+                </div>
+              );
+            }
+
+            const comment = item.comment;
             const canEdit = currentUserId === comment.author.id;
             const editing = editingId === comment.id;
             return (
-              <div key={comment.id} className="flex min-w-0 gap-3">
+              <div key={item.id} className="flex min-w-0 gap-3">
                 <Avatar className="size-8 shrink-0">
                   <AvatarImage
                     src={comment.author.image || undefined}

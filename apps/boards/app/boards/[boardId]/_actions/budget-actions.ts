@@ -216,6 +216,7 @@ export async function saveBudgetPlanFromCard(
           boardId: input.boardId,
           cardId: input.cardId,
           listTitle: HECHO_LIST_TITLE,
+          actorId: actor.id,
         });
         const delegates = await competitionDelegatesOnly(tx, competitionId);
         await insertNotifications(
@@ -367,6 +368,7 @@ export async function saveBudgetActualsFromCard(
           boardId: input.boardId,
           cardId: input.cardId,
           listTitle: HECHO_LIST_TITLE,
+          actorId: actor.id,
         });
         const delegates = await competitionDelegatesOnly(tx, competitionId);
         await insertNotifications(

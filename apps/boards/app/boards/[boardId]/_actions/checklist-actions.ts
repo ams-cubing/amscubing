@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import {
   ORGANIZER_DUTIES_CARD_TITLE,
   SCRAMBLE_GENERATION_CARD_TITLE,
@@ -48,6 +49,20 @@ export async function toggleChecklistItemAction(input: {
     .update(checklistItems)
     .set({ done: input.done })
     .where(eq(checklistItems.id, input.itemId));
+
+  const cardId = item.checklist?.card?.id;
+  if (cardId != null) {
+    await recordCardActivity(db, {
+      cardId,
+      actorId: actor.id,
+      action: "checklist_item_toggled",
+      details: {
+        checklistItemId: input.itemId,
+        title: item.title,
+        done: input.done,
+      },
+    });
+  }
 
   revalidatePath(`/boards/${input.boardId}`);
 }

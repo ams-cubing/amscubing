@@ -20,6 +20,8 @@ import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
   loadFinalEmailCard,
+  markFinalEmailSentManually,
+  previewFinalEmailHtml,
   previewFinalEmailRecipients,
   saveFinalEmailDraft,
   sendFinalEmail,
@@ -27,6 +29,7 @@ import {
 } from "../../_actions/final-email-actions";
 import { isFinalEmailCard } from "../../_lib/final-email-card";
 import type { BoardDetail } from "../../_lib/types";
+import { CompetitorEmailFallback } from "./competitor-email-fallback";
 import { MarkdownContent } from "./markdown-content";
 
 export { isFinalEmailCard };
@@ -427,6 +430,54 @@ export function CardFinalEmailSection({
             {sendPending ? "Enviando…" : "Enviar correo"}
           </Button>
         </div>
+      ) : null}
+
+      {editable ? (
+        <CompetitorEmailFallback
+          boardId={board.id}
+          alreadySent={alreadySent}
+          disabled={sendPending || !subject.trim() || !body.trim()}
+          filenameBase="correo-final"
+          onFetchHtml={async () => {
+            const result = await previewFinalEmailHtml({
+              boardId: board.id,
+              cardId,
+              subject,
+              body,
+              surveyUrl,
+              certificatesUrl,
+              photosUrl,
+            });
+            if (!result.ok) return result;
+            return { ok: true, html: result.html };
+          }}
+          onMarkManual={async (confirmResend) => {
+            const result = await markFinalEmailSentManually({
+              boardId: board.id,
+              cardId,
+              subject,
+              body,
+              surveyUrl,
+              certificatesUrl,
+              photosUrl,
+              confirmResend,
+            });
+            if (result.ok) {
+              setRecipientCount(result.recipientCount);
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      sentAt: new Date().toISOString(),
+                      sentRecipientCount: result.recipientCount,
+                    }
+                  : prev,
+              );
+              router.refresh();
+            }
+            return result;
+          }}
+        />
       ) : null}
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>

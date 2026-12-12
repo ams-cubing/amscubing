@@ -179,7 +179,11 @@ export async function refreshBudgetUsesStripeFromWca(
   dbx: DbOrTx,
   competitionId: number,
   opts?: { syncPayingCount?: boolean },
-): Promise<{ usesStripe: boolean; payingCompetitorCount?: number } | null> {
+): Promise<{
+  usesStripe: boolean;
+  payingCompetitorCount?: number;
+  acceptedCompetitorCount?: number;
+} | null> {
   const competition = await dbx.query.competitions.findFirst({
     where: eq(competitions.id, competitionId),
     columns: { wcaCompetitionUrl: true },
@@ -211,12 +215,14 @@ export async function refreshBudgetUsesStripeFromWca(
     const usesStripe = data["using_payment_integrations?"] === true;
 
     let payingCompetitorCount: number | undefined;
+    let acceptedCompetitorCount: number | undefined;
     if (syncPaying && wcifRes?.ok) {
       const wcif = (await wcifRes.json()) as {
         persons?: Parameters<typeof countPayingCompetitors>[0] | null;
       };
-      payingCompetitorCount = countPayingCompetitors(wcif.persons ?? [])
-        .payingCompetitors;
+      const counts = countPayingCompetitors(wcif.persons ?? []);
+      payingCompetitorCount = counts.payingCompetitors;
+      acceptedCompetitorCount = counts.acceptedCompeting;
     }
 
     await dbx
@@ -225,6 +231,9 @@ export async function refreshBudgetUsesStripeFromWca(
         usesStripe,
         usesStripeFromWca: true,
         ...(payingCompetitorCount != null ? { payingCompetitorCount } : {}),
+        ...(acceptedCompetitorCount != null
+          ? { acceptedCompetitorCount }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(competitionBudgets.competitionId, competitionId));
@@ -232,6 +241,7 @@ export async function refreshBudgetUsesStripeFromWca(
     return {
       usesStripe,
       ...(payingCompetitorCount != null ? { payingCompetitorCount } : {}),
+      ...(acceptedCompetitorCount != null ? { acceptedCompetitorCount } : {}),
     };
   } catch {
     return null;
@@ -522,6 +532,10 @@ async function syncSystemLines(
 
   const actualPaying =
     budget.payingCompetitorCount ?? budget.expectedCompetitorCount;
+  const actualAccepted =
+    budget.acceptedCompetitorCount ??
+    budget.payingCompetitorCount ??
+    budget.expectedCompetitorCount;
   const refundedCharges = Math.max(0, budget.refundedStripeChargeCount);
   const stripeChargeCount = actualPaying + refundedCharges;
   const stripeGrossActual =
@@ -556,7 +570,7 @@ async function syncSystemLines(
               ? systemDuesAmountCents({
                   waived,
                   feePerCompetitorCents: fee,
-                  count: actualPaying,
+                  count: actualAccepted,
                 })
               : null,
             receiptStatus: "in_drive",
@@ -636,6 +650,9 @@ export async function ensureCompetitionBudget(
       usesStripeFromWca: true,
       ...(refreshed.payingCompetitorCount != null
         ? { payingCompetitorCount: refreshed.payingCompetitorCount }
+        : {}),
+      ...(refreshed.acceptedCompetitorCount != null
+        ? { acceptedCompetitorCount: refreshed.acceptedCompetitorCount }
         : {}),
     };
   }

@@ -153,6 +153,15 @@ export const competitions = pgTable("competition", {
   ).references(() => user.id, { onDelete: "set null" }),
   informativeEmailRecipientCount: integer("informative_email_recipient_count"),
 
+  customEmailSubject: text("custom_email_subject"),
+  customEmailBody: text("custom_email_body"),
+  customEmailSentAt: timestamp("custom_email_sent_at"),
+  customEmailSentByUserId: text("custom_email_sent_by_user_id").references(
+    () => user.id,
+    { onDelete: "set null" },
+  ),
+  customEmailRecipientCount: integer("custom_email_recipient_count"),
+
   boardId: integer("board_id").references((): AnyPgColumn => boards.id, {
     onDelete: "set null",
   }),

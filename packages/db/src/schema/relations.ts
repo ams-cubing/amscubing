@@ -8,6 +8,7 @@ import {
   boardMembers,
   boards,
   cardAttachments,
+  cardActivities,
   cardComments,
   cardLabels,
   cardMembers,
@@ -204,6 +205,7 @@ export const cardsRelations = relations(cards, ({ one, many }) => ({
   attachments: many(cardAttachments),
   members: many(cardMembers),
   comments: many(cardComments),
+  activities: many(cardActivities),
 }));
 
 export const labelsRelations = relations(labels, ({ one, many }) => ({
@@ -272,6 +274,17 @@ export const cardCommentsRelations = relations(cardComments, ({ one }) => ({
   }),
   author: one(user, {
     fields: [cardComments.authorId],
+    references: [user.id],
+  }),
+}));
+
+export const cardActivitiesRelations = relations(cardActivities, ({ one }) => ({
+  card: one(cards, {
+    fields: [cardActivities.cardId],
+    references: [cards.id],
+  }),
+  actor: one(user, {
+    fields: [cardActivities.actorId],
     references: [user.id],
   }),
 }));

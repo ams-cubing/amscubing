@@ -29,6 +29,7 @@ vi.mock("@workspace/db/schema", () => ({
   logs: { name: "log", actorId: "actor_id" },
   boardInvites: { name: "board_invite", createdByUserId: "created_by_user_id" },
   cardComments: { name: "card_comment", authorId: "author_id" },
+  cardActivities: { name: "card_activity", actorId: "actor_id" },
   courses: { name: "course", createdBy: "created_by" },
   blogPosts: { name: "blog_post", authorId: "author_id" },
   blogComments: { name: "blog_comment", authorId: "author_id" },

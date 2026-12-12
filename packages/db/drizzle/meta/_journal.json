@@ -477,6 +477,13 @@
       "when": 1795566000000,
       "tag": "0067_budget_stripe_override_equipo_comment_edit",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795567000000,
+      "tag": "0068_custom_email_card_activity_accepted_count",
+      "breakpoints": true
     }
   ]
 }

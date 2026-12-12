@@ -67,6 +67,11 @@ export type ReadinessSuggestion = {
   kindLabel: "apply_status" | "announce_ready";
   label: string;
   description: string;
+  /**
+   * Status name for confirm dialogs / toasts when applying. Falls back to
+   * `label` when omitted (e.g. announce_ready has no apply button).
+   */
+  statusLabel?: string;
   /** Named transition to apply when kindLabel is apply_status */
   transitionId?: TransitionId;
   /** Derived from transitionId; kept for notification payload compatibility */
@@ -145,6 +150,7 @@ function buildSuggestion(
   kindLabel: ReadinessSuggestion["kindLabel"],
   readyToApply: boolean,
   transitionId?: TransitionId,
+  statusLabel?: string,
 ): ReadinessSuggestion {
   const targets = transitionId
     ? targetsFromTransition(transitionId)
@@ -154,6 +160,7 @@ function buildSuggestion(
     kindLabel,
     label,
     description,
+    statusLabel,
     transitionId,
     targetStatusPublic: targets?.public,
     targetStatusInternal: targets?.internal,
@@ -198,7 +205,6 @@ export async function evaluateBoardReadiness(
   let suggestion: ReadinessSuggestion | null = null;
 
   const preAnnounceReady = allInApprovedList(preAnnounce);
-  const postAnnounceReady = allInApprovedList(postAnnounce);
   const postCelebrateReady = allInApprovedList(postCelebrate);
 
   // Before venue confirm: Responsabilidades first, then Permiso de sede.
@@ -248,18 +254,18 @@ export async function evaluateBoardReadiness(
     statusPublic === "announced" &&
     statusInternal !== "registration_open" &&
     statusInternal !== "celebrated" &&
-    statusInternal !== "cancelled" &&
-    postAnnounceReady &&
-    postAnnounce.length > 0
+    statusInternal !== "cancelled"
   ) {
+    // Registration opens after announce; post-announce cards run while it is open.
     suggestion = buildSuggestion(
       "registration_open",
       postAnnounce,
-      "Registro abierto",
-      "Todas las tarjetas de post-anuncio están aprobadas. Puedes marcar el registro como abierto.",
+      "Listo para abrir el registro",
+      "La competencia ya está anunciada. Puedes marcar el registro como abierto en el calendario AMS.",
       "apply_status",
       true,
       "open_registration",
+      "Registro abierto",
     );
   } else if (
     statusInternal !== "celebrated" &&
@@ -275,20 +281,7 @@ export async function evaluateBoardReadiness(
       "apply_status",
       true,
       "celebrate",
-    );
-  } else if (
-    postAnnounce.length > 0 &&
-    !postAnnounceReady &&
-    statusPublic === "announced"
-  ) {
-    suggestion = buildSuggestion(
-      "registration_open",
-      postAnnounce,
-      "Post-anuncio en progreso",
-      "Completa y aprueba las tarjetas de post-anuncio.",
-      "apply_status",
-      false,
-      "open_registration",
+      "Celebrado",
     );
   } else if (postCelebrate.length > 0 && !postCelebrateReady) {
     suggestion = buildSuggestion(

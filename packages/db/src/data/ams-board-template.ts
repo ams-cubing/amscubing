@@ -120,6 +120,12 @@ export const FINAL_EMAIL_CARD_TITLE = "Correo Final y Encuesta de Calidad";
 export const INFORMATIVE_EMAIL_CARD_TITLE =
   "Preparación registro y Correo Informativo";
 
+/** Ad-hoc mail to accepted competitors (boards tools beta). */
+export const CUSTOM_EMAIL_CARD_TITLE = "Correo personalizado a competidores";
+
+/** Board how-to card in Recursos (formerly Trello tutorial). */
+export const BOARD_TUTORIAL_CARD_TITLE = "Tutorial del tablero AMS";
+
 /** Approving this card confirms the venue (status → confirmed / venue_found). */
 export const VENUE_PERMISSION_CARD_TITLE = "Permiso de sede";
 
@@ -257,7 +263,7 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     list: "Por Hacer",
     labels: ["pre_organization"],
     description:
-      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este Trello.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
+      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\nIngresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este tablero.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
     checklist: {
       title: ORGANIZER_DUTIES_CHECKLIST_TITLE,
       items: [],
@@ -382,6 +388,13 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     ],
   },
   {
+    title: CUSTOM_EMAIL_CARD_TITLE,
+    list: "Por Hacer",
+    labels: ["post_announce"],
+    description:
+      "**Objetivo:** Enviar un correo personalizado a los competidores aceptados cuando haga falta un aviso que no cubre el informativo ni el de agradecimiento.\n\n**En la app:** Usa la sección **Correo personalizado** de esta tarjeta (asunto y cuerpo en Markdown). Destinatarios: competidores aceptados en la WCA, un correo por persona.\n\n**Si Resend no está disponible:** descarga la lista de destinatarios y el HTML desde la misma sección, envía por tu correo y marca el envío como manual.\n\n**Nota:** Esta tarjeta no se mueve sola al enviar; puedes reutilizarla para avisos posteriores.",
+  },
+  {
     title: BUDGET_MID_CARD_TITLE,
     list: "Por Hacer",
     labels: ["post_announce"],
@@ -411,11 +424,11 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
       "**Objetivo:**  \nDefinir el proceso de captura durante la competencia.\n\n**Pasos:**\n\n1. Asigna a las personas encargadas de la captura. Se requieren al menos **2 personas** para esta tarea.\n2. En caso de que el staff sea nuevo o nunca haya capturado, solicita a tu delegado que lo capacite antes de iniciar el evento.\n3. Una vez que un capturador finalice la captura completa de un grupo, **una persona diferente** deberá realizar una segunda revisión.\n4. La persona que realice la segunda revisión deberá juntar las papeletas (importante: no engrapar ni usar cinta adhesiva) y firmar al reverso de la última papeleta, o en la portada en caso de existir.\n5. Verifica que no falte ninguna papeleta y, al finalizar el evento, entrega todas de forma ordenada al delegado para su resguardo.\n\n**Nota:**  \nSi falta alguna papeleta debes informar al delegado inmediatamente.",
   },
   {
-    title: "Tutorial Trello AMS",
+    title: BOARD_TUTORIAL_CARD_TITLE,
     list: "Recursos",
     labels: ["resources"],
     description:
-      "**¿Dudas con como usar Trello?**, revisa los siguientes videos. En ellos encontrarás información sobre cómo trabajar con este modelo de organización\n\n[Manual Básico de Trello](https://www.youtube.com/watch?v=gGcLLDRVYcc)\n\nSi ya has utilizado Trello en anteriores ocasiones puedes archivar esta tarjeta dando clic en la Acción de archivar que se encuentra del lado derecho",
+      "**¿Dudas con el tablero?** Este tablero usa metodología Kanban: mueve cada tarjeta entre columnas según su avance.\n\n**Columnas:**\n\n- **Por Hacer** — trabajo pendiente\n- **Haciendo** — en curso\n- **Hecho** — listo para revisión del delegado\n- **Aprobado** — revisado y cerrado por un delegado\n- **Recursos** — material de consulta (estas tarjetas no se mueven)\n\nAbre una tarjeta para ver la descripción, checklists, adjuntos, herramientas (presupuesto, correos, staff, etc.) y la actividad del equipo.\n\nSi ya conoces este flujo, puedes archivar esta tarjeta.",
   },
   ORGANIZER_RESOURCES_CARD,
 ];
@@ -431,5 +444,6 @@ export const COMPETITION_BOARD_TEMPLATE: BoardTemplateDefinition = {
   renamedCardTitles: {
     ...CATEGORIES_SCHEDULE_RENAMED_TITLES,
     ...BUDGET_RENAMED_CARD_TITLES,
+    "Tutorial Trello AMS": BOARD_TUTORIAL_CARD_TITLE,
   },
 };

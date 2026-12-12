@@ -804,12 +804,14 @@ export async function sendInformativeEmail(
     boardId: input.boardId,
     cardId: input.cardId,
     listTitle: APPROVED_LIST_TITLE,
+    actorId: actor.id,
   });
   if (!moved.moved && moved.reason === "no_list") {
     await moveBoardCardToList(db, {
       boardId: input.boardId,
       cardId: input.cardId,
       listTitle: HECHO_LIST_TITLE,
+      actorId: actor.id,
     });
   }
 
@@ -825,5 +827,97 @@ export async function sendInformativeEmail(
     ok: true,
     message: `Correo enviado a ${sent.sent} competidores`,
     recipientCount: sent.sent,
+  };
+}
+
+export async function markInformativeEmailSentManually(
+  raw: z.input<typeof sendSchema>,
+): Promise<ActionFail | ActionOk<{ recipientCount: number }>> {
+  const parsed = sendSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa el asunto, el cuerpo y los campos" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  const delegateGate = await requireDelegate();
+  if (!delegateGate.ok) {
+    return {
+      ok: false,
+      message: "Solo un delegado puede marcar el correo informativo como enviado",
+    };
+  }
+  await assertInformativeEmailCard(input.boardId, input.cardId);
+
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const role = await assertCompetitionDelegateOrOrganizer({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!role.ok) return role;
+
+  if (competition.informativeEmailSentAt && !input.confirmResend) {
+    return {
+      ok: false,
+      message:
+        "Este correo ya se marcó como enviado. Confirma si quieres actualizar el registro.",
+    };
+  }
+
+  const loaded = await loadRecipientsForCompetition({
+    userId: actor.id,
+    wcaCompetitionUrl: competition.wcaCompetitionUrl,
+  });
+  if (!loaded.ok) return loaded;
+
+  const { wcaDefaults, scheduleUrl, groupsUrl } = await renderInformativeEmail(
+    competition,
+    input,
+  );
+
+  await db
+    .update(competitions)
+    .set({
+      informativeEmailSubject: input.subject,
+      informativeEmailBody: input.body,
+      informativeEmailUpdateNote: input.updateNote,
+      informativeEmailCheckIn: wcaDefaults.checkIn || null,
+      informativeEmailTutorialTime: wcaDefaults.tutorialTime || null,
+      informativeEmailScheduleUrl: scheduleUrl,
+      informativeEmailAddress: wcaDefaults.address || null,
+      informativeEmailMapsUrl: input.mapsUrl,
+      informativeEmailParking: input.parking,
+      informativeEmailUnofficialEvents: input.unofficialEvents,
+      informativeEmailGroupsUrl: groupsUrl,
+      informativeEmailThanks: input.thanks,
+      informativeEmailSentAt: new Date(),
+      informativeEmailSentByUserId: actor.id,
+      informativeEmailRecipientCount: loaded.recipients.length,
+      updatedAt: new Date(),
+    })
+    .where(eq(competitions.id, competition.id));
+
+  log.info("boards.informative_email_marked_manual", {
+    competitionId: competition.id,
+    userId: actor.id,
+    recipientCount: loaded.recipients.length,
+  });
+
+  revalidatePath(`/boards/${input.boardId}`);
+  return {
+    ok: true,
+    message: `Marcado como enviado manualmente (${loaded.recipients.length} destinatarios)`,
+    recipientCount: loaded.recipients.length,
   };
 }

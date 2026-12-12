@@ -20,6 +20,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
   loadInformativeEmailCard,
+  markInformativeEmailSentManually,
   previewInformativeEmail,
   previewInformativeEmailRecipients,
   saveInformativeEmailDraft,
@@ -29,6 +30,7 @@ import {
 } from "../../_actions/informative-email-actions";
 import { isInformativeEmailCard } from "../../_lib/informative-email-card";
 import type { BoardDetail } from "../../_lib/types";
+import { CompetitorEmailFallback } from "./competitor-email-fallback";
 
 export { isInformativeEmailCard };
 
@@ -564,6 +566,58 @@ export function CardInformativeEmailSection({
             </Button>
           ) : null}
         </div>
+      ) : null}
+
+      {canSend && !readOnly ? (
+        <CompetitorEmailFallback
+          boardId={board.id}
+          alreadySent={alreadySent}
+          disabled={sendPending || !subject.trim() || !body.trim()}
+          filenameBase="correo-informativo"
+          onFetchHtml={async () => {
+            const result = await previewInformativeEmail({
+              boardId: board.id,
+              cardId,
+              subject,
+              body,
+              updateNote,
+              mapsUrl,
+              parking,
+              unofficialEvents,
+              thanks,
+            });
+            if (!result.ok) return result;
+            return { ok: true, html: result.preview.html };
+          }}
+          onMarkManual={async (confirmResend) => {
+            const result = await markInformativeEmailSentManually({
+              boardId: board.id,
+              cardId,
+              subject,
+              body,
+              updateNote,
+              mapsUrl,
+              parking,
+              unofficialEvents,
+              thanks,
+              confirmResend,
+            });
+            if (result.ok) {
+              setRecipientCount(result.recipientCount);
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      sentAt: new Date().toISOString(),
+                      sentRecipientCount: result.recipientCount,
+                    }
+                  : prev,
+              );
+              router.refresh();
+            }
+            return result;
+          }}
+        />
       ) : null}
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>

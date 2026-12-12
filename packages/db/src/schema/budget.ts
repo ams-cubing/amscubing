@@ -99,6 +99,8 @@ export const competitionBudgets = pgTable("competition_budget", {
   waiveAmsDues: boolean("waive_ams_dues").notNull().default(false),
   /** Accepted competing registrations excluding free staff (from public WCIF). */
   payingCompetitorCount: integer("paying_competitor_count"),
+  /** Accepted competing registrations including free-entry staff (from WCIF). */
+  acceptedCompetitorCount: integer("accepted_competitor_count"),
   /**
    * Successful Stripe charges later refunded (manual). Stripe keeps the original
    * 3.6% + $3 on those charges.

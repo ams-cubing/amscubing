@@ -88,6 +88,10 @@ import {
   isEquipmentCard,
 } from "./card-dialog/card-equipment-section";
 import {
+  CardCustomEmailSection,
+  isCustomEmailCard,
+} from "./card-dialog/card-custom-email-section";
+import {
   CardFinalEmailSection,
   isFinalEmailCard,
 } from "./card-dialog/card-final-email-section";
@@ -227,21 +231,31 @@ export function CardDialog({
   const displayDescription = description || card.description || "";
   const canEdit = !readOnly && !pending;
 
-  function run(message: string, action: () => Promise<unknown>) {
+  function run(
+    message: string,
+    action: () => Promise<unknown>,
+    opts?: { refresh?: boolean },
+  ) {
     startTransition(async () => {
-      await runBoardAction(action, { errorMessage: message });
+      await runBoardAction(action, {
+        errorMessage: message,
+        onSuccess: opts?.refresh ? () => router.refresh() : undefined,
+      });
     });
   }
 
   function persistTitle() {
     if (readOnly) return;
     if (title.trim() && title !== card!.title) {
-      run("No se pudo actualizar el título", () =>
-        updateCardAction({
-          boardId: board.id,
-          cardId: card!.id,
-          title: title.trim(),
-        }),
+      run(
+        "No se pudo actualizar el título",
+        () =>
+          updateCardAction({
+            boardId: board.id,
+            cardId: card!.id,
+            title: title.trim(),
+          }),
+        { refresh: true },
       );
     }
   }
@@ -250,12 +264,15 @@ export function CardDialog({
     if (readOnly) return;
     const next = nextDescription.trim() || null;
     if (next !== (card!.description ?? null)) {
-      run("No se pudo actualizar la descripción", () =>
-        updateCardAction({
-          boardId: board.id,
-          cardId: card!.id,
-          description: next,
-        }),
+      run(
+        "No se pudo actualizar la descripción",
+        () =>
+          updateCardAction({
+            boardId: board.id,
+            cardId: card!.id,
+            description: next,
+          }),
+        { refresh: true },
       );
     }
     setDescription(next ?? "");
@@ -305,14 +322,17 @@ export function CardDialog({
       return;
     }
     const ordered = [...targetList.cards.map((c) => c.id), card!.id];
-    run("No se pudo mover la tarjeta", () =>
-      moveCardAction({
-        boardId: board.id,
-        cardId: card!.id,
-        toListId,
-        toPosition: ordered.length - 1,
-        orderedCardIdsInTargetList: ordered,
-      }),
+    run(
+      "No se pudo mover la tarjeta",
+      () =>
+        moveCardAction({
+          boardId: board.id,
+          cardId: card!.id,
+          toListId,
+          toPosition: ordered.length - 1,
+          orderedCardIdsInTargetList: ordered,
+        }),
+      { refresh: true },
     );
   }
 
@@ -584,13 +604,16 @@ export function CardDialog({
                 memberIds={memberIds}
                 readOnly={readOnly}
                 onToggle={(userId, checked) =>
-                  run("No se pudo actualizar el miembro", () =>
-                    toggleCardMemberAction({
-                      boardId: board.id,
-                      cardId: card.id,
-                      userId,
-                      checked,
-                    }),
+                  run(
+                    "No se pudo actualizar el miembro",
+                    () =>
+                      toggleCardMemberAction({
+                        boardId: board.id,
+                        cardId: card.id,
+                        userId,
+                        checked,
+                      }),
+                    { refresh: true },
                   )
                 }
               />
@@ -638,12 +661,15 @@ export function CardDialog({
                 })
               }
               onToggleItem={(itemId, done) =>
-                run("No se pudo actualizar el ítem", () =>
-                  toggleChecklistItemAction({
-                    boardId: board.id,
-                    itemId,
-                    done,
-                  }),
+                run(
+                  "No se pudo actualizar el ítem",
+                  () =>
+                    toggleChecklistItemAction({
+                      boardId: board.id,
+                      itemId,
+                      done,
+                    }),
+                  { refresh: true },
                 )
               }
               onAddItem={(checklistId, value) =>
@@ -711,6 +737,16 @@ export function CardDialog({
             {boardsToolsEnabled && isFinalEmailCard(card.title) ? (
               <CardSpecialSectionBoundary title="Correo de agradecimiento">
                 <CardFinalEmailSection
+                  board={board}
+                  cardId={card.id}
+                  readOnly={readOnly}
+                />
+              </CardSpecialSectionBoundary>
+            ) : null}
+
+            {boardsToolsEnabled && isCustomEmailCard(card.title) ? (
+              <CardSpecialSectionBoundary title="Correo personalizado">
+                <CardCustomEmailSection
                   board={board}
                   cardId={card.id}
                   readOnly={readOnly}
@@ -870,31 +906,41 @@ export function CardDialog({
             pending={pending}
             onCommentBodyChange={setCommentBody}
             onDelete={(commentId) =>
-              run("No se pudo eliminar el comentario", () =>
-                deleteCardCommentAction({
-                  boardId: board.id,
-                  commentId,
-                }),
+              run(
+                "No se pudo eliminar el comentario",
+                () =>
+                  deleteCardCommentAction({
+                    boardId: board.id,
+                    commentId,
+                  }),
+                { refresh: true },
               )
             }
             onEdit={(commentId, body) =>
-              run("No se pudo editar el comentario", () =>
-                editCardCommentAction({
-                  boardId: board.id,
-                  commentId,
-                  body,
-                }),
+              run(
+                "No se pudo editar el comentario",
+                () =>
+                  editCardCommentAction({
+                    boardId: board.id,
+                    commentId,
+                    body,
+                  }),
+                { refresh: true },
               )
             }
             onAdd={() =>
-              run("No se pudo publicar el comentario", async () => {
-                await addCardCommentAction({
-                  boardId: board.id,
-                  cardId: card.id,
-                  body: commentBody,
-                });
-                setCommentBody("");
-              })
+              run(
+                "No se pudo publicar el comentario",
+                async () => {
+                  await addCardCommentAction({
+                    boardId: board.id,
+                    cardId: card.id,
+                    body: commentBody,
+                  });
+                  setCommentBody("");
+                },
+                { refresh: true },
+              )
             }
           />
         </div>

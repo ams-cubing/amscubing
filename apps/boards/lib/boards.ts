@@ -448,6 +448,12 @@ function findBoardDetail(boardId: number) {
                   author: true,
                 },
               },
+              activities: {
+                orderBy: (activity, { asc }) => [asc(activity.createdAt)],
+                with: {
+                  actor: true,
+                },
+              },
             },
           },
         },

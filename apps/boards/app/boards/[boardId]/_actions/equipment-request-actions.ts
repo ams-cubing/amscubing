@@ -189,6 +189,7 @@ export async function saveEquipmentRequestFromCard(
           boardId: input.boardId,
           cardId: input.cardId,
           listTitle: HECHO_LIST_TITLE,
+          actorId: actor.id,
         });
         const [delegates, competition] = await Promise.all([
           competitionDelegatesOnly(tx, competitionId),

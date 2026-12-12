@@ -617,3 +617,132 @@ export async function sendFinalEmail(
     recipientCount: sent.sent,
   };
 }
+
+export async function previewFinalEmailHtml(
+  raw: z.input<typeof draftSchema>,
+): Promise<ActionFail | ActionOk<{ html: string }>> {
+  const parsed = draftSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa el asunto, el cuerpo y los enlaces" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  await assertFinalEmailCard(input.boardId, input.cardId);
+
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const role = await assertCompetitionDelegateOrOrganizer({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!role.ok) return role;
+
+  const bodyWithOptionalLinks = appendOptionalLinksToBody(input.body, {
+    surveyUrl: input.surveyUrl,
+    certificatesUrl: input.certificatesUrl,
+    photosUrl: input.photosUrl,
+  });
+  const budgetSummary = await loadBudgetSummaryForEmail(competition.id);
+  const competitionLogoUrl = await loadCompetitionLogoUrl(
+    competition.wcaCompetitionUrl,
+  );
+  const teamFooter = competitionTeamEmailFooterHtml({
+    people: teamFooterPeopleFromCompetition(competition),
+    logoUrl: competitionLogoUrl,
+    competitionName: competition.name,
+  });
+  const html = renderEmailLayout({
+    previewText: input.subject,
+    title: input.subject,
+    bodyHtml: `${markdownEmailBodyToHtml(bodyWithOptionalLinks, {
+      budgetSummaryHtml: competitionBudgetSummaryTableHtml(budgetSummary),
+    })}${teamFooter}`,
+  });
+
+  return { ok: true, message: "Vista previa lista", html };
+}
+
+export async function markFinalEmailSentManually(
+  raw: z.input<typeof sendSchema>,
+): Promise<ActionFail | ActionOk<{ recipientCount: number }>> {
+  const parsed = sendSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa el asunto, el cuerpo y los enlaces" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  await assertFinalEmailCard(input.boardId, input.cardId);
+
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const role = await assertCompetitionDelegateOrOrganizer({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!role.ok) return role;
+
+  if (competition.finalEmailSentAt && !input.confirmResend) {
+    return {
+      ok: false,
+      message:
+        "Este correo ya se marcó como enviado. Confirma si quieres actualizar el registro.",
+    };
+  }
+
+  const loaded = await loadRecipientsForCompetition({
+    userId: actor.id,
+    wcaCompetitionUrl: competition.wcaCompetitionUrl,
+  });
+  if (!loaded.ok) return loaded;
+
+  await db
+    .update(competitions)
+    .set({
+      finalEmailSubject: input.subject,
+      finalEmailBody: input.body,
+      finalEmailSurveyUrl: input.surveyUrl,
+      finalEmailCertificatesUrl: input.certificatesUrl,
+      finalEmailPhotosUrl: input.photosUrl,
+      finalEmailSentAt: new Date(),
+      finalEmailSentByUserId: actor.id,
+      finalEmailRecipientCount: loaded.recipients.length,
+      updatedAt: new Date(),
+    })
+    .where(eq(competitions.id, competition.id));
+
+  log.info("boards.final_email_marked_manual", {
+    competitionId: competition.id,
+    userId: actor.id,
+    recipientCount: loaded.recipients.length,
+  });
+
+  revalidatePath(`/boards/${input.boardId}`);
+  return {
+    ok: true,
+    message: `Marcado como enviado manualmente (${loaded.recipients.length} destinatarios)`,
+    recipientCount: loaded.recipients.length,
+  };
+}
+

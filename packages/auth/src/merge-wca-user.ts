@@ -2,6 +2,7 @@ import { db } from "@workspace/db";
 import {
   account,
   boardInvites,
+  cardActivities,
   cardComments,
   courses,
   courseQuizAttempts,
@@ -69,6 +70,10 @@ export async function mergeUserIntoStub(
       .update(cardComments)
       .set({ authorId: stubUserId })
       .where(eq(cardComments.authorId, fromUserId));
+    await tx
+      .update(cardActivities)
+      .set({ actorId: stubUserId })
+      .where(eq(cardActivities.actorId, fromUserId));
     // Membership tables are unique per (parent, user); rows the stub already has
     // are left behind and removed by the cascade below.
     await tx.execute(sql`

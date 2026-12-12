@@ -132,6 +132,27 @@ describe("systemDuesAmountCents / duesSystemLabel", () => {
       "Cuota AMS (máx. 5% / $10) (condonada)",
     );
   });
+
+  it("uses accepted competing count for dues, not paying-only", () => {
+    const fee = 250_00;
+    const accepted = 30;
+    const paying = 25;
+    expect(
+      systemDuesAmountCents({
+        waived: false,
+        feePerCompetitorCents: fee,
+        count: accepted,
+      }),
+    ).toBe(duesCents(fee, accepted));
+    expect(
+      systemDuesAmountCents({
+        waived: false,
+        feePerCompetitorCents: fee,
+        count: paying,
+      }),
+    ).toBe(duesCents(fee, paying));
+    expect(duesCents(fee, accepted)).toBeGreaterThan(duesCents(fee, paying));
+  });
 });
 
 describe("resolveLineTotalCents", () => {

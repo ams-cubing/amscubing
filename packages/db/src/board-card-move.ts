@@ -8,6 +8,7 @@ import {
   POR_HACER_LIST_TITLE,
   RESOURCES_LIST_TITLE,
 } from "./board-readiness-labels";
+import { recordCardActivity } from "./card-activity";
 import { db } from "./index";
 import { boardLists, boards, cards } from "./schema";
 
@@ -19,7 +20,7 @@ export {
   RESOURCES_LIST_TITLE,
 };
 
-type DbOrTx = Pick<typeof db, "select" | "update" | "query">;
+type DbOrTx = Pick<typeof db, "select" | "update" | "query" | "insert">;
 
 export type CompetitionCardRef = {
   boardId: number;
@@ -92,6 +93,8 @@ export async function moveCompetitionCardToList(
     listTitle: string;
     /** When true, allow leaving Aprobado (budget reject / equipment cancel). */
     allowDowngrade?: boolean;
+    /** Who moved the card; omitted for system/calendar moves. */
+    actorId?: string | null;
   },
 ): Promise<MoveCompetitionCardResult> {
   const card = await findCompetitionCardByTitles(
@@ -144,6 +147,16 @@ export async function moveCompetitionCardToList(
     .set({ listId: target.id, position: nextPosition })
     .where(eq(cards.id, card.cardId));
 
+  await recordCardActivity(dbx, {
+    cardId: card.cardId,
+    actorId: input.actorId,
+    action: "moved_list",
+    details: {
+      fromListTitle: card.listTitle,
+      toListTitle: target.title,
+    },
+  });
+
   return {
     moved: true,
     boardId: card.boardId,
@@ -162,6 +175,7 @@ export async function moveBoardCardToList(
     cardId: number;
     listTitle: string;
     allowDowngrade?: boolean;
+    actorId?: string | null;
   },
 ): Promise<MoveCompetitionCardResult> {
   const [row] = await dbx
@@ -217,6 +231,16 @@ export async function moveBoardCardToList(
     .update(cards)
     .set({ listId: target.id, position: (positionRow?.maxPosition ?? -1) + 1 })
     .where(eq(cards.id, input.cardId));
+
+  await recordCardActivity(dbx, {
+    cardId: input.cardId,
+    actorId: input.actorId,
+    action: "moved_list",
+    details: {
+      fromListTitle: row.listTitle,
+      toListTitle: target.title,
+    },
+  });
 
   return {
     moved: true,

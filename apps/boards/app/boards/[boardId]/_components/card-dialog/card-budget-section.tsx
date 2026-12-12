@@ -1020,12 +1020,27 @@ export function CardBudgetSection({
       ) : (
         <div className="space-y-3">
           <div className="space-y-2">
-            {data.budget.payingCompetitorCount != null ? (
+            {data.budget.acceptedCompetitorCount != null ||
+            data.budget.payingCompetitorCount != null ? (
               <p className="text-muted-foreground text-xs">
-                Inscritos que pagan (WCA):{" "}
-                <span className="text-foreground font-medium">
-                  {data.budget.payingCompetitorCount}
-                </span>
+                {data.budget.acceptedCompetitorCount != null ? (
+                  <>
+                    Inscritos aceptados (WCA):{" "}
+                    <span className="text-foreground font-medium">
+                      {data.budget.acceptedCompetitorCount}
+                    </span>
+                    {" · "}
+                  </>
+                ) : null}
+                {data.budget.payingCompetitorCount != null ? (
+                  <>
+                    que pagan:{" "}
+                    <span className="text-foreground font-medium">
+                      {data.budget.payingCompetitorCount}
+                    </span>
+                  </>
+                ) : null}
+                . Las cuotas WCA/AMS usan el total de aceptados.
               </p>
             ) : null}
             <div className="space-y-1">
