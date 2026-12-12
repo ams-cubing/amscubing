@@ -55,9 +55,13 @@ type TemplateCard = BoardTemplateCard<PhaseLabelKey, TemplateListTitle>;
 export const TEMPLATE_BOARD_NAME =
   "Plantilla AMS — Organización de competencia";
 
+/** Ad-hoc mail to accepted competitors (calendar panel; no board card). */
+export const CUSTOM_EMAIL_CARD_TITLE = "Correo personalizado a competidores";
+
 /** Removed from template; seed deletes leftover cards with this title. */
 export const REMOVED_TEMPLATE_CARD_TITLES = [
   "Publicación FB Torneo de Rubik",
+  CUSTOM_EMAIL_CARD_TITLE,
 ] as const;
 
 /** Basics card: name, capacity, stations — linked to Categorías / staff. */
@@ -119,9 +123,6 @@ export const FINAL_EMAIL_CARD_TITLE = "Correo Final y Encuesta de Calidad";
 /** Pre-competition informative email + registration check-in prep. */
 export const INFORMATIVE_EMAIL_CARD_TITLE =
   "Preparación registro y Correo Informativo";
-
-/** Ad-hoc mail to accepted competitors (boards tools beta). */
-export const CUSTOM_EMAIL_CARD_TITLE = "Correo personalizado a competidores";
 
 /** Board how-to card in Recursos (formerly Trello tutorial). */
 export const BOARD_TUTORIAL_CARD_TITLE = "Tutorial del tablero AMS";
@@ -386,13 +387,6 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
         url: "https://docs.google.com/document/d/1yQMBQY1mR4Zw3aqO8GdaB7bOkcG1wOSC/edit?usp=sharing&ouid=115645000405842078592&rtpof=true&sd=true",
       },
     ],
-  },
-  {
-    title: CUSTOM_EMAIL_CARD_TITLE,
-    list: "Por Hacer",
-    labels: ["post_announce"],
-    description:
-      "**Objetivo:** Enviar un correo personalizado a los competidores aceptados cuando haga falta un aviso que no cubre el informativo ni el de agradecimiento.\n\n**En la app:** Usa la sección **Correo personalizado** de esta tarjeta (asunto y cuerpo en Markdown). Destinatarios: competidores aceptados en la WCA, un correo por persona.\n\n**Si Resend no está disponible:** descarga la lista de destinatarios y el HTML desde la misma sección, envía por tu correo y marca el envío como manual.\n\n**Nota:** Esta tarjeta no se mueve sola al enviar; puedes reutilizarla para avisos posteriores.",
   },
   {
     title: BUDGET_MID_CARD_TITLE,

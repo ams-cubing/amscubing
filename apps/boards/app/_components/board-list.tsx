@@ -88,7 +88,7 @@ export function BoardList({
           <Badge
             variant="accent"
             className="shrink-0"
-            title="Herramientas nuevas del tablero (presupuesto, categorías/horario, detalles, staff y correos)"
+            title="Herramientas nuevas del tablero (presupuesto, categorías/horario, detalles, staff y correos informativo/final)"
           >
             Beta
           </Badge>

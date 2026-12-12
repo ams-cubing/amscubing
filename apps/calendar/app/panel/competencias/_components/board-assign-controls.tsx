@@ -187,8 +187,9 @@ export function BoardAssignControls({
               Activar herramientas nuevas del tablero (beta)
             </Label>
             <p className="text-xs text-muted-foreground">
-              Presupuesto, categorías/horario, detalles, staff y correos en el
-              tablero.
+              Presupuesto, categorías/horario, detalles, staff y correos
+              informativo/final en el tablero; costos y correo personalizado en
+              el panel.
             </p>
           </div>
         </div>
@@ -217,8 +218,9 @@ export function BoardAssignControls({
               Herramientas nuevas del tablero (beta)
             </Label>
             <p className="text-xs text-muted-foreground">
-              Presupuesto, categorías/horario, detalles, staff y correos en el
-              tablero y Costos del panel.
+              Presupuesto, categorías/horario, detalles, staff y correos
+              informativo/final en el tablero; costos y correo personalizado en
+              el panel.
             </p>
           </div>
         </div>
