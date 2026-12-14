@@ -12,12 +12,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import type { WcaDuesEstimate } from "@workspace/db/budget";
 import {
   BUDGET_LINE_CATEGORY_LABELS,
   BUDGET_RECEIPT_STATUS_LABELS,
   BUDGET_STATUS_LABELS,
   formatMxnCents,
   formatMxnInput,
+  formatUsdCents,
   parseMxnToCents,
   resolveLineTotalCents,
   type BudgetLineCategory,
@@ -43,6 +45,7 @@ import {
   saveBudgetPlanFromCard,
   setBudgetUsesStripeFromCard,
   setBudgetWaiveDuesFromCard,
+  setBudgetWcaDuesOverrideFromCard,
   type BudgetCardData,
   type BudgetEquipmentOptions,
 } from "../../_actions/budget-actions";
@@ -120,6 +123,25 @@ function totalFromQtyUnit(
     };
   }
   return { cents: parseMxnToCents(fallbackRaw || "0"), drivenByQty: false };
+}
+
+function formatWcaDuesHint(
+  estimate: WcaDuesEstimate,
+  stage: "plan" | "actual",
+) {
+  const usd =
+    stage === "plan" ? estimate.planUsdCents : estimate.actualUsdCents;
+  const mxn =
+    stage === "plan"
+      ? estimate.planEstimatedMxnCents
+      : estimate.actualEstimatedMxnCents;
+  const rateNote =
+    estimate.rateSource === "fallback"
+      ? "tipo de cambio aprox."
+      : estimate.rateDate
+        ? `tipo ${estimate.rateDate}`
+        : "tipo de cambio";
+  return `${formatUsdCents(usd)} USD · est. ${formatMxnCents(mxn)} @ ${estimate.mxnPerUsd.toFixed(2)} MXN/USD (${rateNote})`;
 }
 
 function WaiveDuesControls({
@@ -364,6 +386,12 @@ export function CardBudgetSection({
   const canToggleStripe =
     canEditPlan && !data.budget.usesStripeFromWca;
   const canWaiveDues = isDelegate && !readOnly && data.budget.status !== "closed";
+  /** Delegates can set the real WFC invoice amount (MXN) on mid/final cards. */
+  const canEditWcaDues =
+    isDelegate &&
+    !readOnly &&
+    data.budget.status !== "closed" &&
+    (mode === "mid" || mode === "final");
   const canRegisterEquipment =
     isDelegate && !readOnly && data.budget.status !== "closed";
 
@@ -465,18 +493,21 @@ export function CardBudgetSection({
     for (const line of actualLines) {
       const stripeEditable =
         line.isSystem && line.category === "comision_stripe";
-      if (line.isSystem && !stripeEditable) continue;
+      const wcaEditable =
+        isDelegate && line.isSystem && line.category === "cuota_wca";
+      const systemEditable = stripeEditable || wcaEditable;
+      if (line.isSystem && !systemEditable) continue;
       const quantity = line.quantity.trim()
         ? parseOptionalQuantity(line.quantity)
         : null;
-      if (!stripeEditable && line.quantity.trim() && quantity == null) {
+      if (!systemEditable && line.quantity.trim() && quantity == null) {
         toast.error(`Cantidad inválida en «${line.label}»`);
         return;
       }
       const unitCents = line.unit.trim()
         ? parseMxnToCents(line.unit)
         : null;
-      if (!stripeEditable && line.unit.trim() && unitCents == null) {
+      if (!systemEditable && line.unit.trim() && unitCents == null) {
         toast.error(`Precio unitario inválido en «${line.label}»`);
         return;
       }
@@ -493,8 +524,8 @@ export function CardBudgetSection({
         id: line.id,
         label: line.labelEditable ? line.label : undefined,
         actualCents,
-        actualQuantity: stripeEditable ? null : quantity,
-        actualUnitCents: stripeEditable ? null : unitCents,
+        actualQuantity: systemEditable ? null : quantity,
+        actualUnitCents: systemEditable ? null : unitCents,
         receiptStatus: line.receiptStatus,
         receiptMissingReason: line.receiptMissingReason || undefined,
         notes: line.notes || undefined,
@@ -851,6 +882,11 @@ export function CardBudgetSection({
                     </p>
                   )}
                 </div>
+                {line.category === "cuota_wca" && data.wcaDuesEstimate ? (
+                  <p className="text-muted-foreground text-xs">
+                    {formatWcaDuesHint(data.wcaDuesEstimate, "plan")}
+                  </p>
+                ) : null}
                 {editable ? (
                   <div className="space-y-2">
                     <Button
@@ -1162,16 +1198,25 @@ export function CardBudgetSection({
               ).drivenByQty;
               const stripeEditable =
                 line.isSystem && line.category === "comision_stripe";
+              const wcaEditable =
+                canEditWcaDues &&
+                line.isSystem &&
+                line.category === "cuota_wca";
               const editable =
-                canEditActuals &&
-                ((!line.isSystem && !line.fromEquipment) || stripeEditable);
+                (canEditActuals &&
+                  ((!line.isSystem && !line.fromEquipment) ||
+                    stripeEditable)) ||
+                wcaEditable;
+              const wcaOverrideActive =
+                wcaEditable &&
+                data.budget.wcaDuesOverrideActualCents != null;
               return (
               <li
                 key={line.id}
                 className="bg-muted/40 space-y-2 rounded-md border p-3"
               >
                 <div>
-                  {line.labelEditable && editable ? (
+                  {line.labelEditable && editable && !wcaEditable ? (
                     <Input
                       value={line.label}
                       onChange={(e) =>
@@ -1191,7 +1236,10 @@ export function CardBudgetSection({
                   <p
                     className={cn(
                       "text-sm font-medium",
-                      line.labelEditable && editable && "sr-only",
+                      line.labelEditable &&
+                        editable &&
+                        !wcaEditable &&
+                        "sr-only",
                     )}
                   >
                     {line.label}
@@ -1204,8 +1252,14 @@ export function CardBudgetSection({
                   <p className="text-muted-foreground text-xs">
                     Esperado {formatMxnCents(line.expectedCents)}
                     {line.fromEquipment ? " · Registrado en Equipo" : ""}
-                    {stripeEditable ? " · Editable" : ""}
+                    {stripeEditable || wcaEditable ? " · Editable" : ""}
+                    {wcaOverrideActive ? " · Pagado en MXN" : ""}
                   </p>
+                  {line.category === "cuota_wca" && data.wcaDuesEstimate ? (
+                    <p className="text-muted-foreground text-xs">
+                      {formatWcaDuesHint(data.wcaDuesEstimate, "actual")}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <MoneyInput
@@ -1265,14 +1319,113 @@ export function CardBudgetSection({
                     <p className="text-muted-foreground self-center text-xs">
                       {stripeEditable
                         ? "Sin comprobante (Stripe)"
-                        : line.isSystem
-                          ? "Calculado automáticamente"
-                          : line.fromEquipment
-                            ? "Equipo"
-                            : "Ingreso"}
+                        : wcaEditable
+                          ? "Pagado en MXN (factura WFC)"
+                          : line.isSystem
+                            ? "Calculado automáticamente"
+                            : line.fromEquipment
+                              ? "Equipo"
+                              : "Ingreso"}
                     </p>
                   )}
                 </div>
+                {wcaEditable && !canEditActuals ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => {
+                        const cents = parseMxnToCents(line.actual || "0");
+                        if (cents == null) {
+                          toast.error("Revisa el monto de la cuota WCA");
+                          return;
+                        }
+                        startTransition(async () => {
+                          const result =
+                            await setBudgetWcaDuesOverrideFromCard({
+                              boardId: board.id,
+                              cardId,
+                              wcaDuesOverrideActualCents: cents,
+                            });
+                          if (!result.ok) {
+                            toast.error(result.message);
+                            return;
+                          }
+                          apply(result.data);
+                          toast.success(result.message);
+                        });
+                      }}
+                    >
+                      Guardar cuota WCA (MXN)
+                    </Button>
+                    {wcaOverrideActive ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={pending}
+                        onClick={() => {
+                          startTransition(async () => {
+                            const result =
+                              await setBudgetWcaDuesOverrideFromCard({
+                                boardId: board.id,
+                                cardId,
+                                wcaDuesOverrideActualCents: null,
+                              });
+                            if (!result.ok) {
+                              toast.error(result.message);
+                              return;
+                            }
+                            apply(result.data);
+                            toast.success(result.message);
+                          });
+                        }}
+                      >
+                        Usar estimación
+                      </Button>
+                    ) : null}
+                    <p className="text-muted-foreground text-xs">
+                      La WCA factura en USD; captura aquí lo que se pagó en
+                      pesos.
+                    </p>
+                  </div>
+                ) : null}
+                {wcaEditable && canEditActuals ? (
+                  <p className="text-muted-foreground text-xs">
+                    La WCA factura en USD; ajusta el monto real pagado en MXN
+                    (se guarda con el avance).
+                    {wcaOverrideActive ? (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          className="underline underline-offset-2"
+                          disabled={pending}
+                          onClick={() => {
+                            startTransition(async () => {
+                              const result =
+                                await setBudgetWcaDuesOverrideFromCard({
+                                  boardId: board.id,
+                                  cardId,
+                                  wcaDuesOverrideActualCents: null,
+                                });
+                              if (!result.ok) {
+                                toast.error(result.message);
+                                return;
+                              }
+                              apply(result.data);
+                              toast.success(result.message);
+                            });
+                          }}
+                        >
+                          Usar estimación
+                        </button>
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
                 {line.receiptStatus === "missing_reason" ? (
                   <Input
                     value={line.receiptMissingReason}
@@ -1292,7 +1445,7 @@ export function CardBudgetSection({
                     placeholder="Motivo sin comprobante"
                   />
                 ) : null}
-                {editable && !stripeEditable ? (
+                {editable && !stripeEditable && !wcaEditable ? (
                   <div className="space-y-2">
                     <Button
                       type="button"

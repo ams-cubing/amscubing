@@ -22,6 +22,7 @@
     "./equipment-labels": "./src/equipment-labels.ts",
     "./budget": "./src/budget.ts",
     "./budget-labels": "./src/budget-labels.ts",
+    "./usd-mxn-rate": "./src/usd-mxn-rate.ts",
     "./beta-features": "./src/beta-features.ts",
     "./beta-feature-labels": "./src/beta-feature-labels.ts",
     "./competition-staff": "./src/competition-staff.ts",
