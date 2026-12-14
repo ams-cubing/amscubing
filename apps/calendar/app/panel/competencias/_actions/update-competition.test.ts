@@ -64,7 +64,6 @@ vi.mock("@workspace/db/schema", () => ({
     id: "id",
     statusPublic: {
       enumValues: [
-        "open",
         "reserved",
         "confirmed",
         "announced",
@@ -78,7 +77,6 @@ vi.mock("@workspace/db/schema", () => ({
         "looking_for_venue",
         "venue_found",
         "wca_approved",
-        "registration_open",
         "celebrated",
         "cancelled",
       ],

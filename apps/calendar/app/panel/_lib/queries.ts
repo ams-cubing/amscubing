@@ -244,7 +244,6 @@ export async function getCompetitionStatusPublicCounts() {
             return acc;
           },
           {
-            open: 0,
             reserved: 0,
             confirmed: 0,
             announced: 0,
@@ -255,7 +254,6 @@ export async function getCompetitionStatusPublicCounts() {
       );
   } catch {
     return {
-      open: 0,
       reserved: 0,
       confirmed: 0,
       announced: 0,
@@ -289,7 +287,6 @@ export async function getCompetitionStatusInternalCounts() {
             looking_for_venue: 0,
             venue_found: 0,
             wca_approved: 0,
-            registration_open: 0,
             celebrated: 0,
             cancelled: 0,
           },
@@ -301,7 +298,6 @@ export async function getCompetitionStatusInternalCounts() {
       looking_for_venue: 0,
       venue_found: 0,
       wca_approved: 0,
-      registration_open: 0,
       celebrated: 0,
       cancelled: 0,
     };

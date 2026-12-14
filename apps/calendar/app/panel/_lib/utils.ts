@@ -11,7 +11,6 @@ import { type Competition } from "@workspace/db/schema";
 
 export function getStatusPublicIcon(statusPublic: Competition["statusPublic"]) {
   const statusPublicIcons: Record<Competition["statusPublic"], LucideIcon> = {
-    open: CircleIcon,
     reserved: CircleIcon,
     confirmed: CheckCircleIcon,
     announced: CheckCircleIcon,
@@ -31,7 +30,6 @@ export function getStatusInternalIcon(
       looking_for_venue: ArrowDownIcon,
       venue_found: ArrowUpIcon,
       wca_approved: CheckCircleIcon,
-      registration_open: CheckCircleIcon,
       celebrated: CheckCircleIcon,
       cancelled: XCircleIcon,
     };

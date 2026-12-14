@@ -4,8 +4,6 @@ export function formatPublicStatus(
   status: Competition["statusPublic"],
 ): string {
   switch (status) {
-    case "open":
-      return "Fecha Abierta";
     case "reserved":
       return "Fecha Reservada";
     case "confirmed":
@@ -25,8 +23,6 @@ export function getPublicStatusColor(
   status: Competition["statusPublic"],
 ): string {
   switch (status) {
-    case "open":
-      return "bg-pink-300 dark:bg-pink-600 text-pink-800 dark:text-pink-900 hover:bg-pink-200 dark:hover:bg-pink-300";
     case "reserved":
       return "bg-yellow-300 dark:bg-yellow-600 text-yellow-800 dark:text-yellow-900 hover:bg-yellow-200 dark:hover:bg-yellow-300";
     case "confirmed":

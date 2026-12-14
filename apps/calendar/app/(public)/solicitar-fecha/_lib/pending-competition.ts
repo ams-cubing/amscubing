@@ -1,5 +1,4 @@
 export const PENDING_ANNOUNCEMENT_STATUSES = [
-  "open",
   "reserved",
   "confirmed",
 ] as const;

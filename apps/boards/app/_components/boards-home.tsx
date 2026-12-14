@@ -26,7 +26,6 @@ import { BoardList } from "./board-list";
 import { CreateBoardDialog } from "./create-board-dialog";
 
 const STATUS_VALUES = [
-  "open",
   "reserved",
   "confirmed",
   "announced",
