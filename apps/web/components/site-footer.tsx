@@ -12,6 +12,7 @@ export function SiteFooter() {
     <AmsSiteFooter
       webUrl={getWebUrl()}
       calendarUrl={getCalendarUrl()}
+      organizerUrl="/organizar"
       blogUrl={getBlogUrl()}
       coursesUrl={getCoursesUrl()}
       contactEmail={CONTACT_EMAIL}
