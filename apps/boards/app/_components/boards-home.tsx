@@ -30,7 +30,6 @@ const STATUS_VALUES = [
   "confirmed",
   "announced",
   "suspended",
-  "unavailable",
 ] as const satisfies readonly Competition["statusPublic"][];
 
 const filterParsers = {

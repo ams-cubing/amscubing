@@ -49,7 +49,6 @@ export const ALLOWED_INITIAL_PAIRS: readonly StatusPair[] = [
   { statusPublic: "reserved", statusInternal: "asked_for_help" },
   { statusPublic: "confirmed", statusInternal: "venue_found" },
   { statusPublic: "announced", statusInternal: "wca_approved" },
-  { statusPublic: "unavailable", statusInternal: "cancelled" },
 ] as const;
 
 type TransitionTx = {

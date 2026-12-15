@@ -59,16 +59,17 @@ function missingFromApproved(phaseCards: BoardCardRow[]) {
 export type ReadinessSuggestionKind =
   | "confirm_venue"
   | "announce_ready"
+  | "post_announce"
   | "celebrated";
 
 export type ReadinessSuggestion = {
   kind: ReadinessSuggestionKind;
-  kindLabel: "apply_status" | "announce_ready";
+  kindLabel: "apply_status" | "announce_ready" | "progress";
   label: string;
   description: string;
   /**
    * Status name for confirm dialogs / toasts when applying. Falls back to
-   * `label` when omitted (e.g. announce_ready has no apply button).
+   * `label` when omitted (e.g. announce_ready / progress have no apply button).
    */
   statusLabel?: string;
   /** Named transition to apply when kindLabel is apply_status */
@@ -204,6 +205,8 @@ export async function evaluateBoardReadiness(
   let suggestion: ReadinessSuggestion | null = null;
 
   const preAnnounceReady = allInApprovedList(preAnnounce);
+  const postAnnounceReady =
+    postAnnounce.length === 0 || allInApprovedList(postAnnounce);
   const postCelebrateReady = allInApprovedList(postCelebrate);
 
   // Before venue confirm: Responsabilidades first, then Permiso de sede.
@@ -250,31 +253,41 @@ export async function evaluateBoardReadiness(
       preAnnounceReady,
     );
   } else if (
+    statusPublic === "announced" &&
     statusInternal !== "celebrated" &&
-    statusInternal !== "cancelled" &&
-    postCelebrateReady &&
-    postCelebrate.length > 0
+    statusInternal !== "cancelled"
   ) {
-    suggestion = buildSuggestion(
-      "celebrated",
-      postCelebrate,
-      "Celebrado",
-      "Todas las tarjetas de post-celebración están aprobadas. Puedes marcar la competencia como celebrada.",
-      "apply_status",
-      true,
-      "celebrate",
-      "Celebrado",
-    );
-  } else if (postCelebrate.length > 0 && !postCelebrateReady) {
-    suggestion = buildSuggestion(
-      "celebrated",
-      postCelebrate,
-      "Post-celebración en progreso",
-      "Completa y aprueba las tarjetas de post-celebración.",
-      "apply_status",
-      false,
-      "celebrate",
-    );
+    if (!postAnnounceReady) {
+      suggestion = buildSuggestion(
+        "post_announce",
+        postAnnounce,
+        "Post-anuncio en progreso",
+        "Completa y aprueba las tarjetas de post-anuncio.",
+        "progress",
+        false,
+      );
+    } else if (postCelebrateReady && postCelebrate.length > 0) {
+      suggestion = buildSuggestion(
+        "celebrated",
+        postCelebrate,
+        "Celebrado",
+        "Todas las tarjetas de post-celebración están aprobadas. Puedes marcar la competencia como celebrada.",
+        "apply_status",
+        true,
+        "celebrate",
+        "Celebrado",
+      );
+    } else if (postCelebrate.length > 0 && !postCelebrateReady) {
+      suggestion = buildSuggestion(
+        "celebrated",
+        postCelebrate,
+        "Post-celebración en progreso",
+        "Completa y aprueba las tarjetas de post-celebración.",
+        "apply_status",
+        false,
+        "celebrate",
+      );
+    }
   }
 
   return {

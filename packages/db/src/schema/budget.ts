@@ -102,6 +102,12 @@ export const competitionBudgets = pgTable("competition_budget", {
   /** Accepted competing registrations including free-entry staff (from WCIF). */
   acceptedCompetitorCount: integer("accepted_competitor_count"),
   /**
+   * Unique competitors with results in the public WCIF (null until results exist).
+   * Drives Cuota WCA/AMS actual estimates only on informe final
+   * (`mid_approved` / `final_submitted` / `closed`).
+   */
+  participatingCompetitorCount: integer("participating_competitor_count"),
+  /**
    * Successful Stripe charges later refunded (manual). Stripe keeps the original
    * 3.6% + $3 on those charges.
    */
@@ -115,7 +121,7 @@ export const competitionBudgets = pgTable("competition_budget", {
   stripeFeeOverrideActualCents: integer("stripe_fee_override_actual_cents"),
   /**
    * Delegate override for Cuota WCA actual amount (MXN cents).
-   * When null, syncSystemLines uses max(5% fee, $10) × accepted.
+   * When null, syncSystemLines uses Band 2 × participating (final) or accepted.
    * Use for the real WFC invoice (USD country-band dues) converted to MXN.
    */
   wcaDuesOverrideActualCents: integer("wca_dues_override_actual_cents"),

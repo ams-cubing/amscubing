@@ -16,6 +16,8 @@ export type BudgetSummaryPdfInput = {
     expectedCompetitorCount: number;
     payingCompetitorCount?: number | null;
     acceptedCompetitorCount?: number | null;
+    /** Only shown / used for dues on informe final statuses. */
+    participatingCompetitorCount?: number | null;
     registrationRevenueCents: number | null;
     receiptsDriveUrl: string | null;
     spreadsheetUrl: string | null;
@@ -134,13 +136,27 @@ export async function createBudgetSummaryPdf(
   );
   if (input.budget.acceptedCompetitorCount != null) {
     doc.paragraph(
-      `Inscritos aceptados (WCA, cuotas WCA/AMS): ${input.budget.acceptedCompetitorCount}`,
+      `Inscritos aceptados (WCA): ${input.budget.acceptedCompetitorCount}`,
       { size: 9 },
     );
   }
   if (input.budget.payingCompetitorCount != null) {
     doc.paragraph(
       `Inscritos que pagan (WCA, Stripe/ingresos): ${input.budget.payingCompetitorCount}`,
+      { size: 9 },
+    );
+  }
+  const finalDuesStatuses = new Set([
+    "mid_approved",
+    "final_submitted",
+    "closed",
+  ]);
+  if (
+    finalDuesStatuses.has(input.budget.status) &&
+    input.budget.participatingCompetitorCount != null
+  ) {
+    doc.paragraph(
+      `Competidores que participaron (WCA, cuotas WCA/AMS): ${input.budget.participatingCompetitorCount}`,
       { size: 9 },
     );
   }

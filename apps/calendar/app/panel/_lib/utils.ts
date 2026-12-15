@@ -15,7 +15,6 @@ export function getStatusPublicIcon(statusPublic: Competition["statusPublic"]) {
     confirmed: CheckCircleIcon,
     announced: CheckCircleIcon,
     suspended: XCircleIcon,
-    unavailable: XCircleIcon,
   };
 
   return statusPublicIcons[statusPublic];

@@ -101,7 +101,8 @@ export const FEE_FLOOR_CENTS_PER_COMPETITOR = 1000; // $10 MXN
 
 /**
  * WCA dues for Mexico (country Band 2): max($0.50 USD, 5% of entry fee in USD)
- * per accepted competitor. See https://www.worldcubeassociation.org/wfc/country-bands
+ * per competitor who participated (results). See
+ * https://www.worldcubeassociation.org/wfc/country-bands
  */
 export const WCA_BAND_FEE_RATE_BPS = 500; // 5% for bands 1–2
 export const WCA_BAND_FLOOR_USD_CENTS = 50; // $0.50 USD
@@ -134,6 +135,16 @@ export const ACTUALS_EDITABLE_STATUS_BY_STAGE = {
 export const PAYING_COUNT_SYNC_STATUSES: readonly BudgetStatus[] = [
   "plan_approved",
   "mid_submitted",
+  "mid_approved",
+  "final_submitted",
+  "closed",
+];
+
+/**
+ * Informe final only: Cuota WCA/AMS actuals use competitors with results.
+ * Plan and mid entregas keep using accepted registrations.
+ */
+export const FINAL_DUES_COUNT_STATUSES: readonly BudgetStatus[] = [
   "mid_approved",
   "final_submitted",
   "closed",

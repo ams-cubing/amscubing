@@ -57,6 +57,10 @@ export async function applyReadinessSuggestionAction(input: {
     throw new Error("Usa el calendario para anunciar la competencia");
   }
 
+  if (suggestion.kindLabel === "progress") {
+    throw new Error("Aún faltan tarjetas por aprobar");
+  }
+
   if (!suggestion.transitionId) {
     throw new Error("Sugerencia inválida");
   }

@@ -498,6 +498,20 @@
       "when": 1795569000000,
       "tag": "0070_budget_wca_dues_override",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1795570000000,
+      "tag": "0071_drop_unavailable_public_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1795571000000,
+      "tag": "0072_budget_participating_competitor_count",
+      "breakpoints": true
     }
   ]
 }

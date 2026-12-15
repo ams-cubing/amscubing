@@ -1057,7 +1057,9 @@ export function CardBudgetSection({
         <div className="space-y-3">
           <div className="space-y-2">
             {data.budget.acceptedCompetitorCount != null ||
-            data.budget.payingCompetitorCount != null ? (
+            data.budget.payingCompetitorCount != null ||
+            (mode === "final" &&
+              data.budget.participatingCompetitorCount != null) ? (
               <p className="text-muted-foreground text-xs">
                 {data.budget.acceptedCompetitorCount != null ? (
                   <>
@@ -1074,9 +1076,27 @@ export function CardBudgetSection({
                     <span className="text-foreground font-medium">
                       {data.budget.payingCompetitorCount}
                     </span>
+                    {mode === "final" &&
+                    data.budget.participatingCompetitorCount != null
+                      ? " · "
+                      : null}
                   </>
                 ) : null}
-                . Las cuotas WCA/AMS usan el total de aceptados.
+                {mode === "final" &&
+                data.budget.participatingCompetitorCount != null ? (
+                  <>
+                    que participaron:{" "}
+                    <span className="text-foreground font-medium">
+                      {data.budget.participatingCompetitorCount}
+                    </span>
+                  </>
+                ) : null}
+                . Las cuotas WCA/AMS usan{" "}
+                {mode === "final" &&
+                data.budget.participatingCompetitorCount != null
+                  ? "quienes participaron"
+                  : "el total de aceptados"}
+                .
               </p>
             ) : null}
             <div className="space-y-1">

@@ -248,7 +248,6 @@ export async function getCompetitionStatusPublicCounts() {
             confirmed: 0,
             announced: 0,
             suspended: 0,
-            unavailable: 0,
           },
         ),
       );
@@ -258,7 +257,6 @@ export async function getCompetitionStatusPublicCounts() {
       confirmed: 0,
       announced: 0,
       suspended: 0,
-      unavailable: 0,
     };
   }
 }
