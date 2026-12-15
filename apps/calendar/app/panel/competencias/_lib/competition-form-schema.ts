@@ -15,7 +15,6 @@ export function getPublicStatusColor(
       return "bg-green-300 dark:bg-green-600";
     case "suspended":
       return "bg-red-400 dark:bg-red-700";
-    case "unavailable":
     default:
       return "bg-gray-400 dark:bg-gray-700";
   }
@@ -52,7 +51,6 @@ export const competitionSchema = z
       "confirmed",
       "announced",
       "suspended",
-      "unavailable",
     ]),
     statusInternal: z.enum([
       "asked_for_help",
@@ -121,7 +119,6 @@ export const PUBLIC_STATUSES = [
   { value: "confirmed", label: "Sede confirmada" },
   { value: "announced", label: "Anunciada" },
   { value: "suspended", label: "Suspendida" },
-  // { value: "unavailable", label: "No disponible" },
 ];
 
 export const INTERNAL_STATUSES = [

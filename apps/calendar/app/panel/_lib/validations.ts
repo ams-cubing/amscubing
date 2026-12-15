@@ -60,7 +60,6 @@ export const createCompetitionSchema = z
       "confirmed",
       "announced",
       "suspended",
-      "unavailable",
     ]),
     statusInternal: z.enum([
       "asked_for_help",
@@ -145,7 +144,6 @@ export const updateCompetitionSchema = z
       "confirmed",
       "announced",
       "suspended",
-      "unavailable",
     ]),
     statusInternal: z.enum([
       "asked_for_help",

@@ -12,8 +12,6 @@ export function formatPublicStatus(
       return "Anunciada";
     case "suspended":
       return "Suspendida";
-    case "unavailable":
-      return "No disponible";
     default:
       return status;
   }
@@ -52,7 +50,6 @@ export function getPublicStatusColor(
       return "bg-green-300 dark:bg-green-600 text-green-800 dark:text-green-900 hover:bg-green-200 dark:hover:bg-green-300";
     case "suspended":
       return "bg-red-400 dark:bg-red-700 text-red-800 dark:text-red-900 hover:bg-red-300 dark:hover:bg-red-600";
-    case "unavailable":
     default:
       return "bg-gray-400 dark:bg-gray-700 text-gray-800 dark:text-gray-900 hover:bg-gray-300 dark:hover:bg-gray-600";
   }

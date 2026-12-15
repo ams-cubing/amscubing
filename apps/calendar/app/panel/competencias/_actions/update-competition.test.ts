@@ -68,7 +68,6 @@ vi.mock("@workspace/db/schema", () => ({
         "confirmed",
         "announced",
         "suspended",
-        "unavailable",
       ],
     },
     statusInternal: {

@@ -25,7 +25,6 @@ export const publicStatusEnum = pgEnum("public_status", [
   "confirmed", // Sede confirmada
   "announced", // Competencia anunciada
   "suspended", // Competencia suspendida
-  "unavailable", // Fecha inhábil
 ]);
 
 export const internalStatusEnum = pgEnum("internal_status", [
