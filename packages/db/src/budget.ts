@@ -8,6 +8,7 @@ import {
   DEFAULT_EXPENSE_CATEGORIES,
   FEE_FLOOR_CENTS_PER_COMPETITOR,
   FEE_RATE_BPS,
+  FINAL_DUES_COUNT_STATUSES,
   PAYING_COUNT_SYNC_STATUSES,
   PLAN_EDITABLE_STATUSES,
   resolveLineTotalCents,
@@ -82,7 +83,7 @@ export type WcaDuesEstimate = {
   /** Official WCA dues (USD cents) for expected competitor count. */
   planUsdCents: number;
   planEstimatedMxnCents: number;
-  /** Official WCA dues (USD cents) for accepted/plan competitor count. */
+  /** Official WCA dues (USD cents) for participating/accepted competitor count. */
   actualUsdCents: number;
   actualEstimatedMxnCents: number;
 };
@@ -251,6 +252,58 @@ export function countPayingCompetitors(
   return { acceptedCompeting, excludedStaff, payingCompetitors };
 }
 
+/**
+ * Unique competitors with at least one WCIF result (`personId` = registrantId).
+ * Returns null when the WCIF has no results yet (pre-competition / mid stage).
+ */
+export function countCompetitorsWithResults(
+  events: ReadonlyArray<{
+    rounds?: ReadonlyArray<{
+      results?: ReadonlyArray<{ personId?: number | null }> | null;
+    }> | null;
+  }> | null | undefined,
+): number | null {
+  const ids = new Set<number>();
+  let hasResults = false;
+  for (const event of events ?? []) {
+    for (const round of event.rounds ?? []) {
+      const results = round.results;
+      if (!Array.isArray(results) || results.length === 0) continue;
+      hasResults = true;
+      for (const result of results) {
+        if (typeof result.personId === "number") ids.add(result.personId);
+      }
+    }
+  }
+  return hasResults ? ids.size : null;
+}
+
+/**
+ * Competitor count for Cuota WCA/AMS actuals.
+ * Informe final (`mid_approved`+): participated → accepted → paying → plan.
+ * Plan / mid entregas: accepted → paying → plan (ignore results).
+ */
+export function actualDuesCompetitorCount(
+  budget: Pick<
+    CompetitionBudget,
+    | "status"
+    | "participatingCompetitorCount"
+    | "acceptedCompetitorCount"
+    | "payingCompetitorCount"
+    | "expectedCompetitorCount"
+  >,
+) {
+  const useParticipating = FINAL_DUES_COUNT_STATUSES.includes(budget.status);
+  if (useParticipating && budget.participatingCompetitorCount != null) {
+    return budget.participatingCompetitorCount;
+  }
+  return (
+    budget.acceptedCompetitorCount ??
+    budget.payingCompetitorCount ??
+    budget.expectedCompetitorCount
+  );
+}
+
 function extractWcaCompetitionId(wcaCompetitionUrl: string): string | null {
   const match = wcaCompetitionUrl.match(/competitions\/([^/?#]+)/);
   return match?.[1] ?? null;
@@ -268,6 +321,7 @@ export async function refreshBudgetUsesStripeFromWca(
   usesStripe: boolean;
   payingCompetitorCount?: number;
   acceptedCompetitorCount?: number;
+  participatingCompetitorCount?: number | null;
 } | null> {
   const competition = await dbx.query.competitions.findFirst({
     where: eq(competitions.id, competitionId),
@@ -301,13 +355,16 @@ export async function refreshBudgetUsesStripeFromWca(
 
     let payingCompetitorCount: number | undefined;
     let acceptedCompetitorCount: number | undefined;
+    let participatingCompetitorCount: number | null | undefined;
     if (syncPaying && wcifRes?.ok) {
       const wcif = (await wcifRes.json()) as {
         persons?: Parameters<typeof countPayingCompetitors>[0] | null;
+        events?: Parameters<typeof countCompetitorsWithResults>[0];
       };
       const counts = countPayingCompetitors(wcif.persons ?? []);
       payingCompetitorCount = counts.payingCompetitors;
       acceptedCompetitorCount = counts.acceptedCompeting;
+      participatingCompetitorCount = countCompetitorsWithResults(wcif.events);
     }
 
     await dbx
@@ -319,6 +376,9 @@ export async function refreshBudgetUsesStripeFromWca(
         ...(acceptedCompetitorCount != null
           ? { acceptedCompetitorCount }
           : {}),
+        ...(participatingCompetitorCount !== undefined
+          ? { participatingCompetitorCount }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(competitionBudgets.competitionId, competitionId));
@@ -327,6 +387,9 @@ export async function refreshBudgetUsesStripeFromWca(
       usesStripe,
       ...(payingCompetitorCount != null ? { payingCompetitorCount } : {}),
       ...(acceptedCompetitorCount != null ? { acceptedCompetitorCount } : {}),
+      ...(participatingCompetitorCount !== undefined
+        ? { participatingCompetitorCount }
+        : {}),
     };
   } catch {
     return null;
@@ -666,10 +729,7 @@ async function syncSystemLines(
 
   const actualPaying =
     budget.payingCompetitorCount ?? budget.expectedCompetitorCount;
-  const actualAccepted =
-    budget.acceptedCompetitorCount ??
-    budget.payingCompetitorCount ??
-    budget.expectedCompetitorCount;
+  const actualDuesCount = actualDuesCompetitorCount(budget);
   const refundedCharges = Math.max(0, budget.refundedStripeChargeCount);
   const stripeChargeCount = actualPaying + refundedCharges;
   const stripeGrossActual =
@@ -707,13 +767,13 @@ async function syncSystemLines(
         ? systemWcaDuesEstimatedMxnCents({
             waived,
             feeMxnCents: fee,
-            count: actualAccepted,
+            count: actualDuesCount,
             mxnPerUsd: fx.mxnPerUsd,
           })
         : systemDuesAmountCents({
             waived,
             feePerCompetitorCents: fee,
-            count: actualAccepted,
+            count: actualDuesCount,
           });
       const actualCents = !hasActualRevenue
         ? null
@@ -808,6 +868,12 @@ export async function ensureCompetitionBudget(
       ...(refreshed.acceptedCompetitorCount != null
         ? { acceptedCompetitorCount: refreshed.acceptedCompetitorCount }
         : {}),
+      ...(refreshed.participatingCompetitorCount !== undefined
+        ? {
+            participatingCompetitorCount:
+              refreshed.participatingCompetitorCount,
+          }
+        : {}),
     };
   }
 
@@ -821,14 +887,10 @@ export async function ensureCompetitionBudget(
     lines,
     budget.proposedRegistrationFeeCents,
   );
-  const actualCount =
-    budget.acceptedCompetitorCount ??
-    budget.payingCompetitorCount ??
-    budget.expectedCompetitorCount;
   const wcaDuesEstimate = buildWcaDuesEstimate({
     feeMxnCents: budget.proposedRegistrationFeeCents,
     planCount: budget.expectedCompetitorCount,
-    actualCount,
+    actualCount: actualDuesCompetitorCount(budget),
     rate: fx,
     waived: budget.waiveWcaDues,
   });

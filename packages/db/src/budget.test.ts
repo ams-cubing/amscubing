@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  actualDuesCompetitorCount,
+  countCompetitorsWithResults,
   countPayingCompetitors,
   duesCents,
   duesSystemLabel,
@@ -133,10 +135,18 @@ describe("systemDuesAmountCents / duesSystemLabel", () => {
     );
   });
 
-  it("uses accepted competing count for dues, not paying-only", () => {
+  it("uses participating/accepted count for dues, not paying-only", () => {
     const fee = 250_00;
+    const participating = 28;
     const accepted = 30;
     const paying = 25;
+    expect(
+      systemDuesAmountCents({
+        waived: false,
+        feePerCompetitorCents: fee,
+        count: participating,
+      }),
+    ).toBe(duesCents(fee, participating));
     expect(
       systemDuesAmountCents({
         waived: false,
@@ -151,7 +161,12 @@ describe("systemDuesAmountCents / duesSystemLabel", () => {
         count: paying,
       }),
     ).toBe(duesCents(fee, paying));
-    expect(duesCents(fee, accepted)).toBeGreaterThan(duesCents(fee, paying));
+    expect(duesCents(fee, accepted)).toBeGreaterThan(
+      duesCents(fee, participating),
+    );
+    expect(duesCents(fee, participating)).toBeGreaterThan(
+      duesCents(fee, paying),
+    );
   });
 });
 
@@ -232,6 +247,106 @@ describe("countPayingCompetitors", () => {
     expect(counts.acceptedCompeting).toBe(3);
     expect(counts.excludedStaff).toBe(2);
     expect(counts.payingCompetitors).toBe(1);
+  });
+});
+
+describe("countCompetitorsWithResults", () => {
+  it("returns null when no rounds have results", () => {
+    expect(countCompetitorsWithResults([])).toBeNull();
+    expect(
+      countCompetitorsWithResults([
+        { rounds: [{ results: [] }, { results: null }] },
+      ]),
+    ).toBeNull();
+  });
+
+  it("counts unique personIds across events/rounds (Enguasados-style)", () => {
+    expect(
+      countCompetitorsWithResults([
+        {
+          rounds: [
+            {
+              results: [
+                { personId: 1 },
+                { personId: 2 },
+                { personId: 3 },
+              ],
+            },
+            {
+              results: [{ personId: 1 }, { personId: 4 }],
+            },
+          ],
+        },
+        {
+          rounds: [{ results: [{ personId: 2 }, { personId: 5 }] }],
+        },
+      ]),
+    ).toBe(5);
+  });
+});
+
+describe("actualDuesCompetitorCount", () => {
+  it("uses participating only on informe final statuses", () => {
+    expect(
+      actualDuesCompetitorCount({
+        status: "mid_approved",
+        participatingCompetitorCount: 28,
+        acceptedCompetitorCount: 30,
+        payingCompetitorCount: 25,
+        expectedCompetitorCount: 40,
+      }),
+    ).toBe(28);
+    expect(
+      actualDuesCompetitorCount({
+        status: "final_submitted",
+        participatingCompetitorCount: 28,
+        acceptedCompetitorCount: 30,
+        payingCompetitorCount: 25,
+        expectedCompetitorCount: 40,
+      }),
+    ).toBe(28);
+  });
+
+  it("keeps accepted for plan/mid even when results exist", () => {
+    expect(
+      actualDuesCompetitorCount({
+        status: "plan_approved",
+        participatingCompetitorCount: 28,
+        acceptedCompetitorCount: 30,
+        payingCompetitorCount: 25,
+        expectedCompetitorCount: 40,
+      }),
+    ).toBe(30);
+    expect(
+      actualDuesCompetitorCount({
+        status: "mid_submitted",
+        participatingCompetitorCount: 28,
+        acceptedCompetitorCount: 30,
+        payingCompetitorCount: 25,
+        expectedCompetitorCount: 40,
+      }),
+    ).toBe(30);
+  });
+
+  it("falls back when participating is missing", () => {
+    expect(
+      actualDuesCompetitorCount({
+        status: "mid_approved",
+        participatingCompetitorCount: null,
+        acceptedCompetitorCount: 30,
+        payingCompetitorCount: 25,
+        expectedCompetitorCount: 40,
+      }),
+    ).toBe(30);
+    expect(
+      actualDuesCompetitorCount({
+        status: "draft",
+        participatingCompetitorCount: null,
+        acceptedCompetitorCount: null,
+        payingCompetitorCount: null,
+        expectedCompetitorCount: 40,
+      }),
+    ).toBe(40);
   });
 });
 
