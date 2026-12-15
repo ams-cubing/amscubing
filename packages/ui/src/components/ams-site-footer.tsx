@@ -21,12 +21,14 @@ const headingClass =
 export function AmsSiteFooter({
   webUrl,
   calendarUrl,
+  organizerUrl = joinUrl(calendarUrl, "/solicitar-fecha"),
   blogUrl,
   coursesUrl,
   contactEmail = "contacto@amscubing.org",
 }: {
   webUrl: string;
   calendarUrl: string;
+  organizerUrl?: string;
   blogUrl: string;
   coursesUrl: string;
   contactEmail?: string;
@@ -77,10 +79,7 @@ export function AmsSiteFooter({
           <div>
             <h2 className={headingClass}>Comunidad</h2>
             <div className="grid gap-3 text-sm">
-              <a
-                href={joinUrl(calendarUrl, "/solicitar-fecha")}
-                className={linkClass}
-              >
+              <a href={organizerUrl} className={linkClass}>
                 Organizar una competencia
               </a>
               <a

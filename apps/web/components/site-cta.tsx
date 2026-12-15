@@ -1,7 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@workspace/ui/components/button";
-import { getCalendarUrl } from "@/lib/urls";
 
 export function SiteCta() {
   return (
@@ -33,9 +32,7 @@ export function SiteCta() {
             variant="glass"
             className="border-white/55 hover:bg-white hover:text-ams-red"
           >
-            <a href={`${getCalendarUrl()}/solicitar-fecha`}>
-              Organizar una competencia
-            </a>
+            <Link href="/organizar">Organizar una competencia</Link>
           </Button>
         </div>
       </div>
