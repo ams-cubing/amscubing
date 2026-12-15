@@ -84,6 +84,10 @@ import {
   isWcaWebsiteCard,
 } from "./card-dialog/card-wca-url-section";
 import {
+  CardOrganizerRolesSection,
+  isOrganizerDutiesCard,
+} from "./card-dialog/card-organizer-roles-section";
+import {
   CardEquipmentSection,
   isEquipmentCard,
 } from "./card-dialog/card-equipment-section";
@@ -687,6 +691,16 @@ export function CardDialog({
                 )
               }
             />
+
+            {isOrganizerDutiesCard(card.title) ? (
+              <CardSpecialSectionBoundary title="Roles de organizadores">
+                <CardOrganizerRolesSection
+                  board={board}
+                  cardId={card.id}
+                  readOnly={readOnly}
+                />
+              </CardSpecialSectionBoundary>
+            ) : null}
 
             {isWcaWebsiteCard(card.title) ? (
               <CardSpecialSectionBoundary title="URL WCA">

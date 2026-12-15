@@ -191,6 +191,8 @@ export const competitionOrganizers = pgTable("competition_organizer", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   isPrimary: boolean("is_primary").default(false).notNull(),
+  /** Free-text role each organizer will cover for this competition. */
+  roleDescription: text("role_description"),
 });
 
 /** Volunteers organizers plan for a competition; not necessarily AMS users. */
