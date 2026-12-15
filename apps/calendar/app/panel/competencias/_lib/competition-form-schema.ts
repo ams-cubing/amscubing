@@ -7,8 +7,6 @@ export function getPublicStatusColor(
   status: Competition["statusPublic"],
 ): string {
   switch (status) {
-    case "open":
-      return "bg-pink-300 dark:bg-pink-600";
     case "reserved":
       return "bg-yellow-300 dark:bg-yellow-600";
     case "confirmed":
@@ -50,7 +48,6 @@ export const competitionSchema = z
       .nullable()
       .optional(),
     statusPublic: z.enum([
-      "open",
       "reserved",
       "confirmed",
       "announced",
@@ -62,7 +59,6 @@ export const competitionSchema = z
       "looking_for_venue",
       "venue_found",
       "wca_approved",
-      "registration_open",
       "celebrated",
       "cancelled",
     ]),
@@ -121,7 +117,6 @@ export const competitionSchema = z
 export type CompetitionFormValues = z.infer<typeof competitionSchema>;
 
 export const PUBLIC_STATUSES = [
-  // { value: "open", label: "Abierto" },
   { value: "reserved", label: "Fecha reservada" },
   { value: "confirmed", label: "Sede confirmada" },
   { value: "announced", label: "Anunciada" },
@@ -134,7 +129,6 @@ export const INTERNAL_STATUSES = [
   { value: "looking_for_venue", label: "Buscando sede" },
   { value: "venue_found", label: "Sede encontrada" },
   { value: "wca_approved", label: "Aprobada por la WCA" },
-  { value: "registration_open", label: "Registro abierto" },
   { value: "celebrated", label: "Celebrada" },
   { value: "cancelled", label: "Cancelada" },
 ];

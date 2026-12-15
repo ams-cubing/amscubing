@@ -26,26 +26,15 @@ const announcedApproved: StatusPair = {
   statusInternal: "wca_approved",
 };
 
-const announcedRegistration: StatusPair = {
-  statusPublic: "announced",
-  statusInternal: "registration_open",
-};
-
 const suspendedCancelled: StatusPair = {
   statusPublic: "suspended",
   statusInternal: "cancelled",
 };
 
 describe("getTransition / assertCanApply", () => {
-  it("allows confirm_venue from reserved or open", () => {
+  it("allows confirm_venue from reserved", () => {
     expect(() =>
       assertCanApply("confirm_venue", reservedLooking),
-    ).not.toThrow();
-    expect(() =>
-      assertCanApply("confirm_venue", {
-        statusPublic: "open",
-        statusInternal: "looking_for_venue",
-      }),
     ).not.toThrow();
     expect(getTransition("confirm_venue").resolveTo(reservedLooking)).toEqual({
       statusPublic: "confirmed",
@@ -71,16 +60,6 @@ describe("getTransition / assertCanApply", () => {
       /anunciar/,
     );
     expect(getTransition("announce").effects.requiresSocialPublish).toBe(true);
-  });
-
-  it("allows open_registration only from announced active", () => {
-    expect(() =>
-      assertCanApply("open_registration", announcedApproved),
-    ).not.toThrow();
-    expect(() =>
-      assertCanApply("open_registration", announcedRegistration),
-    ).toThrow();
-    expect(() => assertCanApply("open_registration", confirmedVenue)).toThrow();
   });
 
   it("allows celebrate from non-cancelled (forces announced)", () => {
@@ -122,12 +101,6 @@ describe("normalizeStatusIntent", () => {
     ).toEqual(announcedApproved);
   });
 
-  it("keeps registration_open under announced", () => {
-    expect(normalizeStatusIntent(announcedRegistration)).toEqual(
-      announcedRegistration,
-    );
-  });
-
   it("forces announced when celebrating", () => {
     expect(
       normalizeStatusIntent({
@@ -158,10 +131,6 @@ describe("resolveStatusChange", () => {
     ).toMatchObject({ id: "announce", to: announcedApproved });
 
     expect(
-      resolveStatusChange(announcedApproved, "announced", "registration_open"),
-    ).toMatchObject({ id: "open_registration" });
-
-    expect(
       resolveStatusChange(announcedApproved, "announced", "celebrated"),
     ).toMatchObject({ id: "celebrate" });
 
@@ -180,7 +149,7 @@ describe("resolveStatusChange", () => {
     ).toThrow(/no permitido/);
 
     expect(() =>
-      resolveStatusChange(reservedLooking, "announced", "registration_open"),
+      resolveStatusChange(announcedApproved, "reserved", "looking_for_venue"),
     ).toThrow(/no permitido/);
   });
 });
@@ -218,7 +187,10 @@ describe("transitionStatusLabel", () => {
 
   it("uses internal label when only internal changes", () => {
     expect(
-      transitionStatusLabel(announcedApproved, announcedRegistration),
-    ).toBe("Registro abierto");
+      transitionStatusLabel(reservedLooking, {
+        statusPublic: "reserved",
+        statusInternal: "asked_for_help",
+      }),
+    ).toBe("Solicitando ayuda");
   });
 });

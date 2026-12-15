@@ -14,6 +14,7 @@ import {
   BUDGET_RECEIPT_STATUS_LABELS,
   BUDGET_STATUS_LABELS,
   formatMxnCents,
+  formatUsdCents,
 } from "@workspace/db/budget-labels";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -224,6 +225,19 @@ export default async function CompetitionBudgetPage({
                       ? ` · ${BUDGET_RECEIPT_STATUS_LABELS[line.receiptStatus]}`
                       : null}
                   </p>
+                  {line.category === "cuota_wca" ? (
+                    <p className="text-muted-foreground text-xs">
+                      {formatUsdCents(sheet.wcaDuesEstimate.actualUsdCents)} USD
+                      · est.{" "}
+                      {formatMxnCents(
+                        sheet.wcaDuesEstimate.actualEstimatedMxnCents,
+                      )}{" "}
+                      @ {sheet.wcaDuesEstimate.mxnPerUsd.toFixed(2)} MXN/USD
+                      {sheet.budget.wcaDuesOverrideActualCents != null
+                        ? " · real capturado en MXN"
+                        : ""}
+                    </p>
+                  ) : null}
                 </div>
               </li>
             ))}

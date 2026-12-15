@@ -48,6 +48,13 @@ export type BudgetSummaryPdfInput = {
     actualIncomeCents: number;
     actualNetCents: number;
   };
+  wcaDuesEstimate?: {
+    mxnPerUsd: number;
+    planUsdCents: number;
+    actualUsdCents: number;
+    planEstimatedMxnCents: number;
+    actualEstimatedMxnCents: number;
+  };
 };
 
 function mxn(cents: number) {
@@ -145,6 +152,16 @@ export async function createBudgetSummaryPdf(
     }`,
     { size: 9 },
   );
+  if (input.wcaDuesEstimate) {
+    const usd = (input.wcaDuesEstimate.actualUsdCents / 100).toLocaleString(
+      "en-US",
+      { style: "currency", currency: "USD" },
+    );
+    doc.paragraph(
+      `Cuota WCA (Band 2): ${usd} · est. ${mxn(input.wcaDuesEstimate.actualEstimatedMxnCents)} @ ${input.wcaDuesEstimate.mxnPerUsd.toFixed(2)} MXN/USD`,
+      { size: 9 },
+    );
+  }
   doc.paragraph(
     `Esperado ${mxn(input.summary.expectedIncomeCents)} − ${mxn(input.summary.expectedExpenseCents)} = ${mxn(input.summary.expectedNetCents)}`,
     { size: 9 },

@@ -59,7 +59,6 @@ function missingFromApproved(phaseCards: BoardCardRow[]) {
 export type ReadinessSuggestionKind =
   | "confirm_venue"
   | "announce_ready"
-  | "registration_open"
   | "celebrated";
 
 export type ReadinessSuggestion = {
@@ -218,7 +217,7 @@ export async function evaluateBoardReadiness(
   );
   const venueReady = venueCards.length > 0 && allInApprovedList(venueCards);
 
-  if (statusPublic === "open" || statusPublic === "reserved") {
+  if (statusPublic === "reserved") {
     const stage = resolvePreVenueConfirmStage({
       hasDutiesCard: dutiesCards.length > 0,
       dutiesReady,
@@ -249,23 +248,6 @@ export async function evaluateBoardReadiness(
         : "Completa y aprueba las tarjetas de pre-anuncio para anunciar la competencia.",
       "announce_ready",
       preAnnounceReady,
-    );
-  } else if (
-    statusPublic === "announced" &&
-    statusInternal !== "registration_open" &&
-    statusInternal !== "celebrated" &&
-    statusInternal !== "cancelled"
-  ) {
-    // Registration opens after announce; post-announce cards run while it is open.
-    suggestion = buildSuggestion(
-      "registration_open",
-      postAnnounce,
-      "Listo para abrir el registro",
-      "La competencia ya está anunciada. Puedes marcar el registro como abierto en el calendario AMS.",
-      "apply_status",
-      true,
-      "open_registration",
-      "Registro abierto",
     );
   } else if (
     statusInternal !== "celebrated" &&

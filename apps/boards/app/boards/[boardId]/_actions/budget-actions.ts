@@ -17,6 +17,7 @@ import {
   setBudgetPayingCompetitorCount,
   setBudgetUsesStripe,
   setBudgetWaiveDues,
+  setBudgetWcaDuesOverride,
   submitBudgetStage,
   updateBudgetActuals,
   updateBudgetPlan,
@@ -346,6 +347,8 @@ export async function saveBudgetActualsFromCard(
     };
   }
 
+  const allowWcaDuesOverride = actor.role === "delegate";
+
   try {
     const data = await db.transaction(async (tx) => {
       let sheet = await updateBudgetActuals(tx, {
@@ -353,6 +356,7 @@ export async function saveBudgetActualsFromCard(
         registrationRevenueCents: input.registrationRevenueCents,
         refundedStripeChargeCount: input.refundedStripeChargeCount,
         stripeFeeOverrideActualCents: input.stripeFeeOverrideActualCents,
+        allowWcaDuesOverride,
         remanenteNote: input.remanenteNote,
         stage: input.stage,
         lines: input.lines,
@@ -734,6 +738,81 @@ export async function setBudgetWaiveDuesFromCard(
     }
     log.error("boards.budget.waive_dues_failed", { error, competitionId });
     return { ok: false, message: "No se pudo actualizar la condonación" };
+  }
+}
+
+const wcaDuesOverrideSchema = cardSchema.extend({
+  /** null clears the override and restores the formula. */
+  wcaDuesOverrideActualCents: z
+    .number()
+    .int()
+    .min(0)
+    .max(50_000_000_00)
+    .nullable(),
+});
+
+/** Delegate-only: set Cuota WCA actual from the WFC invoice (MXN). */
+export async function setBudgetWcaDuesOverrideFromCard(
+  raw: z.input<typeof wcaDuesOverrideSchema>,
+): Promise<BudgetMutationResult> {
+  const parsed = wcaDuesOverrideSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa el monto de la cuota WCA" };
+  }
+  const input = parsed.data;
+  const delegate = await requireDelegate();
+  if (!delegate.ok) {
+    return { ok: false, message: delegate.message };
+  }
+  if (!(await canAccessBoard(delegate.session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  if (!(await rateLimit(delegate.session.user.id))) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de seguir editando el presupuesto",
+    };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["mid", "final"],
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    await setBudgetWcaDuesOverride(
+      db,
+      competitionId,
+      input.wcaDuesOverrideActualCents,
+    );
+    const data = await ensureCompetitionBudget(db, competitionId);
+    return {
+      ok: true,
+      message:
+        input.wcaDuesOverrideActualCents == null
+          ? "Cuota WCA vuelve a la estimación USD→MXN"
+          : "Cuota WCA real (MXN) actualizada",
+      data,
+    };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.wca_dues_override_failed", {
+      error,
+      competitionId,
+    });
+    return { ok: false, message: "No se pudo actualizar la cuota WCA" };
   }
 }
 

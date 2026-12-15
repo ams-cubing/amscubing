@@ -14,14 +14,19 @@ import {
   STRIPE_FEE_CATEGORY,
   STRIPE_FIXED_CENTS,
   STRIPE_RATE_BPS,
+  WCA_BAND_FEE_RATE_BPS,
+  WCA_BAND_FLOOR_USD_CENTS,
+  WCA_DUES_CATEGORY,
   type BudgetLineCategory,
   type BudgetReceiptStatus,
   type BudgetSpendStatus,
   type BudgetStatus,
   type SponsorType,
 } from "./budget-labels";
+import { getUsdMxnRate, type UsdMxnRate } from "./usd-mxn-rate";
 
 export { resolveLineTotalCents };
+export type { UsdMxnRate };
 import {
   competitionBudgetLines,
   competitionBudgets,
@@ -69,6 +74,19 @@ export type BudgetSummary = {
   breakEvenCompetitors: number | null;
 };
 
+/** Live WCA Band-2 dues in USD + MXN estimate from the current FX rate. */
+export type WcaDuesEstimate = {
+  mxnPerUsd: number;
+  rateDate: string | null;
+  rateSource: "live" | "fallback";
+  /** Official WCA dues (USD cents) for expected competitor count. */
+  planUsdCents: number;
+  planEstimatedMxnCents: number;
+  /** Official WCA dues (USD cents) for accepted/plan competitor count. */
+  actualUsdCents: number;
+  actualEstimatedMxnCents: number;
+};
+
 export type CompetitionBudgetSheet = {
   competition: {
     id: number;
@@ -80,6 +98,7 @@ export type CompetitionBudgetSheet = {
   lines: CompetitionBudgetLine[];
   sponsors: CompetitionSponsor[];
   summary: BudgetSummary;
+  wcaDuesEstimate: WcaDuesEstimate;
 };
 
 function assertNonNegativeCents(value: number, label: string) {
@@ -90,13 +109,79 @@ function assertNonNegativeCents(value: number, label: string) {
 
 const WCA_API = "https://www.worldcubeassociation.org/api/v0/competitions";
 
-/** Per-competitor WCA/AMS dues: max(5% of fee, $10 MXN), times count. */
+/** AMS dues: max(5% of MXN fee, $10 MXN) × count. */
 export function duesCents(feePerCompetitorCents: number, count: number) {
   if (count <= 0) return 0;
   const percentPer = Math.round(
     (Math.max(0, feePerCompetitorCents) * FEE_RATE_BPS) / 10_000,
   );
   return count * Math.max(percentPer, FEE_FLOOR_CENTS_PER_COMPETITOR);
+}
+
+/**
+ * Official WCA dues for Mexico (Band 2), in USD cents:
+ * max($0.50, 5% of base entry fee converted to USD) × count.
+ */
+export function wcaDuesUsdCents(opts: {
+  feeMxnCents: number;
+  count: number;
+  mxnPerUsd: number;
+}) {
+  if (opts.count <= 0 || opts.mxnPerUsd <= 0) return 0;
+  const feeUsdCents = Math.round(
+    Math.max(0, opts.feeMxnCents) / opts.mxnPerUsd,
+  );
+  const percentPer = Math.round(
+    (feeUsdCents * WCA_BAND_FEE_RATE_BPS) / 10_000,
+  );
+  return opts.count * Math.max(percentPer, WCA_BAND_FLOOR_USD_CENTS);
+}
+
+/** Convert WCA USD dues to an MXN estimate at the given FX rate. */
+export function wcaDuesEstimatedMxnCents(
+  usdCents: number,
+  mxnPerUsd: number,
+) {
+  if (usdCents <= 0 || mxnPerUsd <= 0) return 0;
+  return Math.round(usdCents * mxnPerUsd);
+}
+
+export function buildWcaDuesEstimate(opts: {
+  feeMxnCents: number;
+  planCount: number;
+  actualCount: number;
+  rate: UsdMxnRate;
+  waived: boolean;
+}): WcaDuesEstimate {
+  const planUsdCents = opts.waived
+    ? 0
+    : wcaDuesUsdCents({
+        feeMxnCents: opts.feeMxnCents,
+        count: opts.planCount,
+        mxnPerUsd: opts.rate.mxnPerUsd,
+      });
+  const actualUsdCents = opts.waived
+    ? 0
+    : wcaDuesUsdCents({
+        feeMxnCents: opts.feeMxnCents,
+        count: opts.actualCount,
+        mxnPerUsd: opts.rate.mxnPerUsd,
+      });
+  return {
+    mxnPerUsd: opts.rate.mxnPerUsd,
+    rateDate: opts.rate.date,
+    rateSource: opts.rate.source,
+    planUsdCents,
+    planEstimatedMxnCents: wcaDuesEstimatedMxnCents(
+      planUsdCents,
+      opts.rate.mxnPerUsd,
+    ),
+    actualUsdCents,
+    actualEstimatedMxnCents: wcaDuesEstimatedMxnCents(
+      actualUsdCents,
+      opts.rate.mxnPerUsd,
+    ),
+  };
 }
 
 /** Stripe MX domestic estimate: 3.6% of gross + $3 MXN per successful charge. */
@@ -296,6 +381,36 @@ export async function setBudgetWaiveDues(
     .where(eq(competitionBudgets.competitionId, competitionId));
 }
 
+/**
+ * Delegate-only: set or clear the Cuota WCA actual override (MXN cents).
+ * Use the WFC invoice amount converted to MXN; null restores the formula.
+ */
+export async function setBudgetWcaDuesOverride(
+  dbx: DbOrTx,
+  competitionId: number,
+  wcaDuesOverrideActualCents: number | null,
+) {
+  const budget = await dbx.query.competitionBudgets.findFirst({
+    where: eq(competitionBudgets.competitionId, competitionId),
+    columns: { status: true },
+  });
+  if (!budget) throw new BudgetError("Presupuesto no encontrado");
+  if (budget.status === "closed") {
+    throw new BudgetError("El presupuesto ya está cerrado");
+  }
+  if (wcaDuesOverrideActualCents != null) {
+    assertNonNegativeCents(wcaDuesOverrideActualCents, "Cuota WCA");
+  }
+
+  await dbx
+    .update(competitionBudgets)
+    .set({
+      wcaDuesOverrideActualCents,
+      updatedAt: new Date(),
+    })
+    .where(eq(competitionBudgets.competitionId, competitionId));
+}
+
 /** Persist WCIF paying count (e.g. after Prefijar). */
 export async function setBudgetPayingCompetitorCount(
   dbx: DbOrTx,
@@ -435,7 +550,7 @@ export function duesSystemLabel(
   return waived ? `${base} (condonada)` : base;
 }
 
-/** Amount for a WCA/AMS system line after optional delegate waiver. */
+/** Amount for AMS (or legacy shared) system line after optional waiver. */
 export function systemDuesAmountCents(opts: {
   waived: boolean;
   feePerCompetitorCents: number;
@@ -444,6 +559,24 @@ export function systemDuesAmountCents(opts: {
   return opts.waived
     ? 0
     : duesCents(opts.feePerCompetitorCents, opts.count);
+}
+
+/** MXN estimate for Cuota WCA after optional waiver (Band 2 × FX). */
+export function systemWcaDuesEstimatedMxnCents(opts: {
+  waived: boolean;
+  feeMxnCents: number;
+  count: number;
+  mxnPerUsd: number;
+}) {
+  if (opts.waived) return 0;
+  return wcaDuesEstimatedMxnCents(
+    wcaDuesUsdCents({
+      feeMxnCents: opts.feeMxnCents,
+      count: opts.count,
+      mxnPerUsd: opts.mxnPerUsd,
+    }),
+    opts.mxnPerUsd,
+  );
 }
 
 /** Insert missing always-on system lines; add/remove Stripe line from usesStripe. */
@@ -522,6 +655,7 @@ async function syncSystemLines(
   dbx: DbOrTx,
   budget: CompetitionBudget,
   lines: CompetitionBudgetLine[],
+  fx: UsdMxnRate,
 ) {
   const planCount = budget.expectedCompetitorCount;
   const fee = budget.proposedRegistrationFeeCents;
@@ -556,23 +690,43 @@ async function syncSystemLines(
         line.category === "cuota_wca"
           ? budget.waiveWcaDues
           : budget.waiveAmsDues;
+      const isWca = line.category === WCA_DUES_CATEGORY;
+      const expectedCents = isWca
+        ? systemWcaDuesEstimatedMxnCents({
+            waived,
+            feeMxnCents: fee,
+            count: planCount,
+            mxnPerUsd: fx.mxnPerUsd,
+          })
+        : systemDuesAmountCents({
+            waived,
+            feePerCompetitorCents: fee,
+            count: planCount,
+          });
+      const formulaActual = isWca
+        ? systemWcaDuesEstimatedMxnCents({
+            waived,
+            feeMxnCents: fee,
+            count: actualAccepted,
+            mxnPerUsd: fx.mxnPerUsd,
+          })
+        : systemDuesAmountCents({
+            waived,
+            feePerCompetitorCents: fee,
+            count: actualAccepted,
+          });
+      const actualCents = !hasActualRevenue
+        ? null
+        : isWca && !waived
+          ? (budget.wcaDuesOverrideActualCents ?? formulaActual)
+          : formulaActual;
       updates.push(
         dbx
           .update(competitionBudgetLines)
           .set({
             label: duesSystemLabel(line.category, waived),
-            expectedCents: systemDuesAmountCents({
-              waived,
-              feePerCompetitorCents: fee,
-              count: planCount,
-            }),
-            actualCents: hasActualRevenue
-              ? systemDuesAmountCents({
-                  waived,
-                  feePerCompetitorCents: fee,
-                  count: actualAccepted,
-                })
-              : null,
+            expectedCents,
+            actualCents,
             receiptStatus: "in_drive",
             updatedAt: new Date(),
           })
@@ -659,15 +813,27 @@ export async function ensureCompetitionBudget(
 
   let lines = await loadLines(dbx, budget.id);
   lines = await ensureMissingSystemLines(dbx, budget, lines);
-  await syncSystemLines(dbx, budget, lines);
+  const fx = await getUsdMxnRate();
+  await syncSystemLines(dbx, budget, lines, fx);
   lines = await loadLines(dbx, budget.id);
   const sponsors = await loadSponsors(dbx, competitionId);
   const summary = summarizeBudgetLines(
     lines,
     budget.proposedRegistrationFeeCents,
   );
+  const actualCount =
+    budget.acceptedCompetitorCount ??
+    budget.payingCompetitorCount ??
+    budget.expectedCompetitorCount;
+  const wcaDuesEstimate = buildWcaDuesEstimate({
+    feeMxnCents: budget.proposedRegistrationFeeCents,
+    planCount: budget.expectedCompetitorCount,
+    actualCount,
+    rate: fx,
+    waived: budget.waiveWcaDues,
+  });
 
-  return { competition, budget, lines, sponsors, summary };
+  return { competition, budget, lines, sponsors, summary, wcaDuesEstimate };
 }
 
 export async function getCompetitionBudgetSheet(
@@ -824,6 +990,13 @@ export async function updateBudgetActuals(
     refundedStripeChargeCount?: number;
     /** null clears the override; undefined leaves it unchanged. */
     stripeFeeOverrideActualCents?: number | null;
+    /**
+     * Delegate-only Cuota WCA actual override. null clears; undefined leaves
+     * unchanged. Ignored unless `allowWcaDuesOverride` is true.
+     */
+    wcaDuesOverrideActualCents?: number | null;
+    /** Required true for a non-undefined `wcaDuesOverrideActualCents`. */
+    allowWcaDuesOverride?: boolean;
     remanenteNote?: string | null;
     /** Stage being edited; only editable before sending or after a return. */
     stage: "mid" | "final";
@@ -880,6 +1053,22 @@ export async function updateBudgetActuals(
     }
   }
 
+  let wcaDuesOverrideActualCents =
+    sheet.budget.wcaDuesOverrideActualCents ?? null;
+  if (input.allowWcaDuesOverride) {
+    if (input.wcaDuesOverrideActualCents !== undefined) {
+      if (input.wcaDuesOverrideActualCents === null) {
+        wcaDuesOverrideActualCents = null;
+      } else {
+        assertNonNegativeCents(
+          input.wcaDuesOverrideActualCents,
+          "Cuota WCA",
+        );
+        wcaDuesOverrideActualCents = input.wcaDuesOverrideActualCents;
+      }
+    }
+  }
+
   const byId = new Map(sheet.lines.map((line) => [line.id, line]));
   for (const line of input.lines) {
     const existing = byId.get(line.id);
@@ -892,6 +1081,15 @@ export async function updateBudgetActuals(
       ) {
         assertNonNegativeCents(line.actualCents, "Comisión Stripe");
         stripeFeeOverrideActualCents = line.actualCents;
+      }
+      // Cuota WCA actual: delegate-only override via allowWcaDuesOverride.
+      if (
+        input.allowWcaDuesOverride &&
+        existing.category === WCA_DUES_CATEGORY &&
+        input.wcaDuesOverrideActualCents === undefined
+      ) {
+        assertNonNegativeCents(line.actualCents, "Cuota WCA");
+        wcaDuesOverrideActualCents = line.actualCents;
       }
       continue;
     }
@@ -996,6 +1194,9 @@ export async function updateBudgetActuals(
       registrationRevenueCents: input.registrationRevenueCents,
       refundedStripeChargeCount,
       stripeFeeOverrideActualCents,
+      ...(input.allowWcaDuesOverride
+        ? { wcaDuesOverrideActualCents }
+        : {}),
       remanenteNote:
         input.remanenteNote !== undefined
           ? input.remanenteNote?.trim() || null

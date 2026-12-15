@@ -113,6 +113,12 @@ export const competitionBudgets = pgTable("competition_budget", {
    * When null, syncSystemLines uses the 3.6% + $3 formula.
    */
   stripeFeeOverrideActualCents: integer("stripe_fee_override_actual_cents"),
+  /**
+   * Delegate override for Cuota WCA actual amount (MXN cents).
+   * When null, syncSystemLines uses max(5% fee, $10) × accepted.
+   * Use for the real WFC invoice (USD country-band dues) converted to MXN.
+   */
+  wcaDuesOverrideActualCents: integer("wca_dues_override_actual_cents"),
   receiptsDriveUrl: text("receipts_drive_url"),
   spreadsheetUrl: text("spreadsheet_url"),
   remanenteNote: text("remanente_note"),

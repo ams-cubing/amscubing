@@ -7,6 +7,8 @@ import {
   stripeFeeCents,
   summarizeBudgetLines,
   systemDuesAmountCents,
+  wcaDuesEstimatedMxnCents,
+  wcaDuesUsdCents,
 } from "./budget";
 import {
   ALWAYS_SYSTEM_FEE_CATEGORIES,
@@ -125,9 +127,7 @@ describe("systemDuesAmountCents / duesSystemLabel", () => {
   });
 
   it("marks waived labels", () => {
-    expect(duesSystemLabel("cuota_wca", false)).toBe(
-      "Cuota WCA (máx. 5% / $10)",
-    );
+    expect(duesSystemLabel("cuota_wca", false)).toBe("Cuota WCA (Band 2)");
     expect(duesSystemLabel("cuota_ams", true)).toBe(
       "Cuota AMS (máx. 5% / $10) (condonada)",
     );
@@ -152,6 +152,31 @@ describe("systemDuesAmountCents / duesSystemLabel", () => {
       }),
     ).toBe(duesCents(fee, paying));
     expect(duesCents(fee, accepted)).toBeGreaterThan(duesCents(fee, paying));
+  });
+});
+
+describe("wcaDuesUsdCents (Mexico Band 2)", () => {
+  it("uses $0.50 floor when 5% of fee in USD is lower", () => {
+    // Enguasados: $100 MXN ≈ $5 USD @ 20 → 5% = $0.25 < $0.50
+    expect(
+      wcaDuesUsdCents({ feeMxnCents: 100_00, count: 28, mxnPerUsd: 20 }),
+    ).toBe(28 * 50); // $14.00
+  });
+
+  it("uses 5% of fee in USD when it exceeds the floor", () => {
+    // $400 MXN @ 20 = $20 USD → 5% = $1.00 > $0.50
+    expect(
+      wcaDuesUsdCents({ feeMxnCents: 400_00, count: 10, mxnPerUsd: 20 }),
+    ).toBe(10 * 100);
+  });
+
+  it("estimates MXN from USD dues × FX", () => {
+    const usd = wcaDuesUsdCents({
+      feeMxnCents: 100_00,
+      count: 28,
+      mxnPerUsd: 20,
+    });
+    expect(wcaDuesEstimatedMxnCents(usd, 20)).toBe(280_00);
   });
 });
 

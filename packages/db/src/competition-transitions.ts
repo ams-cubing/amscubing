@@ -27,7 +27,6 @@ export type StatusPair = {
 export type TransitionId =
   | "confirm_venue"
   | "announce"
-  | "open_registration"
   | "celebrate"
   | "cancel"
   | "ask_for_help";
@@ -48,7 +47,6 @@ export const DATE_REQUEST_INITIAL: StatusPair = {
 export const ALLOWED_INITIAL_PAIRS: readonly StatusPair[] = [
   { statusPublic: "reserved", statusInternal: "looking_for_venue" },
   { statusPublic: "reserved", statusInternal: "asked_for_help" },
-  { statusPublic: "open", statusInternal: "looking_for_venue" },
   { statusPublic: "confirmed", statusInternal: "venue_found" },
   { statusPublic: "announced", statusInternal: "wca_approved" },
   { statusPublic: "unavailable", statusInternal: "cancelled" },
@@ -104,10 +102,8 @@ const TRANSITIONS: Record<TransitionId, TransitionDef> = {
       statusInternal: "venue_found",
     }),
     canApply: (from) =>
-      !isCancelled(from) &&
-      (from.statusPublic === "open" || from.statusPublic === "reserved"),
-    rejectMessage:
-      "Solo se puede confirmar sede desde fecha abierta o reservada",
+      !isCancelled(from) && from.statusPublic === "reserved",
+    rejectMessage: "Solo se puede confirmar sede desde fecha reservada",
   },
   announce: {
     id: "announce",
@@ -122,25 +118,6 @@ const TRANSITIONS: Record<TransitionId, TransitionDef> = {
     }),
     canApply: (from) => from.statusPublic !== "announced" && !isCancelled(from),
     rejectMessage: "No se puede anunciar esta competencia",
-  },
-  open_registration: {
-    id: "open_registration",
-    effects: {
-      requiresSocialPublish: false,
-      archiveBoard: false,
-      notify: true,
-    },
-    resolveTo: () => ({
-      statusPublic: "announced",
-      statusInternal: "registration_open",
-    }),
-    canApply: (from) =>
-      from.statusPublic === "announced" &&
-      from.statusInternal !== "registration_open" &&
-      from.statusInternal !== "celebrated" &&
-      from.statusInternal !== "cancelled",
-    rejectMessage:
-      "El registro solo se abre en competencias anunciadas activas",
   },
   celebrate: {
     id: "celebrate",
@@ -215,9 +192,6 @@ export function normalizeStatusIntent(to: StatusPair): StatusPair {
     return { statusPublic: "announced", statusInternal: "celebrated" };
   }
   if (to.statusPublic === "announced") {
-    if (to.statusInternal === "registration_open") {
-      return to;
-    }
     return { statusPublic: "announced", statusInternal: "wca_approved" };
   }
   return to;

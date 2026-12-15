@@ -4,8 +4,6 @@ export function formatPublicStatus(
   status: Competition["statusPublic"],
 ): string {
   switch (status) {
-    case "open":
-      return "Fecha Abierta";
     case "reserved":
       return "Fecha Reservada";
     case "confirmed":
@@ -33,8 +31,6 @@ export function formatInternalStatus(
       return "Sede encontrada";
     case "wca_approved":
       return "Aprobado por la WCA";
-    case "registration_open":
-      return "Registro abierto";
     case "celebrated":
       return "Celebrado";
     case "cancelled":
@@ -48,8 +44,6 @@ export function getPublicStatusColor(
   status: Competition["statusPublic"],
 ): string {
   switch (status) {
-    case "open":
-      return "bg-pink-300 dark:bg-pink-600 text-pink-800 dark:text-pink-900 hover:bg-pink-200 dark:hover:bg-pink-300";
     case "reserved":
       return "bg-yellow-300 dark:bg-yellow-600 text-yellow-800 dark:text-yellow-900 hover:bg-yellow-200 dark:hover:bg-yellow-300";
     case "confirmed":
@@ -76,8 +70,6 @@ export function getInternalStatusColor(
       return "bg-blue-100 text-blue-800 dark:bg-blue-200 dark:text-blue-900 hover:bg-blue-200 dark:hover:bg-blue-300";
     case "wca_approved":
       return "bg-indigo-100 text-indigo-800 dark:bg-indigo-200 dark:text-indigo-900 hover:bg-indigo-200 dark:hover:bg-indigo-300";
-    case "registration_open":
-      return "bg-green-100 text-green-800 dark:bg-green-200 dark:text-green-900 hover:bg-green-200 dark:hover:bg-green-300";
     case "celebrated":
       return "bg-purple-100 text-purple-800 dark:bg-purple-200 dark:text-purple-900 hover:bg-purple-200 dark:hover:bg-purple-300";
     case "cancelled":

@@ -56,7 +56,6 @@ export const createCompetitionSchema = z
     wcaCompetitionUrl: z.url("URL inválida").optional().or(z.literal("")),
     capacity: z.number().min(2, "La capacidad debe ser al menos 2").optional(),
     statusPublic: z.enum([
-      "open",
       "reserved",
       "confirmed",
       "announced",
@@ -68,7 +67,6 @@ export const createCompetitionSchema = z
       "looking_for_venue",
       "venue_found",
       "wca_approved",
-      "registration_open",
       "celebrated",
       "cancelled",
     ]),
@@ -143,7 +141,6 @@ export const updateCompetitionSchema = z
     wcaCompetitionUrl: z.url("URL inválida").optional().or(z.literal("")),
     capacity: z.number().min(2, "La capacidad debe ser al menos 2").optional(),
     statusPublic: z.enum([
-      "open",
       "reserved",
       "confirmed",
       "announced",
@@ -155,7 +152,6 @@ export const updateCompetitionSchema = z
       "looking_for_venue",
       "venue_found",
       "wca_approved",
-      "registration_open",
       "celebrated",
       "cancelled",
     ]),

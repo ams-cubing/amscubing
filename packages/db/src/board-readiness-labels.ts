@@ -25,14 +25,14 @@ export function isListTitle(title: string, expected: string) {
   return normalizeListTitle(title) === normalizeListTitle(expected);
 }
 
-/** Soft gate stages before confirm_venue (open/reserved). */
+/** Soft gate stages before confirm_venue (reserved). */
 export type PreVenueConfirmStage =
   | "duties_pending"
   | "venue_pending"
   | "venue_ready";
 
 /**
- * Order for open/reserved: Responsabilidades first, then Permiso de sede.
+ * Order for reserved: Responsabilidades first, then Permiso de sede.
  * Returns null when neither card is present.
  */
 export function resolvePreVenueConfirmStage(input: {

@@ -40,7 +40,7 @@ export const BUDGET_LINE_CATEGORY_LABELS: Record<BudgetLineCategory, string> = {
   premios: "Premios",
   papeleria: "Papelería",
   equipo: "Equipo",
-  cuota_wca: "Cuota WCA (máx. 5% / $10)",
+  cuota_wca: "Cuota WCA (Band 2)",
   cuota_ams: "Cuota AMS (máx. 5% / $10)",
   comision_stripe: "Comisión Stripe (3.6% + $3)",
   inscripciones: "Inscripciones",
@@ -88,18 +88,35 @@ export const ALWAYS_SYSTEM_FEE_CATEGORIES: readonly BudgetLineCategory[] = [
 ];
 
 export const STRIPE_FEE_CATEGORY: BudgetLineCategory = "comision_stripe";
+export const WCA_DUES_CATEGORY: BudgetLineCategory = "cuota_wca";
 
 export const SYSTEM_FEE_CATEGORIES: readonly BudgetLineCategory[] = [
   ...ALWAYS_SYSTEM_FEE_CATEGORIES,
   STRIPE_FEE_CATEGORY,
 ];
 
+/** AMS dues: 5% of MXN fee, floored at $10 MXN per competitor. */
 export const FEE_RATE_BPS = 500; // 5%
-/** MXN floor per competitor for WCA (Band 2 ≈ $0.50 USD) and AMS. */
 export const FEE_FLOOR_CENTS_PER_COMPETITOR = 1000; // $10 MXN
+
+/**
+ * WCA dues for Mexico (country Band 2): max($0.50 USD, 5% of entry fee in USD)
+ * per accepted competitor. See https://www.worldcubeassociation.org/wfc/country-bands
+ */
+export const WCA_BAND_FEE_RATE_BPS = 500; // 5% for bands 1–2
+export const WCA_BAND_FLOOR_USD_CENTS = 50; // $0.50 USD
+
 /** Stripe Mexico domestic card rate. */
 export const STRIPE_RATE_BPS = 360; // 3.6%
 export const STRIPE_FIXED_CENTS = 300; // $3 MXN
+
+/** Format USD amounts stored in cents (e.g. WCA dues). */
+export function formatUsdCents(cents: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(cents / 100);
+}
 
 /** Organizers can edit the plan only until it is sent (or after a return). */
 export const PLAN_EDITABLE_STATUSES: readonly BudgetStatus[] = ["draft"];

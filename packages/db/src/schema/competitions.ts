@@ -21,7 +21,6 @@ import { boards } from "./boards";
 import { states } from "./geo";
 
 export const publicStatusEnum = pgEnum("public_status", [
-  "open", // Fecha abierta
   "reserved", // Fecha reservada
   "confirmed", // Sede confirmada
   "announced", // Competencia anunciada
@@ -34,7 +33,6 @@ export const internalStatusEnum = pgEnum("internal_status", [
   "looking_for_venue",
   "venue_found", // Sede encontrada
   "wca_approved", // Aprobada por la WCA
-  "registration_open", // Registro abierto
   "celebrated", // Competencia finalizada
   "cancelled", // Competencia cancelada
 ]);
