@@ -512,6 +512,13 @@
       "when": 1795571000000,
       "tag": "0072_budget_participating_competitor_count",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795572000000,
+      "tag": "0073_competition_organizer_role_description",
+      "breakpoints": true
     }
   ]
 }
