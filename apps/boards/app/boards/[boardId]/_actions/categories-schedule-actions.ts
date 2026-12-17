@@ -28,7 +28,11 @@ import { log } from "@workspace/server/log";
 import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
   boardsToolsBetaDenial,
@@ -243,6 +247,7 @@ export async function saveCategoriesScheduleFromCard(input: {
       return { ok: false, message: "No se pudo recargar el formato" };
     }
 
+    await touchBoardUpdatedAt(parsed.data.boardId);
     revalidatePath(`/boards/${parsed.data.boardId}`);
     log.info("boards.categories_schedule.saved", {
       boardId: parsed.data.boardId,

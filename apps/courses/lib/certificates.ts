@@ -76,6 +76,7 @@ export async function issueCertificate(courseId: number, userId: string) {
       name: learner.name,
       wcaId: learner.wcaId,
       courseTitle: course.title,
+      versionLabel: course.versionLabel ?? null,
       completedAt: enrollment.completedAt.toISOString(),
       issuedAt: new Date().toISOString(),
       ...(await scoreCourse(tx, courseId, userId)),

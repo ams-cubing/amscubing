@@ -11,7 +11,11 @@ import {
 } from "@workspace/social";
 
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 
 export type SaveCompetitionWcaUrlResult =
   | {
@@ -77,6 +81,7 @@ export async function saveCompetitionWcaUrl(input: {
     });
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return {
     ok: true,

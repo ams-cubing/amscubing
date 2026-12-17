@@ -11,6 +11,7 @@ import { CompetitionDetailView } from "./_components/competition-detail-view";
 import { CompetitionBudgetSection } from "./_components/competition-budget-section";
 import { CompetitionCustomEmailSection } from "./_components/competition-custom-email-section";
 import { CompetitionEquipmentSection } from "./_components/competition-equipment-section";
+import { CompetitionIncidentsSection } from "./_components/competition-incidents-section";
 import { DetailsDialog } from "./_components/details-dialog";
 import {
   getCompetitionLogs,
@@ -84,6 +85,7 @@ async function PageContent({
 
         <CompetitionEquipmentSection competitionId={competition.id} />
         <CompetitionBudgetSection competitionId={competition.id} />
+        <CompetitionIncidentsSection competitionId={competition.id} />
         <CompetitionCustomEmailSection competitionId={competition.id} />
 
         <div className="bg-card border rounded-lg p-4 md:p-6 shadow-sm">

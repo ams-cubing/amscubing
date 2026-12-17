@@ -18,6 +18,7 @@ import {
   assertChecklistItemOnBoard,
   assertChecklistOnBoard,
   requireBoardAccess,
+  touchBoardUpdatedAt,
 } from "../_lib/board-access";
 
 async function assertCanEditCardChecklists(
@@ -66,6 +67,7 @@ export async function toggleChecklistItemAction(input: {
     });
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -95,6 +97,7 @@ export async function addChecklistItemAction(input: {
     position: nextPosition,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -113,6 +116,7 @@ export async function addChecklistAction(input: {
     position: 0,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -129,6 +133,7 @@ export async function deleteChecklistAction(input: {
 
   await db.delete(checklists).where(eq(checklists.id, input.checklistId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -159,7 +164,8 @@ export async function ensureOrganizerDutiesChecklistAction(input: {
   );
 
   if (changed) {
-    revalidatePath(`/boards/${input.boardId}`);
+    await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
   }
 
   return { changed };

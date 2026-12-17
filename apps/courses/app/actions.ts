@@ -8,7 +8,7 @@ import {
   courseProgress,
   courseQuizAttempts,
 } from "@workspace/db/schema";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -68,8 +68,20 @@ export async function saveCourse(
   return runAction(() => saveCourseData(data));
 }
 
+const optionalText = (data: FormData, field: string, max = 200) => {
+  const raw = String(data.get(field) ?? "").trim();
+  if (!raw) return null;
+  if (raw.length > max) throw new ActionError("El texto es demasiado largo.");
+  return raw;
+};
+
 async function saveCourseData(data: FormData) {
   const viewer = await requireManager();
+  const seriesKeyRaw = optionalText(data, "seriesKey", 100)?.toLowerCase() ?? null;
+  if (seriesKeyRaw && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(seriesKeyRaw))
+    throw new ActionError(
+      "La clave de serie solo admite letras minúsculas, números y guiones",
+    );
   const values = {
     title: text(data, "title"),
     slug: text(data, "slug").toLowerCase(),
@@ -78,6 +90,8 @@ async function saveCourseData(data: FormData) {
     status: z
       .enum(["draft", "published", "archived"])
       .parse(data.get("status")),
+    versionLabel: optionalText(data, "versionLabel", 50),
+    seriesKey: seriesKeyRaw,
     updatedAt: new Date(),
   };
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(values.slug))
@@ -95,17 +109,45 @@ async function saveCourseData(data: FormData) {
     if (!existing) throw new ActionError("El curso ya no existe.");
     wasPublished = existing.status === "published";
     try {
-      await db.update(courses).set(values).where(eq(courses.id, courseId));
+      await db.transaction(async (tx) => {
+        if (values.status === "published" && values.seriesKey) {
+          await tx
+            .update(courses)
+            .set({ status: "archived", updatedAt: new Date() })
+            .where(
+              and(
+                eq(courses.seriesKey, values.seriesKey),
+                eq(courses.status, "published"),
+                ne(courses.id, courseId),
+              ),
+            );
+        }
+        await tx.update(courses).set(values).where(eq(courses.id, courseId));
+      });
     } catch {
       throw new ActionError("Ese enlace ya lo usa otro curso.");
     }
   } else {
     let created;
     try {
-      [created] = await db
-        .insert(courses)
-        .values({ ...values, createdBy: viewer.id })
-        .returning();
+      created = await db.transaction(async (tx) => {
+        if (values.status === "published" && values.seriesKey) {
+          await tx
+            .update(courses)
+            .set({ status: "archived", updatedAt: new Date() })
+            .where(
+              and(
+                eq(courses.seriesKey, values.seriesKey),
+                eq(courses.status, "published"),
+              ),
+            );
+        }
+        const [inserted] = await tx
+          .insert(courses)
+          .values({ ...values, createdBy: viewer.id })
+          .returning();
+        return inserted;
+      });
     } catch {
       throw new ActionError("Ese enlace ya lo usa otro curso.");
     }
@@ -119,6 +161,122 @@ async function saveCourseData(data: FormData) {
   updateTag("courses");
   revalidatePath("/admin", "layout");
   redirect(`/admin/cursos/${courseId}?aviso=guardado`);
+}
+
+export async function createCourseVersion(
+  _state: ActionResult | null,
+  data: FormData,
+): Promise<ActionResult> {
+  return runAction(() => createCourseVersionData(data));
+}
+
+async function createCourseVersionData(data: FormData) {
+  const viewer = await requireManager();
+  const sourceCourseId = id(data, "sourceCourseId");
+  const versionLabel = text(data, "versionLabel", 50);
+  const slug = text(data, "slug", 200).toLowerCase();
+  const customTitle = optionalText(data, "title", 200);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
+    throw new ActionError(
+      "El enlace solo admite letras minúsculas, números y guiones",
+    );
+
+  let newCourseId: number;
+  try {
+    newCourseId = await db.transaction(async (tx) => {
+      const [source] = await tx
+        .select()
+        .from(courses)
+        .where(eq(courses.id, sourceCourseId));
+      if (!source) throw new ActionError("El curso origen ya no existe.");
+
+      const seriesKey = source.seriesKey ?? source.slug;
+      if (!source.seriesKey) {
+        await tx
+          .update(courses)
+          .set({ seriesKey, updatedAt: new Date() })
+          .where(eq(courses.id, source.id));
+      }
+
+      const [maxRow] = await tx
+        .select({
+          maxVersion: sql<number>`coalesce(max(${courses.versionNumber}), 0)`,
+        })
+        .from(courses)
+        .where(eq(courses.seriesKey, seriesKey));
+      const nextVersionNumber = Number(maxRow?.maxVersion ?? 0) + 1;
+
+      const [created] = await tx
+        .insert(courses)
+        .values({
+          title: customTitle ?? source.title,
+          slug,
+          description: source.description,
+          coverUrl: source.coverUrl,
+          status: "draft",
+          createdBy: viewer.id,
+          seriesKey,
+          versionLabel,
+          versionNumber: nextVersionNumber,
+          supersedesCourseId: source.id,
+        })
+        .returning({ id: courses.id });
+
+      const sourceModules = await tx
+        .select()
+        .from(courseModules)
+        .where(eq(courseModules.courseId, source.id))
+        .orderBy(asc(courseModules.position), asc(courseModules.id));
+
+      const moduleIdMap = new Map<number, number>();
+      for (const mod of sourceModules) {
+        const [insertedMod] = await tx
+          .insert(courseModules)
+          .values({
+            courseId: created!.id,
+            title: mod.title,
+            position: mod.position,
+          })
+          .returning({ id: courseModules.id });
+        moduleIdMap.set(mod.id, insertedMod!.id);
+      }
+
+      const sourceLessons = await tx
+        .select()
+        .from(courseLessons)
+        .where(eq(courseLessons.courseId, source.id))
+        .orderBy(asc(courseLessons.position), asc(courseLessons.id));
+
+      if (sourceLessons.length > 0) {
+        await tx.insert(courseLessons).values(
+          sourceLessons.map((lesson) => ({
+            courseId: created!.id,
+            moduleId:
+              lesson.moduleId !== null
+                ? (moduleIdMap.get(lesson.moduleId) ?? null)
+                : null,
+            title: lesson.title,
+            content: lesson.content,
+            videoUrl: lesson.videoUrl,
+            position: lesson.position,
+            quiz: lesson.quiz,
+            passPercent: lesson.passPercent,
+            quizQuestionCount: lesson.quizQuestionCount,
+            requiresReview: lesson.requiresReview,
+          })),
+        );
+      }
+
+      return created!.id;
+    });
+  } catch (error) {
+    if (error instanceof ActionError) throw error;
+    throw new ActionError("Ese enlace ya lo usa otro curso.");
+  }
+
+  updateTag("courses");
+  revalidatePath("/admin", "layout");
+  redirect(`/admin/cursos/${newCourseId}?aviso=version-creada`);
 }
 
 export async function saveModule(

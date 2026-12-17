@@ -33,7 +33,11 @@ import {
   type IncidentEventOption,
 } from "@/lib/wca-incident-options";
 
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 import {
   boardHasToolsBeta,
   boardsToolsBetaDenial,
@@ -360,6 +364,7 @@ export async function saveIncidentsSheetUrl(
     cleared: input.url == null,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return {
     ok: true,

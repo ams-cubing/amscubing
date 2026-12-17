@@ -32,7 +32,11 @@ import {
 } from "@/lib/wca-organizer-counts";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
   boardsToolsBetaDenial,
@@ -348,6 +352,7 @@ export async function saveCompetitionDetailsFromCard(input: {
       return { ok: false, message: "No se pudieron recargar los detalles" };
     }
 
+    await touchBoardUpdatedAt(parsed.data.boardId);
     revalidatePath(`/boards/${parsed.data.boardId}`);
     log.info("boards.competition_details.saved", {
       boardId: parsed.data.boardId,

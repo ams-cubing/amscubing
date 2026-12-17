@@ -1,6 +1,11 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getLearner, signInUrl } from "@/lib/auth";
-import { getCourse, getProgress } from "@/lib/data";
+import {
+  getCourse,
+  getProgress,
+  getPublishedCoursesBySeries,
+} from "@/lib/data";
 import { cleanHtml } from "@/lib/content";
 import { Curriculum } from "@/components/curriculum";
 import { Submit } from "@/components/submit";
@@ -11,6 +16,7 @@ import { AmsSignInLink } from "@workspace/ui/components/ams-sign-in-link";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import {
+  Callout,
   Eyebrow,
   PageHeading,
   Pill,
@@ -28,8 +34,17 @@ export default async function CoursePage({
 }) {
   const { slug } = await params;
   const viewer = await getLearner();
-  const course = await getCourse(slug, viewer?.canManage);
+  const course = await getCourse(slug, viewer?.canManage, !!viewer);
   const p = viewer ? await getProgress(course.id, viewer.id) : null;
+  if (course.status === "archived" && !viewer?.canManage && !p?.enrollment) {
+    notFound();
+  }
+  const newerPublished =
+    course.status === "archived" && course.seriesKey
+      ? (await getPublishedCoursesBySeries([course.seriesKey])).get(
+          course.seriesKey,
+        )
+      : undefined;
   const done = completedLessonIds(
     course.lessons,
     p?.progress ?? [],
@@ -45,6 +60,24 @@ export default async function CoursePage({
         </Link>{" "}
         / {course.title}
       </div>
+      {newerPublished && newerPublished.id !== course.id && (
+        <Callout>
+          Esta es una versión anterior
+          {course.versionLabel ? ` (${course.versionLabel})` : ""} del curso. Hay
+          una nueva versión vigente
+          {newerPublished.versionLabel
+            ? ` (${newerPublished.versionLabel})`
+            : ""}
+          .{" "}
+          <Link
+            prefetch={false}
+            href={`/cursos/${newerPublished.slug}`}
+            className={textLinkClass}
+          >
+            Ir a la versión actual →
+          </Link>
+        </Callout>
+      )}
       <div className="grid items-start gap-7.5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-5.5">
           <article className={panelClass}>

@@ -32,7 +32,11 @@ import { log } from "@workspace/server/log";
 import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { getCalendarUrl } from "@/lib/urls";
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 
 export type EquipmentCardData = {
   sheet: CompetitionEquipmentSheet;
@@ -224,6 +228,7 @@ export async function saveEquipmentRequestFromCard(
     });
 
     if (input.submit) {
+      await touchBoardUpdatedAt(input.boardId);
       revalidatePath(`/boards/${input.boardId}`);
     }
 

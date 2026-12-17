@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
@@ -9,6 +10,7 @@ import {
   isListTitle,
 } from "@workspace/db/board-readiness-labels";
 import { Badge } from "@workspace/ui/components/badge";
+import { Button } from "@workspace/ui/components/button";
 import {
   Kanban,
   KanbanBoard,
@@ -21,6 +23,7 @@ import { runBoardAction } from "@/lib/run-board-action";
 
 import { moveCardAction } from "../_actions/board-actions";
 import { isDelegateOnlyCard } from "../_lib/delegate-only-card";
+import { useBoardFreshness } from "../_lib/use-board-freshness";
 import {
   boardToColumns,
   cardKey,
@@ -145,6 +148,20 @@ export function BoardKanban({
     ? (cardsById.get(selectedCardId) ?? null)
     : null;
 
+  const boardVersion =
+    board.updatedAt instanceof Date
+      ? board.updatedAt.toISOString()
+      : String(board.updatedAt);
+
+  const { hasRemoteUpdates, refreshNow } = useBoardFreshness({
+    boardId: board.id,
+    version: boardVersion,
+    enabled: !readOnly,
+    isPaused: selectedCard !== null,
+    isDraggingRef,
+    onRefresh: () => router.refresh(),
+  });
+
   async function persistMove(next: ColumnsState, activeCardId: string) {
     let toListId: number | null = null;
     let ordered: number[] = [];
@@ -232,7 +249,27 @@ export function BoardKanban({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {hasRemoteUpdates && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-60 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-sm shadow-lg backdrop-blur"
+        >
+          <span className="text-muted-foreground">
+            Hay cambios nuevos en el tablero
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
+            onClick={refreshNow}
+          >
+            <RefreshCw className="size-3.5" />
+            Actualizar
+          </Button>
+        </div>
+      )}
       <Kanban
         value={columns}
         onValueChange={(next) => {

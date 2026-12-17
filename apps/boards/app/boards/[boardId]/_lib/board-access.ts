@@ -46,6 +46,13 @@ export async function resolveSessionUserId(actor: {
   throw new Error("Sesión desactualizada; cierra sesión y vuelve a entrar");
 }
 
+export async function touchBoardUpdatedAt(boardId: number): Promise<void> {
+  await db
+    .update(boards)
+    .set({ updatedAt: new Date() })
+    .where(eq(boards.id, boardId));
+}
+
 export async function requireBoardAccess(boardId: number) {
   const session = await requireSessionOrUnauthorized();
   const currentUser = session.user;

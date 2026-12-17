@@ -17,7 +17,11 @@ import {
   type CompetitionSocialMutationResult,
 } from "@workspace/social";
 
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 import { requireDelegate } from "@/lib/session";
 
 async function moveSocialCardToAprobado(
@@ -93,6 +97,7 @@ export async function saveCompetitionSocialFields(input: {
     }
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return { ok: true, message: "Datos de publicación guardados" };
 }
@@ -122,7 +127,8 @@ async function requireDelegateBoardCompetition(boardId: number) {
   };
 }
 
-function revalidateBoardSocial(boardId: number) {
+async function revalidateBoardSocial(boardId: number) {
+  await touchBoardUpdatedAt(boardId);
   revalidatePath(`/boards/${boardId}`);
 }
 
@@ -137,7 +143,7 @@ export async function retryBoardCompetitionSocialPublish(
   const result = await retryCompetitionSocialPublish(gate.competitionId);
   if (result.ok) {
     await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
-    revalidateBoardSocial(boardId);
+    await revalidateBoardSocial(boardId);
   }
   return result;
 }
@@ -153,7 +159,7 @@ export async function completeBoardCompetitionInstagramPublish(
   const result = await completeCompetitionInstagramPublish(gate.competitionId);
   if (result.ok) {
     await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
-    revalidateBoardSocial(boardId);
+    await revalidateBoardSocial(boardId);
   }
   return result;
 }
@@ -171,7 +177,7 @@ export async function markBoardCompetitionSocialManual(
   );
   if (result.ok) {
     await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
-    revalidateBoardSocial(boardId);
+    await revalidateBoardSocial(boardId);
   }
   return result;
 }

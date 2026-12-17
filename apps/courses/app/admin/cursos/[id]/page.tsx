@@ -7,7 +7,7 @@ import {
   courseLessons,
   user,
 } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { requireManager } from "@/lib/auth";
 import { getCourse } from "@/lib/data";
@@ -22,12 +22,13 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Submit } from "@/components/submit";
 import {
   PageHeading,
+  Pill,
   panelClass,
   smallClass,
   tdClass,
   thClass,
 } from "@/components/ui";
-import { saveModule } from "@/app/actions";
+import { createCourseVersion, saveModule } from "@/app/actions";
 import { calculateCourseScore, formatCourseScore } from "@/lib/course-score";
 
 const sectionTitleClass = "ams-heading mb-5 text-2xl font-bold";
@@ -70,6 +71,151 @@ export default async function EditCourse({
     .from(courseProgress)
     .innerJoin(courseLessons, eq(courseProgress.lessonId, courseLessons.id))
     .where(eq(courseLessons.courseId, course.id));
+
+  const siblingVersions = base.seriesKey
+    ? await db
+        .select({
+          id: courses.id,
+          slug: courses.slug,
+          title: courses.title,
+          status: courses.status,
+          versionLabel: courses.versionLabel,
+          versionNumber: courses.versionNumber,
+        })
+        .from(courses)
+        .where(eq(courses.seriesKey, base.seriesKey))
+        .orderBy(desc(courses.versionNumber), desc(courses.id))
+    : [];
+
+  const otherVersionIds = siblingVersions
+    .filter((v) => v.id !== course.id)
+    .map((v) => v.id);
+
+  type VersionComplianceRow = {
+    userId: string;
+    name: string;
+    wcaId: string | null;
+    email: string;
+    status: "current_completed" | "current_in_progress" | "needs_renewal";
+    latestVersionLabel: string;
+    completedAt: Date | null;
+  };
+
+  let complianceRows: VersionComplianceRow[] = [];
+  if (otherVersionIds.length > 0) {
+    const versionById = new Map(siblingVersions.map((v) => [v.id, v]));
+    const allSeriesEnrollments = await db
+      .select({
+        userId: user.id,
+        name: user.name,
+        wcaId: user.wcaId,
+        email: user.email,
+        courseId: courseEnrollments.courseId,
+        completedAt: courseEnrollments.completedAt,
+      })
+      .from(courseEnrollments)
+      .innerJoin(user, eq(user.id, courseEnrollments.userId))
+      .where(
+        inArray(
+          courseEnrollments.courseId,
+          siblingVersions.map((v) => v.id),
+        ),
+      );
+
+    const byUser = new Map<
+      string,
+      {
+        name: string;
+        wcaId: string | null;
+        email: string;
+        currentEnrolled: boolean;
+        currentCompletedAt: Date | null;
+        bestPriorCompleted: {
+          versionNumber: number;
+          label: string;
+          completedAt: Date;
+        } | null;
+      }
+    >();
+
+    for (const row of allSeriesEnrollments) {
+      let entry = byUser.get(row.userId);
+      if (!entry) {
+        entry = {
+          name: row.name,
+          wcaId: row.wcaId,
+          email: row.email,
+          currentEnrolled: false,
+          currentCompletedAt: null,
+          bestPriorCompleted: null,
+        };
+        byUser.set(row.userId, entry);
+      }
+      if (row.courseId === course.id) {
+        entry.currentEnrolled = true;
+        if (row.completedAt) entry.currentCompletedAt = row.completedAt;
+      } else if (row.completedAt) {
+        const ver = versionById.get(row.courseId);
+        const verNum = ver?.versionNumber ?? 0;
+        const label = ver?.versionLabel ?? `v${verNum}`;
+        if (
+          !entry.bestPriorCompleted ||
+          verNum > entry.bestPriorCompleted.versionNumber
+        ) {
+          entry.bestPriorCompleted = {
+            versionNumber: verNum,
+            label,
+            completedAt: row.completedAt,
+          };
+        }
+      }
+    }
+
+    const currentLabel =
+      base.versionLabel ?? `v${base.versionNumber}`;
+    for (const [userId, entry] of byUser) {
+      if (entry.currentCompletedAt) {
+        complianceRows.push({
+          userId,
+          name: entry.name,
+          wcaId: entry.wcaId,
+          email: entry.email,
+          status: "current_completed",
+          latestVersionLabel: currentLabel,
+          completedAt: entry.currentCompletedAt,
+        });
+      } else if (entry.bestPriorCompleted) {
+        complianceRows.push({
+          userId,
+          name: entry.name,
+          wcaId: entry.wcaId,
+          email: entry.email,
+          status: "needs_renewal",
+          latestVersionLabel: entry.bestPriorCompleted.label,
+          completedAt: entry.bestPriorCompleted.completedAt,
+        });
+      } else if (entry.currentEnrolled) {
+        complianceRows.push({
+          userId,
+          name: entry.name,
+          wcaId: entry.wcaId,
+          email: entry.email,
+          status: "current_in_progress",
+          latestVersionLabel: currentLabel,
+          completedAt: null,
+        });
+      }
+    }
+
+    const order: Record<VersionComplianceRow["status"], number> = {
+      needs_renewal: 0,
+      current_in_progress: 1,
+      current_completed: 2,
+    };
+    complianceRows.sort(
+      (a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name),
+    );
+  }
   const moduleFields = (title?: string, position?: number) => (
     <div className="grid gap-x-4.5 sm:grid-cols-2">
       <AmsField label="Nombre">
@@ -94,6 +240,7 @@ export default async function EditCourse({
           messages={{
             guardado: "Curso guardado.",
             "leccion-guardada": "Lección guardada.",
+            "version-creada": "Nueva versión creada en borrador.",
           }}
         />
       </Suspense>
@@ -115,6 +262,84 @@ export default async function EditCourse({
         <section className={panelClass}>
           <h2 className={sectionTitleClass}>Información del curso</h2>
           <CourseEditor course={course} />
+        </section>
+        <section className={panelClass}>
+          <h2 className={sectionTitleClass}>Versiones del curso</h2>
+          {siblingVersions.length > 0 && (
+            <ul className="mb-5 divide-y divide-ams-navy/10">
+              {siblingVersions.map((v) => (
+                <li
+                  key={v.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {v.id === course.id ? (
+                      <strong className="font-semibold">
+                        {v.versionLabel ?? `v${v.versionNumber}`} · {v.title}
+                      </strong>
+                    ) : (
+                      <Link
+                        prefetch={false}
+                        href={`/admin/cursos/${v.id}`}
+                        className="hover:text-ams-red"
+                      >
+                        {v.versionLabel ?? `v${v.versionNumber}`} · {v.title}
+                      </Link>
+                    )}
+                    <span className={smallClass}>/{v.slug}</span>
+                  </div>
+                  <Pill tone={v.status === "published" ? "success" : "neutral"}>
+                    {v.status === "published"
+                      ? "Publicado"
+                      : v.status === "draft"
+                        ? "Borrador"
+                        : "Archivado"}
+                  </Pill>
+                </li>
+              ))}
+            </ul>
+          )}
+          <details className={detailsClass}>
+            <summary className={summaryClass}>
+              + Crear nueva versión a partir de este curso
+            </summary>
+            <p className={cn(smallClass, "mt-2")}>
+              Clona los módulos, lecciones y cuestionarios en un borrador nuevo.
+              Al publicar la nueva versión, la versión publicada anterior de la
+              misma serie se archivará automáticamente conservando historial y
+              certificados.
+            </p>
+            <ActionForm action={createCourseVersion} className="pt-4">
+              <input type="hidden" name="sourceCourseId" value={course.id} />
+              <div className="grid gap-x-4.5 sm:grid-cols-2">
+                <AmsField label="Etiqueta de la nueva versión">
+                  <Input
+                    name="versionLabel"
+                    required
+                    maxLength={50}
+                    placeholder="2027"
+                  />
+                </AmsField>
+                <AmsField label="Enlace (slug) de la nueva versión">
+                  <Input
+                    name="slug"
+                    required
+                    maxLength={200}
+                    pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                    placeholder={`${course.slug}-2027`}
+                  />
+                </AmsField>
+              </div>
+              <AmsField label="Nombre del curso (opcional, deja vacío para conservar el actual)">
+                <Input
+                  name="title"
+                  maxLength={200}
+                  defaultValue={course.title}
+                />
+              </AmsField>
+              <Submit>Clonar como borrador</Submit>
+            </ActionForm>
+          </details>
         </section>
         <section className={panelClass}>
           <h2 className={sectionTitleClass}>Módulos</h2>
@@ -214,6 +439,69 @@ export default async function EditCourse({
             </p>
           )}
         </section>
+        {complianceRows.length > 0 && (
+          <section className={cn(panelClass, "overflow-x-auto")}>
+            <h2 className={sectionTitleClass}>
+              Seguimiento de versiones ({base.seriesKey})
+            </h2>
+            <p className={cn(smallClass, "mb-4")}>
+              {
+                complianceRows.filter((r) => r.status === "current_completed")
+                  .length
+              }{" "}
+              con esta versión ·{" "}
+              {
+                complianceRows.filter((r) => r.status === "needs_renewal")
+                  .length
+              }{" "}
+              requieren actualizar ·{" "}
+              {
+                complianceRows.filter(
+                  (r) => r.status === "current_in_progress",
+                ).length
+              }{" "}
+              en progreso
+            </p>
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th className={thClass}>Alumno</th>
+                  <th className={thClass}>WCA ID</th>
+                  <th className={thClass}>Estado</th>
+                  <th className={thClass}>Última versión completada</th>
+                </tr>
+              </thead>
+              <tbody>
+                {complianceRows.map((row) => (
+                  <tr key={row.userId}>
+                    <td className={tdClass}>{row.name}</td>
+                    <td className={tdClass}>{row.wcaId ?? "—"}</td>
+                    <td className={tdClass}>
+                      <Pill
+                        tone={
+                          row.status === "current_completed"
+                            ? "success"
+                            : "neutral"
+                        }
+                      >
+                        {row.status === "current_completed"
+                          ? "Actualizado"
+                          : row.status === "needs_renewal"
+                            ? "Requiere actualizar"
+                            : "En progreso"}
+                      </Pill>
+                    </td>
+                    <td className={tdClass}>
+                      {row.completedAt
+                        ? `${row.latestVersionLabel} (${row.completedAt.toLocaleDateString("es-MX")})`
+                        : "Pendiente"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
       </div>
     </section>
   );

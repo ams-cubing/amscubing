@@ -10,6 +10,7 @@ import {
   assertAttachmentOnBoard,
   assertCardOnBoard,
   requireBoardAccess,
+  touchBoardUpdatedAt,
 } from "../_lib/board-access";
 
 export async function addAttachmentAction(input: {
@@ -27,6 +28,7 @@ export async function addAttachmentAction(input: {
     url: input.url.trim(),
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -66,6 +68,7 @@ export async function updateAttachmentAction(input: {
       );
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -90,6 +93,7 @@ export async function removeAttachmentAction(input: {
       and(eq(cards.id, attachment.cardId), eq(cards.coverUrl, attachment.url)),
     );
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -118,5 +122,6 @@ export async function setCardCoverAction(input: {
 
   await db.update(cards).set({ coverUrl }).where(eq(cards.id, input.cardId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }

@@ -44,6 +44,7 @@ import {
   assertListOnBoard,
   assertUserAssignableToBoard,
   requireBoardAccess,
+  touchBoardUpdatedAt,
 } from "../_lib/board-access";
 import { log } from "@workspace/server/log";
 
@@ -163,6 +164,7 @@ export async function moveCardAction(input: {
     await maybeNotifyReadinessSuggestion(input.boardId, actor.id, urls);
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -208,6 +210,7 @@ export async function updateCardAction(input: {
     });
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -334,6 +337,7 @@ export async function toggleCardMemberAction(input: {
     });
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -371,6 +375,7 @@ export async function createCardAction(input: {
     });
   }
 
+  await touchBoardUpdatedAt(validated.boardId);
   revalidatePath(`/boards/${validated.boardId}`);
 }
 
@@ -396,6 +401,7 @@ export async function createListAction(input: {
     position: nextPosition,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -412,6 +418,7 @@ export async function deleteCardAction(input: {
 
   await db.delete(cards).where(eq(cards.id, input.cardId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -428,5 +435,6 @@ export async function deleteListAction(input: {
 
   await db.delete(boardLists).where(eq(boardLists.id, input.listId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
