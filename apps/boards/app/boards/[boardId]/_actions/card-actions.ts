@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
+import { syncBoardCompletionState } from "@workspace/db/board-completion";
 import {
   APPROVED_LIST_TITLE,
   HECHO_LIST_TITLE,
@@ -11,7 +12,10 @@ import {
   isListTitle,
 } from "@workspace/db/board-readiness";
 import { recordCardActivity } from "@workspace/db/card-activity";
-import { SCRAMBLE_GENERATION_CARD_TITLE } from "@workspace/db/data/ams-board-template";
+import {
+  DELEGATE_ONLY_CARD_TITLES,
+  isDelegateOnlyCard,
+} from "@workspace/db/data/ams-board-template";
 import {
   formatNotificationTitle,
   hrefForNotification,
@@ -67,11 +71,12 @@ export async function moveCardAction(input: {
     throw new Error("Las tarjetas de Recursos no se pueden mover");
   }
 
-  if (
-    card.title.trim() === SCRAMBLE_GENERATION_CARD_TITLE &&
-    actor.role !== "delegate"
-  ) {
-    throw new Error("Solo un delegado puede mover Generación de mezclas");
+  if (isDelegateOnlyCard(card.title) && actor.role !== "delegate") {
+    const lockedTitle =
+      [...DELEGATE_ONLY_CARD_TITLES].find(
+        (title) => title.trim() === card.title.trim(),
+      ) ?? card.title.trim();
+    throw new Error(`Solo un delegado puede mover ${lockedTitle}`);
   }
 
   if (
@@ -110,6 +115,8 @@ export async function moveCardAction(input: {
       details: { fromListTitle, toListTitle },
     });
   }
+
+  await syncBoardCompletionState(db, input.boardId);
 
   const board = await db.query.boards.findFirst({
     where: eq(boards.id, input.boardId),

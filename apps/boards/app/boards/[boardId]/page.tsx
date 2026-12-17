@@ -83,6 +83,7 @@ export default async function BoardPage({
 
   const isDelegate = user.role === "delegate";
   const isArchived = Boolean(board.archivedAt);
+  const isCompleted = Boolean(board.completedAt);
   const calendarUrl = getCalendarUrl();
   const competitionHref = board.competition
     ? `${calendarUrl}/panel/competencias/${board.competition.id}`
@@ -105,7 +106,9 @@ export default async function BoardPage({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {isArchived && (
         <div className="shrink-0 border-b bg-muted/50 px-4 py-2 text-center text-sm text-muted-foreground">
-          Este tablero está archivado y no se puede editar.
+          {isCompleted
+            ? "Este tablero está completado (todas las tarjetas en Aprobado) y archivado; no se puede editar."
+            : "Este tablero está archivado y no se puede editar."}
           {isDelegate ? " Puedes desarchivarlo o eliminarlo." : ""}
         </div>
       )}
@@ -117,7 +120,11 @@ export default async function BoardPage({
                 {board.name}
               </h1>
               {board.isTemplate && <Badge variant="secondary">Plantilla</Badge>}
-              {isArchived && <Badge variant="outline">Archivado</Badge>}
+              {isCompleted ? (
+                <Badge variant="outline">Completado</Badge>
+              ) : isArchived ? (
+                <Badge variant="outline">Archivado</Badge>
+              ) : null}
               {board.isDelegatesBoard ? (
                 <Badge variant="secondary">Solo delegados</Badge>
               ) : (

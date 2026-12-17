@@ -116,7 +116,7 @@ import {
   isScheduleCard,
 } from "../_lib/categories-schedule-card";
 import { isCompetitionDetailsCard } from "../_lib/competition-details-card";
-import { isScrambleGenerationCard } from "../_lib/scramble-card";
+import { isDelegateOnlyCard } from "../_lib/delegate-only-card";
 import { staffCardMode } from "../_lib/staff-cards";
 import { getCompetitionTeam } from "../_lib/team";
 
@@ -222,10 +222,10 @@ export function CardDialog({
     currentList?.title ?? "",
     RESOURCES_LIST_TITLE,
   );
-  const isScrambleCard = isScrambleGenerationCard(card.title);
-  const scrambleLocked = isScrambleCard && !canApproveCards;
-  const canMoveCard = !readOnly && !isResourcesCard && !scrambleLocked;
-  const checklistsReadOnly = readOnly || scrambleLocked;
+  const isDelegateOnly = isDelegateOnlyCard(card.title);
+  const delegateOnlyLocked = isDelegateOnly && !canApproveCards;
+  const canMoveCard = !readOnly && !isResourcesCard && !delegateOnlyLocked;
+  const checklistsReadOnly = readOnly || delegateOnlyLocked;
   const team = getCompetitionTeam(board);
   const descriptionLong = (description || card.description || "").length > 280;
   const displayDescription = description || card.description || "";
@@ -360,7 +360,7 @@ export function CardDialog({
       >
         <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
-            {scrambleLocked ? (
+            {delegateOnlyLocked ? (
               <p className="w-full text-xs text-muted-foreground">
                 Solo el delegado completa esta tarjeta.
               </p>

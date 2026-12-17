@@ -32,6 +32,11 @@ export const boards = pgTable("board", {
     .unique()
     .references((): AnyPgColumn => competitions.id, { onDelete: "cascade" }),
   archivedAt: timestamp("archived_at"),
+  /**
+   * Set when every non-Recursos card is in Aprobado (board is also archived).
+   * Cleared if a workflow card leaves Aprobado.
+   */
+  completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

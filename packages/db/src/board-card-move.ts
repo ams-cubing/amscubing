@@ -8,6 +8,7 @@ import {
   POR_HACER_LIST_TITLE,
   RESOURCES_LIST_TITLE,
 } from "./board-readiness-labels";
+import { syncBoardCompletionState } from "./board-completion";
 import { recordCardActivity } from "./card-activity";
 import { db } from "./index";
 import { boardLists, boards, cards } from "./schema";
@@ -164,6 +165,8 @@ export async function moveCompetitionCardToList(
     },
   });
 
+  await syncBoardCompletionState(dbx, card.boardId);
+
   return {
     moved: true,
     boardId: card.boardId,
@@ -240,6 +243,8 @@ export async function moveBoardCardToList(
       toListTitle: target.title,
     },
   });
+
+  await syncBoardCompletionState(dbx, input.boardId);
 
   return {
     moved: true,

@@ -2,6 +2,7 @@
 
 import {
   CUSTOM_EMAIL_CARD_TITLE,
+  DELEGATE_REPORT_CARD,
   EQUIPMENT_CARD,
   SCRAMBLE_GENERATION_CARD,
   ORGANIZER_DUTIES_CARD_TITLE,
@@ -13,6 +14,7 @@ import {
   STAFF_COURSE_URL,
   TEMPLATE_LISTS,
   VENUE_PERMISSION_CARD_TITLE,
+  WCA_RESULTS_CARD,
   WCA_WEBSITE_CARD,
   type TemplateListTitle,
 } from "./ams-board-template";
@@ -457,6 +459,14 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["post_celebrate", "finance"],
     description: "Hacer un informe final con ingresos, egresos y saldos.",
+  },
+  {
+    ...DELEGATE_REPORT_CARD,
+    labels: ["post_celebrate", "scoring"],
+  },
+  {
+    ...WCA_RESULTS_CARD,
+    labels: ["post_celebrate", "scoring"],
   },
   ORGANIZER_RESOURCES_CARD,
 ];

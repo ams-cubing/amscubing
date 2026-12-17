@@ -16,6 +16,7 @@ export type BoardListItem = {
   name: string;
   competitionId?: number | null;
   archivedAt?: string | Date | null;
+  completedAt?: string | Date | null;
   isDelegatesBoard?: boolean;
   boardsToolsBeta?: boolean;
   competition?: {
@@ -78,7 +79,11 @@ export function BoardList({
             </Badge>
           ) : null;
 
-        const archivedBadge = board.archivedAt ? (
+        const archivedBadge = board.completedAt ? (
+          <Badge variant="outline" className="shrink-0">
+            Completado
+          </Badge>
+        ) : board.archivedAt ? (
           <Badge variant="outline" className="shrink-0">
             Archivado
           </Badge>

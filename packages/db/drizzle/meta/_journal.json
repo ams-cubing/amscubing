@@ -526,6 +526,13 @@
       "when": 1795573000000,
       "tag": "0074_budget_on_the_spot_registrations",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795574000000,
+      "tag": "0075_board_completed_at",
+      "breakpoints": true
     }
   ]
 }

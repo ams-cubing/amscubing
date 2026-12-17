@@ -152,7 +152,11 @@ export async function unarchiveBoard(input: { boardId: number }) {
 
   await db
     .update(boards)
-    .set({ archivedAt: null, updatedAt: new Date() })
+    .set({
+      archivedAt: null,
+      completedAt: null,
+      updatedAt: new Date(),
+    })
     .where(eq(boards.id, input.boardId));
 
   revalidatePath("/");
