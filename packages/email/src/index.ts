@@ -543,7 +543,7 @@ export function competitionThankYouMarkdownBody(
       "",
       "## Reconocimientos digitales",
       "",
-      "Hemos preparado reconocimientos digitales para los competidores que obtuvieron podio en cada evento.",
+      "Hemos preparado reconocimientos digitales de participación para todos los competidores.",
       "",
       mdLink("Descargar reconocimientos", input.certificatesUrl.trim()),
     );
