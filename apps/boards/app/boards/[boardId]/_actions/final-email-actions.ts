@@ -256,6 +256,7 @@ async function loadBudgetSummaryForEmail(
       actualExpenseCents: sheet.summary.actualExpenseCents,
       actualNetCents: sheet.summary.actualNetCents,
     },
+    mxnPerUsd: sheet.wcaDuesEstimate.mxnPerUsd,
   };
 }
 

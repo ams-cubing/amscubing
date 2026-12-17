@@ -251,6 +251,7 @@ describe("competitionThankYouEmail", () => {
         actualExpenseCents: 5000,
         actualNetCents: 7000,
       },
+      mxnPerUsd: 20,
     });
     const html = markdownEmailBodyToHtml(
       "## Hola\n\nVer [sitio](https://example.com/a)\n\n{{resumen_gastos}}",
@@ -259,6 +260,9 @@ describe("competitionThankYouEmail", () => {
     expect(html).toContain('href="https://example.com/a"');
     expect(html).toContain("Inscripciones");
     expect(html).toContain("Remanente");
+    expect(html).toContain("USD");
+    expect(html).toContain("$6.00");
+    expect(html).toContain("20.00 MXN/USD");
     expect(html).not.toContain("{{resumen_gastos}}");
   });
 });
