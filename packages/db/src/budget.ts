@@ -252,17 +252,19 @@ export function countPayingCompetitors(
   return { acceptedCompeting, excludedStaff, payingCompetitors };
 }
 
+export type WcifEventsForResults = ReadonlyArray<{
+  rounds?: ReadonlyArray<{
+    results?: ReadonlyArray<{ personId?: number | null }> | null;
+  }> | null;
+}> | null | undefined;
+
 /**
- * Unique competitors with at least one WCIF result (`personId` = registrantId).
+ * Registrant IDs (`personId` in round results) with at least one WCIF result.
  * Returns null when the WCIF has no results yet (pre-competition / mid stage).
  */
-export function countCompetitorsWithResults(
-  events: ReadonlyArray<{
-    rounds?: ReadonlyArray<{
-      results?: ReadonlyArray<{ personId?: number | null }> | null;
-    }> | null;
-  }> | null | undefined,
-): number | null {
+export function registrantIdsWithResults(
+  events: WcifEventsForResults,
+): Set<number> | null {
   const ids = new Set<number>();
   let hasResults = false;
   for (const event of events ?? []) {
@@ -275,7 +277,18 @@ export function countCompetitorsWithResults(
       }
     }
   }
-  return hasResults ? ids.size : null;
+  return hasResults ? ids : null;
+}
+
+/**
+ * Unique competitors with at least one WCIF result (`personId` = registrantId).
+ * Returns null when the WCIF has no results yet (pre-competition / mid stage).
+ */
+export function countCompetitorsWithResults(
+  events: WcifEventsForResults,
+): number | null {
+  const ids = registrantIdsWithResults(events);
+  return ids ? ids.size : null;
 }
 
 /**

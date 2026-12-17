@@ -108,10 +108,17 @@ export function checkInRowsToCsv(rows: CheckInCompetitorRow[]) {
   return `\uFEFF${lines.join("\n")}\n`;
 }
 
+export type AuthenticatedWcifEvent = {
+  rounds?: ReadonlyArray<{
+    results?: ReadonlyArray<{ personId?: number | null }> | null;
+  }> | null;
+};
+
 export type AuthenticatedWcif = {
   id: string;
   name?: string | null;
   persons?: AuthenticatedWcifPerson[] | null;
+  events?: AuthenticatedWcifEvent[] | null;
 };
 
 export type CompetitorRecipient = {
@@ -151,6 +158,42 @@ export function competitorRecipientsFromWcif(
   }
 
   return recipients;
+}
+
+/**
+ * Accepted competitors who appear in at least one WCIF result (actually competed).
+ * Pass `null` for `competedRegistrantIds` when the WCIF still has no round results.
+ */
+export function competedCompetitorRecipientsFromWcif(
+  persons: AuthenticatedWcifPerson[] | null | undefined,
+  competedRegistrantIds: Set<number> | null,
+): { recipients: CompetitorRecipient[]; hasResults: boolean } {
+  if (!competedRegistrantIds) {
+    return { recipients: [], hasResults: false };
+  }
+
+  const seen = new Set<string>();
+  const recipients: CompetitorRecipient[] = [];
+
+  for (const person of persons ?? []) {
+    const registration = person.registration;
+    if (!registration || registration.status !== "accepted") continue;
+    if (registration.isCompeting === false) continue;
+    if (typeof person.registrantId !== "number") continue;
+    if (!competedRegistrantIds.has(person.registrantId)) continue;
+    if (!isDeliverableEmail(person.email)) continue;
+
+    const email = person.email.trim().toLowerCase();
+    if (seen.has(email)) continue;
+    seen.add(email);
+
+    recipients.push({
+      name: person.name?.trim() || "Competidor",
+      email,
+    });
+  }
+
+  return { recipients, hasResults: true };
 }
 
 export async function fetchAuthenticatedWcif(

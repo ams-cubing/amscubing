@@ -51,7 +51,7 @@ import {
   assertCompetitionDelegateOrOrganizer,
   formatCompetitionDateLabel,
   loadCompetitionLogoUrl,
-  loadRecipientsForCompetition,
+  loadCompetedRecipientsForCompetition,
   placeLabel,
   teamFooterPeopleFromCompetition,
 } from "../_lib/competitor-email";
@@ -485,15 +485,22 @@ export async function previewFinalEmailRecipients(input: {
     };
   }
 
-  const loaded = await loadRecipientsForCompetition({
+  const loaded = await loadCompetedRecipientsForCompetition({
     userId: actor.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) return loaded;
+  if (!loaded.hasResults) {
+    return {
+      ok: false,
+      message:
+        "Aún no hay resultados en el WCIF. El Correo Final solo se envía a quienes compitieron.",
+    };
+  }
 
   return {
     ok: true,
-    message: `Se encontraron ${loaded.recipients.length} destinatarios`,
+    message: `Se encontraron ${loaded.recipients.length} destinatarios que compitieron`,
     count: loaded.recipients.length,
     sampleNames: loaded.recipients.slice(0, 5).map((row) => row.name),
   };
@@ -567,16 +574,23 @@ export async function sendFinalEmail(
     };
   }
 
-  const loaded = await loadRecipientsForCompetition({
+  const loaded = await loadCompetedRecipientsForCompetition({
     userId: actor.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) return loaded;
+  if (!loaded.hasResults) {
+    return {
+      ok: false,
+      message:
+        "Aún no hay resultados en el WCIF. El Correo Final solo se envía a quienes compitieron.",
+    };
+  }
   if (loaded.recipients.length === 0) {
     return {
       ok: false,
       message:
-        "No hay competidores aceptados con correo en la WCA para esta competencia.",
+        "No hay competidores con resultados y correo en la WCA para esta competencia.",
     };
   }
 
@@ -786,11 +800,18 @@ export async function markFinalEmailSentManually(
     };
   }
 
-  const loaded = await loadRecipientsForCompetition({
+  const loaded = await loadCompetedRecipientsForCompetition({
     userId: actor.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) return loaded;
+  if (!loaded.hasResults) {
+    return {
+      ok: false,
+      message:
+        "Aún no hay resultados en el WCIF. El Correo Final solo cuenta a quienes compitieron.",
+    };
+  }
 
   await db
     .update(competitions)

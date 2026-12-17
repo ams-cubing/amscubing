@@ -265,6 +265,44 @@ describe("competitionThankYouEmail", () => {
     expect(html).toContain("20.00 MXN/USD");
     expect(html).not.toContain("{{resumen_gastos}}");
   });
+
+  it("strips fee-formula details from public concept labels", () => {
+    const table = competitionBudgetSummaryTableHtml({
+      lines: [
+        {
+          kind: "expense",
+          label: "Cuota WCA (Band 2)",
+          expectedCents: 1000,
+          actualCents: 1000,
+        },
+        {
+          kind: "expense",
+          label: "Cuota AMS (máx. 5% / $10) (condonada)",
+          expectedCents: 0,
+          actualCents: 0,
+        },
+        {
+          kind: "expense",
+          label: "Comisión Stripe (3.6% + $3)",
+          expectedCents: 500,
+          actualCents: 500,
+        },
+      ],
+      summary: {
+        actualIncomeCents: 0,
+        actualExpenseCents: 1500,
+        actualNetCents: -1500,
+      },
+      mxnPerUsd: 20,
+    });
+
+    expect(table).toContain("Cuota WCA");
+    expect(table).toContain("Cuota AMS (condonada)");
+    expect(table).toContain("Comisión Stripe");
+    expect(table).not.toContain("Band 2");
+    expect(table).not.toContain("máx. 5%");
+    expect(table).not.toContain("3.6%");
+  });
 });
 
 describe("competitionInformativeEmail", () => {

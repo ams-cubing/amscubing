@@ -259,9 +259,10 @@ export function CardFinalEmailSection({
       <div>
         <h3 className="text-sm font-semibold">Correo de agradecimiento</h3>
         <p className="text-muted-foreground mt-1 text-xs leading-5">
-          Se envía a competidores aceptados en la WCA (un correo por persona).
-          El cuerpo admite Markdown; al enviar se insertan el logo de la
-          competencia, el equipo y la tabla del resumen de gastos.
+          Se envía solo a competidores que aparecen en los resultados del WCIF
+          (un correo por persona). El cuerpo admite Markdown; al enviar se
+          insertan el logo de la competencia, el equipo y la tabla del resumen
+          de gastos.
         </p>
       </div>
 
@@ -395,8 +396,8 @@ export function CardFinalEmailSection({
                 <dt className="text-muted-foreground">Para</dt>
                 <dd>
                   {recipientCount != null
-                    ? `${recipientCount} competidores aceptados en la WCA (un correo por persona)`
-                    : "Competidores aceptados en la WCA (un correo por persona)"}
+                    ? `${recipientCount} competidores que compitieron (un correo por persona)`
+                    : "Competidores que compitieron según el WCIF (un correo por persona)"}
                 </dd>
                 <dt className="text-muted-foreground">Asunto</dt>
                 <dd className="font-medium">{emailPreview.subject}</dd>
@@ -533,6 +534,7 @@ export function CardFinalEmailSection({
           alreadySent={alreadySent}
           disabled={sendPending || !subject.trim() || !body.trim()}
           filenameBase="correo-final"
+          competedOnly
           onFetchHtml={async () => {
             const result = await previewFinalEmailHtml({
               boardId: board.id,

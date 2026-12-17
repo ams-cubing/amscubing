@@ -32,6 +32,8 @@ import {
 } from "../_actions/budget-actions";
 import { getCompetitionWithRelations } from "../_lib/queries";
 
+import { BudgetSummaryExport } from "./budget-summary-export";
+
 type Params = Promise<{ id: string }>;
 
 export default async function CompetitionBudgetPage({
@@ -242,13 +244,13 @@ export default async function CompetitionBudgetPage({
               <h2 className="font-semibold">Resumen de gastos</h2>
               <p className="text-muted-foreground text-sm">
                 {sheet.budget.status === "closed"
-                  ? "Misma tabla que se inserta en el Correo Final."
-                  : "Vista previa de la tabla del Correo Final (se publica al cerrar el informe)."}
+                  ? "Misma tabla que se inserta en el Correo Final. Copia o descarga la imagen para usarla fuera de la app."
+                  : "Vista previa de la tabla del Correo Final (se publica al cerrar el informe). Copia o descarga la imagen para usarla fuera de la app."}
               </p>
             </div>
-            <div
-              className="overflow-x-auto rounded-md border bg-white p-2"
-              dangerouslySetInnerHTML={{ __html: budgetSummaryHtml }}
+            <BudgetSummaryExport
+              html={budgetSummaryHtml}
+              filenameBase={`resumen-gastos-${competition.name?.trim() || competition.city || competitionId}`}
             />
           </section>
         ) : null}

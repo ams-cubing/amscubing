@@ -29,6 +29,8 @@ export function CompetitorEmailFallback({
   alreadySent,
   disabled,
   filenameBase,
+  /** When true, CSV lists only competitors with WCIF results (Correo Final). */
+  competedOnly,
   onFetchHtml,
   onMarkManual,
 }: {
@@ -36,6 +38,7 @@ export function CompetitorEmailFallback({
   alreadySent: boolean;
   disabled?: boolean;
   filenameBase: string;
+  competedOnly?: boolean;
   onFetchHtml: () => Promise<{ ok: true; html: string } | { ok: false; message: string }>;
   onMarkManual: (confirmResend: boolean) => Promise<
     | { ok: true; message: string; recipientCount: number }
@@ -46,7 +49,8 @@ export function CompetitorEmailFallback({
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
   const downloadCsv = () => {
-    window.location.href = `/boards/${boardId}/correos/destinatarios`;
+    const query = competedOnly ? "?competed=1" : "";
+    window.location.href = `/boards/${boardId}/correos/destinatarios${query}`;
   };
 
   const downloadHtml = () => {

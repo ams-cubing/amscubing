@@ -1,12 +1,16 @@
 import { eq } from "drizzle-orm";
 
 import { db } from "@workspace/db";
+import { registrantIdsWithResults } from "@workspace/db/budget";
 import { boards, competitions } from "@workspace/db/schema";
 import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
 import { requireSession } from "@/lib/session";
-import { competitorRecipientsFromWcif } from "@/lib/wca-authenticated-wcif";
+import {
+  competedCompetitorRecipientsFromWcif,
+  competitorRecipientsFromWcif,
+} from "@/lib/wca-authenticated-wcif";
 
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
@@ -34,7 +38,7 @@ function recipientsToCsv(
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ boardId: string }> },
 ) {
   const authResult = await requireSession();
@@ -52,6 +56,9 @@ export async function GET(
   if (!(await boardHasToolsBeta(boardId))) {
     return new Response(BOARDS_TOOLS_DENIED_MESSAGE, { status: 403 });
   }
+
+  const competedOnly =
+    new URL(request.url).searchParams.get("competed") === "1";
 
   const board = await db.query.boards.findFirst({
     where: eq(boards.id, boardId),
@@ -89,9 +96,16 @@ export async function GET(
   }
 
   try {
-    const recipients = competitorRecipientsFromWcif(loaded.wcif.persons);
+    const recipients = competedOnly
+      ? competedCompetitorRecipientsFromWcif(
+          loaded.wcif.persons,
+          registrantIdsWithResults(loaded.wcif.events),
+        ).recipients
+      : competitorRecipientsFromWcif(loaded.wcif.persons);
     const csv = recipientsToCsv(recipients);
-    const filename = `destinatarios-${loaded.wcaId}.csv`;
+    const filename = competedOnly
+      ? `destinatarios-compitieron-${loaded.wcaId}.csv`
+      : `destinatarios-${loaded.wcaId}.csv`;
 
     return new Response(csv, {
       status: 200,
