@@ -108,6 +108,7 @@ import { CardCompetitionDetailsSection } from "./card-dialog/card-competition-de
 import { CardScheduleSection } from "./card-dialog/card-schedule-section";
 import { CardBudgetSection } from "./card-dialog/card-budget-section";
 import { CardSponsorsSection } from "./card-dialog/card-sponsors-section";
+import { CardIncidentsSection } from "./card-dialog/card-incidents-section";
 import { CardStaffRosterSection } from "./card-dialog/card-staff-roster-section";
 import { CardSpecialSectionBoundary } from "./card-dialog/card-special-section-boundary";
 import { budgetCardMode } from "../_lib/budget-cards";
@@ -117,6 +118,7 @@ import {
 } from "../_lib/categories-schedule-card";
 import { isCompetitionDetailsCard } from "../_lib/competition-details-card";
 import { isDelegateOnlyCard } from "../_lib/delegate-only-card";
+import { isResultsEntryCard } from "../_lib/results-entry-card";
 import { staffCardMode } from "../_lib/staff-cards";
 import { getCompetitionTeam } from "../_lib/team";
 
@@ -800,6 +802,28 @@ export function CardDialog({
                   board={board}
                   cardId={card.id}
                   mode={staffMode}
+                  readOnly={readOnly}
+                />
+              </CardSpecialSectionBoundary>
+            ) : null}
+
+            {isResultsEntryCard(card.title) ? (
+              <CardSpecialSectionBoundary
+                title="Incidencias"
+                fallbackLinks={
+                  board.competition?.incidentsSheetUrl
+                    ? [
+                        {
+                          name: "Excel de incidencias",
+                          url: board.competition.incidentsSheetUrl,
+                        },
+                      ]
+                    : []
+                }
+              >
+                <CardIncidentsSection
+                  board={board}
+                  cardId={card.id}
                   readOnly={readOnly}
                 />
               </CardSpecialSectionBoundary>

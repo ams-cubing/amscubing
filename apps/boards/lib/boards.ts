@@ -379,6 +379,7 @@ function findBoardDetail(boardId: number) {
           finalEmailSentAt: true,
           finalEmailSentByUserId: true,
           finalEmailRecipientCount: true,
+          incidentsSheetUrl: true,
           informativeEmailSubject: true,
           informativeEmailBody: true,
           informativeEmailUpdateNote: true,

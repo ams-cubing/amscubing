@@ -159,6 +159,9 @@ export const competitions = pgTable("competition", {
   ),
   customEmailRecipientCount: integer("custom_email_recipient_count"),
 
+  /** Fallback Excel/Drive of scorecard incidents (Captura de Resultados). */
+  incidentsSheetUrl: text("incidents_sheet_url"),
+
   boardId: integer("board_id").references((): AnyPgColumn => boards.id, {
     onDelete: "set null",
   }),
@@ -235,6 +238,51 @@ export const competitionStaffMembers = pgTable(
 
 export type CompetitionStaffMember = InferSelectModel<
   typeof competitionStaffMembers
+>;
+
+/** Scorecard incidents logged during results entry (Captura de Resultados). */
+export const competitionScorecardIncidents = pgTable(
+  "competition_scorecard_incident",
+  {
+    id: serial("id").primaryKey(),
+    competitionId: integer("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    eventId: text("event_id").notNull(),
+    roundNumber: integer("round_number").notNull(),
+    attempt: text("attempt").notNull(),
+    registrantId: integer("registrant_id"),
+    competitorName: text("competitor_name").notNull(),
+    wcaId: text("wca_id"),
+    notes: text("notes").notNull().default(""),
+    delegateUserId: text("delegate_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdByUserId: text("created_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("competition_scorecard_incident_competition_idx").on(
+      table.competitionId,
+      table.position,
+    ),
+    check(
+      "competition_scorecard_incident_attempt_check",
+      sql`${table.attempt} in ('1', '2', '3', '4', '5', 'E1', 'E2')`,
+    ),
+    check(
+      "competition_scorecard_incident_round_check",
+      sql`${table.roundNumber} between 1 and 4`,
+    ),
+  ],
+);
+
+export type CompetitionScorecardIncident = InferSelectModel<
+  typeof competitionScorecardIncidents
 >;
 
 /** Organizers a delegate allowed to run several unannounced competitions at once. */

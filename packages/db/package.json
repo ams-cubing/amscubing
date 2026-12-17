@@ -27,6 +27,8 @@
     "./beta-features": "./src/beta-features.ts",
     "./beta-feature-labels": "./src/beta-feature-labels.ts",
     "./competition-staff": "./src/competition-staff.ts",
+    "./competition-incidents": "./src/competition-incidents.ts",
+    "./competition-incident-labels": "./src/competition-incident-labels.ts",
     "./competition-format": "./src/competition-format.ts",
     "./competition-format-rules": "./src/competition-format-rules.ts",
     "./horario-estimates": "./src/horario-estimates.ts",
