@@ -1,0 +1,653 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  INCIDENT_ATTEMPTS,
+  incidentAttemptLabel,
+  incidentRoundLabel,
+  MAX_INCIDENT_ROUNDS,
+  type IncidentAttempt,
+} from "@workspace/db/competition-incident-labels";
+import type { CompetitionIncidentEntry } from "@workspace/db/competition-incidents";
+import { WCA_EVENTS } from "@workspace/db/competition-format-rules";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
+
+import {
+  loadIncidentsCard,
+  removeIncidentFromCard,
+  saveIncidentFromCard,
+  saveIncidentsSheetUrl,
+  type IncidentsCardData,
+  type IncidentsMutationResult,
+} from "../../_actions/incident-actions";
+import type { BoardDetail } from "../../_lib/types";
+import { CardFallbackLinks } from "./card-fallback-links";
+import { WcaEventIcon } from "./wca-event-label";
+
+type Draft = {
+  incidentId?: number;
+  eventId: string;
+  roundNumber: number;
+  attempt: IncidentAttempt;
+  registrantId: number | null;
+  competitorName: string;
+  wcaId: string;
+  notes: string;
+  delegateUserId: string;
+};
+
+const SELECT_CLASS =
+  "border-input bg-background h-9 w-full rounded-md border px-2 text-sm";
+
+function eventName(eventId: string) {
+  return WCA_EVENTS.find((event) => event.id === eventId)?.name ?? eventId;
+}
+
+function emptyDraft(data: IncidentsCardData): Draft {
+  return {
+    eventId: data.events[0]?.eventId ?? "",
+    roundNumber: 1,
+    attempt: "1",
+    registrantId: null,
+    competitorName: "",
+    wcaId: "",
+    notes: "",
+    delegateUserId: data.delegates.length === 1 ? data.delegates[0]!.userId : "",
+  };
+}
+
+function draftFromIncident(incident: CompetitionIncidentEntry): Draft {
+  return {
+    incidentId: incident.id,
+    eventId: incident.eventId,
+    roundNumber: incident.roundNumber,
+    attempt: incident.attempt,
+    registrantId: incident.registrantId,
+    competitorName: incident.competitorName,
+    wcaId: incident.wcaId ?? "",
+    notes: incident.notes,
+    delegateUserId: incident.delegateUserId ?? "",
+  };
+}
+
+function SheetUrlField({
+  boardId,
+  cardId,
+  initialUrl,
+  readOnly,
+  onSaved,
+}: {
+  boardId: number;
+  cardId: number;
+  initialUrl: string | null;
+  readOnly?: boolean;
+  onSaved: (url: string | null) => void;
+}) {
+  const [value, setValue] = React.useState(initialUrl ?? "");
+  const [saved, setSaved] = React.useState(initialUrl ?? "");
+  const [pending, startTransition] = React.useTransition();
+  const router = useRouter();
+
+  const save = () => {
+    const next = value.trim();
+    if (next === saved) return;
+    startTransition(async () => {
+      try {
+        const result = await saveIncidentsSheetUrl({ boardId, cardId, url: next });
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        setSaved(result.url ?? "");
+        setValue(result.url ?? "");
+        onSaved(result.url);
+        toast.success(result.message);
+        router.refresh();
+      } catch {
+        toast.error("No se pudo guardar el enlace");
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-2">
+      {!readOnly ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`incidents-sheet-${cardId}`}>
+            Excel de incidencias (respaldo)
+          </Label>
+          <Input
+            id={`incidents-sheet-${cardId}`}
+            type="url"
+            inputMode="url"
+            placeholder="https://docs.google.com/spreadsheets/…"
+            value={value}
+            maxLength={2000}
+            disabled={pending}
+            onChange={(event) => setValue(event.target.value)}
+            onBlur={save}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                save();
+              }
+            }}
+          />
+        </div>
+      ) : null}
+      {saved ? (
+        <CardFallbackLinks
+          note="Si la tabla falla, registra las incidencias en el Excel:"
+          links={[{ name: "Excel de incidencias", url: saved }]}
+        />
+      ) : readOnly ? (
+        <p className="text-muted-foreground text-xs">
+          Aún no hay Excel de incidencias enlazado.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function CardIncidentsSection({
+  board,
+  cardId,
+  readOnly,
+}: {
+  board: BoardDetail;
+  cardId: number;
+  readOnly?: boolean;
+}) {
+  const [data, setData] = React.useState<IncidentsCardData | null>();
+  const [draft, setDraft] = React.useState<Draft | null>(null);
+  const [pending, startTransition] = React.useTransition();
+
+  React.useEffect(() => {
+    if (!board.competition) return;
+    let cancelled = false;
+    loadIncidentsCard({ boardId: board.id, cardId })
+      .then((result) => {
+        if (cancelled) return;
+        if (result.ok) setData(result.data);
+        else {
+          setData(null);
+          toast.error(result.message);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setData(null);
+          toast.error("No se pudieron cargar las incidencias");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [board.competition, board.id, cardId]);
+
+  const heading = <h3 className="text-sm font-semibold">Incidencias</h3>;
+
+  if (!board.competition) {
+    return (
+      <section className="space-y-2 rounded-lg border border-dashed p-4">
+        {heading}
+        <p className="text-muted-foreground text-sm">
+          Este tablero no está ligado a una competencia; no se pueden registrar
+          incidencias.
+        </p>
+      </section>
+    );
+  }
+
+  if (data === undefined) {
+    return (
+      <section className="space-y-2 rounded-lg border p-4">
+        {heading}
+        <p className="text-muted-foreground text-sm">Cargando…</p>
+      </section>
+    );
+  }
+
+  if (data === null) {
+    return (
+      <section className="space-y-2 rounded-lg border border-dashed p-4">
+        {heading}
+        <p className="text-muted-foreground text-sm">
+          No se pudieron cargar las incidencias.
+        </p>
+        {board.competition.incidentsSheetUrl ? (
+          <CardFallbackLinks
+            links={[
+              {
+                name: "Excel de incidencias",
+                url: board.competition.incidentsSheetUrl,
+              },
+            ]}
+          />
+        ) : null}
+      </section>
+    );
+  }
+
+  const sheetField = (
+    <SheetUrlField
+      boardId={board.id}
+      cardId={cardId}
+      initialUrl={data.sheetUrl}
+      readOnly={readOnly}
+      onSaved={(url) => setData({ ...data, sheetUrl: url })}
+    />
+  );
+
+  if (!data.toolsEnabled) {
+    return (
+      <section className="space-y-3 rounded-lg border p-4">
+        {heading}
+        <p className="text-muted-foreground text-xs leading-5">
+          Enlaza aquí el Excel donde se registran las incidencias de las
+          papeletas.
+        </p>
+        {sheetField}
+      </section>
+    );
+  }
+
+  const { incidents, competitors, events, delegates } = data;
+  const competitorsByName = new Map(
+    competitors.map((competitor) => [competitor.name, competitor]),
+  );
+  const draftEvent = draft
+    ? events.find((event) => event.eventId === draft.eventId)
+    : undefined;
+  const roundCount = draftEvent?.roundCount ?? MAX_INCIDENT_ROUNDS;
+  const eventOptions =
+    events.length > 0
+      ? events.map((event) => event.eventId)
+      : WCA_EVENTS.map((event) => event.id);
+  if (draft?.eventId && !eventOptions.includes(draft.eventId)) {
+    eventOptions.push(draft.eventId);
+  }
+  const delegateOptions = [...delegates];
+  if (
+    draft?.delegateUserId &&
+    !delegateOptions.some((delegate) => delegate.userId === draft.delegateUserId)
+  ) {
+    const existing = incidents.find(
+      (incident) => incident.delegateUserId === draft.delegateUserId,
+    );
+    delegateOptions.push({
+      userId: draft.delegateUserId,
+      name: existing?.delegateName ?? "Delegado",
+    });
+  }
+
+  const runMutation = (
+    action: () => Promise<IncidentsMutationResult>,
+    onSuccess?: () => void,
+  ) => {
+    startTransition(async () => {
+      try {
+        const result = await action();
+        if (result.ok) {
+          setData({ ...data, incidents: result.incidents });
+          onSuccess?.();
+          toast.success(result.message);
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("No se pudieron actualizar las incidencias");
+      }
+    });
+  };
+
+  const save = () => {
+    if (!draft) return;
+    if (!draft.eventId) {
+      toast.error("Elige la categoría");
+      return;
+    }
+    if (!draft.competitorName.trim()) {
+      toast.error("Elige al competidor");
+      return;
+    }
+    runMutation(
+      () =>
+        saveIncidentFromCard({
+          boardId: board.id,
+          cardId,
+          incidentId: draft.incidentId,
+          eventId: draft.eventId,
+          roundNumber: draft.roundNumber,
+          attempt: draft.attempt,
+          registrantId: draft.registrantId,
+          competitorName: draft.competitorName,
+          wcaId: draft.wcaId || null,
+          notes: draft.notes,
+          delegateUserId: draft.delegateUserId || null,
+        }),
+      () => setDraft(null),
+    );
+  };
+
+  const remove = (incident: CompetitionIncidentEntry) => {
+    if (!window.confirm("¿Eliminar esta incidencia?")) return;
+    runMutation(
+      () =>
+        removeIncidentFromCard({
+          boardId: board.id,
+          cardId,
+          incidentId: incident.id,
+        }),
+      () => {
+        if (draft?.incidentId === incident.id) setDraft(null);
+      },
+    );
+  };
+
+  const setCompetitorName = (name: string) => {
+    if (!draft) return;
+    const match = competitorsByName.get(name.trim());
+    setDraft({
+      ...draft,
+      competitorName: name,
+      registrantId: match?.registrantId ?? null,
+      wcaId: match ? (match.wcaId ?? "") : draft.wcaId,
+    });
+  };
+
+  const listId = `incident-competitors-${cardId}`;
+  const editRow = (rowNumber: number) =>
+    draft ? (
+      <tr key="draft" className="bg-muted/30 align-top">
+        <td className="px-2 py-2 text-muted-foreground">{rowNumber}</td>
+        <td className="px-2 py-2">
+          <select
+            aria-label="Categoría"
+            className={SELECT_CLASS}
+            value={draft.eventId}
+            disabled={pending}
+            onChange={(event) =>
+              setDraft({ ...draft, eventId: event.target.value, roundNumber: 1 })
+            }
+          >
+            {draft.eventId ? null : <option value="">Elige…</option>}
+            {eventOptions.map((eventId) => (
+              <option key={eventId} value={eventId}>
+                {eventName(eventId)}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="px-2 py-2">
+          <select
+            aria-label="Ronda"
+            className={SELECT_CLASS}
+            value={draft.roundNumber}
+            disabled={pending}
+            onChange={(event) =>
+              setDraft({ ...draft, roundNumber: Number(event.target.value) })
+            }
+          >
+            {Array.from(
+              { length: Math.max(roundCount, draft.roundNumber) },
+              (_, index) => index + 1,
+            ).map((round) => (
+              <option key={round} value={round}>
+                {incidentRoundLabel(round)}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="px-2 py-2">
+          <select
+            aria-label="Intento"
+            className={SELECT_CLASS}
+            value={draft.attempt}
+            disabled={pending}
+            onChange={(event) =>
+              setDraft({
+                ...draft,
+                attempt: event.target.value as IncidentAttempt,
+              })
+            }
+          >
+            {INCIDENT_ATTEMPTS.map((attempt) => (
+              <option key={attempt} value={attempt}>
+                {incidentAttemptLabel(attempt)}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="px-2 py-2">
+          <Input
+            aria-label="Competidor"
+            className="h-9"
+            list={competitors.length > 0 ? listId : undefined}
+            placeholder={
+              competitors.length > 0 ? "Busca por nombre" : "Nombre"
+            }
+            value={draft.competitorName}
+            maxLength={200}
+            disabled={pending}
+            autoFocus
+            onChange={(event) => setCompetitorName(event.target.value)}
+          />
+        </td>
+        <td className="px-2 py-2">
+          <Input
+            aria-label="WCA ID"
+            className="h-9 font-mono"
+            value={draft.wcaId}
+            maxLength={10}
+            placeholder={draft.registrantId != null ? "Nuevo" : "2025ABCD01"}
+            readOnly={draft.registrantId != null}
+            disabled={pending}
+            onChange={(event) =>
+              setDraft({ ...draft, wcaId: event.target.value.toUpperCase() })
+            }
+          />
+        </td>
+        <td className="px-2 py-2">
+          <Input
+            aria-label="Notas"
+            className="h-9"
+            value={draft.notes}
+            maxLength={2000}
+            placeholder="Qué pasó y cómo se resolvió"
+            disabled={pending}
+            onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                save();
+              }
+            }}
+          />
+        </td>
+        <td className="px-2 py-2">
+          <select
+            aria-label="Delegado"
+            className={SELECT_CLASS}
+            value={draft.delegateUserId}
+            disabled={pending}
+            onChange={(event) =>
+              setDraft({ ...draft, delegateUserId: event.target.value })
+            }
+          >
+            <option value="">—</option>
+            {delegateOptions.map((delegate) => (
+              <option key={delegate.userId} value={delegate.userId}>
+                {delegate.name}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="px-2 py-2">
+          <div className="flex gap-1">
+            <Button type="button" size="sm" disabled={pending} onClick={save}>
+              {draft.incidentId ? "Guardar" : "Agregar"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setDraft(null)}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </td>
+      </tr>
+    ) : null;
+
+  return (
+    <section className="space-y-4 rounded-lg border p-4">
+      <div>
+        {heading}
+        <p className="text-muted-foreground mt-1 text-xs leading-5">
+          Registra las incidencias de las papeletas durante la captura. Los
+          competidores salen del WCIF de la competencia.
+        </p>
+        {!data.wcifLoaded ? (
+          <p className="text-muted-foreground mt-1 text-xs leading-5">
+            No se pudo leer el WCIF (¿falta la URL WCA?); escribe el nombre y el
+            WCA ID a mano.
+          </p>
+        ) : null}
+      </div>
+
+      {sheetField}
+
+      {competitors.length > 0 ? (
+        <datalist id={listId}>
+          {competitors.map((competitor) => (
+            <option
+              key={competitor.registrantId ?? competitor.name}
+              value={competitor.name}
+            >
+              {competitor.wcaId ?? "Nuevo"}
+            </option>
+          ))}
+        </datalist>
+      ) : null}
+
+      {incidents.length === 0 && !draft ? (
+        <p className="text-muted-foreground text-sm">
+          Aún no hay incidencias registradas.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full min-w-[56rem] text-sm">
+            <thead className="bg-muted/50 text-left text-xs font-semibold uppercase text-muted-foreground">
+              <tr>
+                <th className="w-10 px-2 py-2">#</th>
+                <th className="w-40 px-2 py-2">Categoría</th>
+                <th className="w-20 px-2 py-2">Ronda</th>
+                <th className="w-20 px-2 py-2">Intento</th>
+                <th className="px-2 py-2">Competidor</th>
+                <th className="w-32 px-2 py-2">WCA ID</th>
+                <th className="px-2 py-2">Notas</th>
+                <th className="w-40 px-2 py-2">Delegado</th>
+                {readOnly ? null : <th className="w-20 px-2 py-2" />}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {incidents.map((incident, index) =>
+                draft?.incidentId === incident.id ? (
+                  editRow(index + 1)
+                ) : (
+                  <tr key={incident.id} className="align-top">
+                    <td className="px-2 py-2 text-muted-foreground">
+                      {index + 1}
+                    </td>
+                    <td className="px-2 py-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <WcaEventIcon eventId={incident.eventId} />
+                        {eventName(incident.eventId)}
+                      </span>
+                    </td>
+                    <td className="px-2 py-2">
+                      {incidentRoundLabel(incident.roundNumber)}
+                    </td>
+                    <td className="px-2 py-2">
+                      {incidentAttemptLabel(incident.attempt)}
+                    </td>
+                    <td className="px-2 py-2 font-medium">
+                      {incident.competitorName}
+                    </td>
+                    <td className="px-2 py-2 font-mono text-xs">
+                      {incident.wcaId ?? (
+                        <span className="text-muted-foreground">Nuevo</span>
+                      )}
+                    </td>
+                    <td className="whitespace-pre-wrap px-2 py-2">
+                      {incident.notes}
+                    </td>
+                    <td className="px-2 py-2">
+                      {incident.delegateName ?? (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    {readOnly ? null : (
+                      <td className="px-2 py-2">
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label={`Editar incidencia ${index + 1}`}
+                            disabled={pending}
+                            onClick={() =>
+                              setDraft(draftFromIncident(incident))
+                            }
+                          >
+                            <Pencil />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label={`Eliminar incidencia ${index + 1}`}
+                            disabled={pending}
+                            onClick={() => remove(incident)}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ),
+              )}
+              {draft && draft.incidentId == null
+                ? editRow(incidents.length + 1)
+                : null}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {readOnly || draft ? null : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => setDraft(emptyDraft(data))}
+        >
+          Agregar incidencia
+        </Button>
+      )}
+    </section>
+  );
+}

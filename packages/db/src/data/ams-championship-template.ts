@@ -42,6 +42,10 @@ export const CHAMPIONSHIP_FINAL_EMAIL_CARD_TITLE =
 export const CHAMPIONSHIP_INFORMATIVE_EMAIL_CARD_TITLE =
   "Mantener interés y claridad con los competidores";
 
+/** Championship counterpart of `RESULTS_ENTRY_CARD_TITLE` (incidents table). */
+export const CHAMPIONSHIP_RESULTS_ENTRY_CARD_TITLE =
+  "Subir resultados en la WCA Live";
+
 /** Merged categories + schedule card title used on championship boards. */
 export const CHAMPIONSHIP_CATEGORIES_SCHEDULE_CARD_TITLE =
   "Categorías y Horario";
@@ -422,11 +426,11 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
       "Supervisar que cada miembro esté en su rol y tomar acciones si falta alguien.",
   },
   {
-    title: "Subir resultados en la WCA Live",
+    title: CHAMPIONSHIP_RESULTS_ENTRY_CARD_TITLE,
     list: "Por Hacer",
     labels: ["during_competition", "scoring", "staff"],
     description:
-      "Asegurarse de que los resultados se suban en vivo en la WCA Live, con doble revisión de cada grupo capturado.",
+      "Asegurarse de que los resultados se suban en vivo en la WCA Live, con doble revisión de cada grupo capturado.\n\nRegistra en la sección **Incidencias** de esta tarjeta las incidencias de las papeletas. Si la sección falla, usa el Excel de incidencias enlazado en la tarjeta.",
   },
   {
     title: "Documentar y comunicar el evento en redes",

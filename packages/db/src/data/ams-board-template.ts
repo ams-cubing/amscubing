@@ -144,6 +144,9 @@ export const DELEGATE_REPORT_CARD_TITLE = "Informe del delegado (WCA)";
 /** Delegate-only reminder to post official results on the WCA. */
 export const WCA_RESULTS_CARD_TITLE = "Subir resultados en la WCA";
 
+/** Results entry during the event; holds the scorecard incidents table. */
+export const RESULTS_ENTRY_CARD_TITLE = "Captura de Resultados";
+
 /** Cards only a delegate may move or checklist. */
 export const DELEGATE_ONLY_CARD_TITLES = [
   SCRAMBLE_GENERATION_CARD_TITLE,
@@ -445,11 +448,11 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
       "**Objetivo:** Cerrar los costos de la competencia de forma completa y transparente dentro de los **tres días posteriores al evento**.\n\n**Pasos:**\n\n1. Actualiza en la sección **Presupuesto** solo lo que cambió tras el evento (no reescribas el plan ni el primer avance).\n2. Anexa **todos los comprobantes** en la carpeta de Drive enlazada.\n3. Si hay remanente, anótalo en la sección (uso deseado) o consúltalo con tu delegado.\n4. Envía el informe final desde la sección.\n\n**Respaldo:** El Excel/Drive sigue disponible si lo necesitan; el resumen oficial vive en el presupuesto de la tarjeta.\n\n**Nota:** Todo gasto debe tener comprobante o el motivo registrado en el renglón.",
   },
   {
-    title: "Captura de Resultados",
+    title: RESULTS_ENTRY_CARD_TITLE,
     list: "Por Hacer",
     labels: ["post_celebrate", "during_competition"],
     description:
-      "**Objetivo:**  \nDefinir el proceso de captura durante la competencia.\n\n**Pasos:**\n\n1. Asigna a las personas encargadas de la captura. Se requieren al menos **2 personas** para esta tarea.\n2. En caso de que el staff sea nuevo o nunca haya capturado, solicita a tu delegado que lo capacite antes de iniciar el evento.\n3. Una vez que un capturador finalice la captura completa de un grupo, **una persona diferente** deberá realizar una segunda revisión.\n4. La persona que realice la segunda revisión deberá juntar las papeletas (importante: no engrapar ni usar cinta adhesiva) y firmar al reverso de la última papeleta, o en la portada en caso de existir.\n5. Verifica que no falte ninguna papeleta y, al finalizar el evento, entrega todas de forma ordenada al delegado para su resguardo.\n\n**Nota:**  \nSi falta alguna papeleta debes informar al delegado inmediatamente.",
+      "**Objetivo:**  \nDefinir el proceso de captura durante la competencia.\n\n**Pasos:**\n\n1. Asigna a las personas encargadas de la captura. Se requieren al menos **2 personas** para esta tarea.\n2. En caso de que el staff sea nuevo o nunca haya capturado, solicita a tu delegado que lo capacite antes de iniciar el evento.\n3. Una vez que un capturador finalice la captura completa de un grupo, **una persona diferente** deberá realizar una segunda revisión.\n4. La persona que realice la segunda revisión deberá juntar las papeletas (importante: no engrapar ni usar cinta adhesiva) y firmar al reverso de la última papeleta, o en la portada en caso de existir.\n5. Verifica que no falte ninguna papeleta y, al finalizar el evento, entrega todas de forma ordenada al delegado para su resguardo.\n6. Registra en la sección **Incidencias** de esta tarjeta las incidencias de las papeletas (categoría, ronda, intento, competidor, notas y delegado). Si la sección falla, usa el Excel de incidencias enlazado en la tarjeta.\n\n**Nota:**  \nSi falta alguna papeleta debes informar al delegado inmediatamente.",
   },
   DELEGATE_REPORT_CARD,
   WCA_RESULTS_CARD,
