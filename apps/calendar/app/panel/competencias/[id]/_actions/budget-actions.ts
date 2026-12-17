@@ -194,6 +194,7 @@ export async function decideBudgetStageAction(
             ? APPROVED_LIST_TITLE
             : HACIENDO_LIST_TITLE,
         allowDowngrade: parsed.data.decision === "rejected",
+        actorId: actor.id,
       });
       await notifyOrganizersOfStage({
         actorId: actor.id,

@@ -135,7 +135,7 @@ export async function ensureOrganizerDutiesChecklistAction(input: {
   boardId: number;
   cardId: number;
 }) {
-  await requireBoardAccess(input.boardId);
+  const actor = await requireBoardAccess(input.boardId);
   const card = await assertCardOnBoard(input.boardId, input.cardId);
 
   if (card.title.trim() !== ORGANIZER_DUTIES_CARD_TITLE) {
@@ -153,6 +153,7 @@ export async function ensureOrganizerDutiesChecklistAction(input: {
   const { changed } = await syncOrganizerDutiesChecklist(
     db,
     board.competitionId,
+    actor.id,
   );
 
   if (changed) {

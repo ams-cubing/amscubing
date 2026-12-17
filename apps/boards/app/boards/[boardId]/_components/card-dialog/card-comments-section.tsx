@@ -35,7 +35,7 @@ type TimelineItem = TimelineComment | TimelineActivity;
 function activityCopy(
   activity: BoardCard["activities"][number],
 ): string {
-  const actorName = activity.actor?.name?.trim() || "Alguien";
+  const actorName = activity.actor?.name?.trim() || "Sistema";
   const details = (activity.details ?? {}) as Record<string, unknown>;
   switch (activity.action) {
     case "moved_list": {

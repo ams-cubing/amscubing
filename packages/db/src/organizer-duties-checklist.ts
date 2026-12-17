@@ -1,6 +1,15 @@
 import { and, eq } from "drizzle-orm";
 
 import {
+  HACIENDO_LIST_TITLE,
+  moveCompetitionCardToList,
+} from "./board-card-move";
+import {
+  APPROVED_LIST_TITLE,
+  HECHO_LIST_TITLE,
+  isListTitle,
+} from "./board-readiness-labels";
+import {
   ORGANIZER_DUTIES_CARD_TITLE,
   ORGANIZER_DUTIES_CHECKLIST_TITLE,
 } from "./data/ams-board-template";
@@ -19,6 +28,11 @@ type DbOrTx = Pick<
   typeof db,
   "select" | "insert" | "update" | "delete" | "query"
 >;
+
+export type OrganizerDutiesSyncResult = {
+  changed: boolean;
+  addedOrganizers: number;
+};
 
 export type OrganizerDutiesItem = {
   id: number;
@@ -78,23 +92,71 @@ export function planOrganizerDutiesChecklistSync(
   return { toDelete, toUpdate, toInsert };
 }
 
+/** Reopen duties when a new organizer appears after the card was done or approved. */
+export function shouldReopenOrganizerDutiesCard(input: {
+  addedOrganizers: number;
+  listTitle: string;
+}): boolean {
+  if (input.addedOrganizers <= 0) return false;
+  return (
+    isListTitle(input.listTitle, HECHO_LIST_TITLE) ||
+    isListTitle(input.listTitle, APPROVED_LIST_TITLE)
+  );
+}
+
+async function reopenOrganizerDutiesCardIfNeeded(
+  dbOrTx: DbOrTx,
+  input: {
+    competitionId: number;
+    addedOrganizers: number;
+    listTitle: string;
+    actorId?: string | null;
+  },
+): Promise<boolean> {
+  if (
+    !shouldReopenOrganizerDutiesCard({
+      addedOrganizers: input.addedOrganizers,
+      listTitle: input.listTitle,
+    })
+  ) {
+    return false;
+  }
+
+  const moved = await moveCompetitionCardToList(dbOrTx, {
+    competitionId: input.competitionId,
+    titles: [ORGANIZER_DUTIES_CARD_TITLE],
+    listTitle: HACIENDO_LIST_TITLE,
+    allowDowngrade: true,
+    actorId: input.actorId,
+  });
+
+  return moved.moved;
+}
+
 /**
  * Ensures the “Formularios firmados” checklist on Responsabilidades del
  * Organizador has one item per competition organizer. No-op without a board/card.
- * Returns whether any row was created, updated, or deleted.
+ * If a new organizer is added while the card is in Hecho or Aprobado, it moves
+ * back to Haciendo so the new form can be collected.
  */
 export async function syncOrganizerDutiesChecklist(
   dbOrTx: DbOrTx,
   competitionId: number,
-): Promise<{ changed: boolean }> {
+  actorId?: string | null,
+): Promise<OrganizerDutiesSyncResult> {
+  const unchanged: OrganizerDutiesSyncResult = {
+    changed: false,
+    addedOrganizers: 0,
+  };
+
   const board = await dbOrTx.query.boards.findFirst({
     where: eq(boards.competitionId, competitionId),
     columns: { id: true },
   });
-  if (!board) return { changed: false };
+  if (!board) return unchanged;
 
   const [cardRow] = await dbOrTx
-    .select({ id: cards.id })
+    .select({ id: cards.id, listTitle: boardLists.title })
     .from(cards)
     .innerJoin(boardLists, eq(boardLists.id, cards.listId))
     .where(
@@ -105,7 +167,7 @@ export async function syncOrganizerDutiesChecklist(
     )
     .limit(1);
 
-  if (!cardRow) return { changed: false };
+  if (!cardRow) return unchanged;
 
   let changed = false;
   let checklistId: number;
@@ -142,7 +204,7 @@ export async function syncOrganizerDutiesChecklist(
       })
       .returning({ id: checklists.id });
 
-    if (!created) return { changed: false };
+    if (!created) return unchanged;
 
     checklistId = created.id;
     items = [];
@@ -165,7 +227,7 @@ export async function syncOrganizerDutiesChecklist(
     plan.toUpdate.length === 0 &&
     plan.toInsert.length === 0
   ) {
-    return { changed };
+    return { changed, addedOrganizers: 0 };
   }
 
   for (const itemId of plan.toDelete) {
@@ -191,5 +253,13 @@ export async function syncOrganizerDutiesChecklist(
     );
   }
 
-  return { changed: true };
+  const addedOrganizers = plan.toInsert.length;
+  await reopenOrganizerDutiesCardIfNeeded(dbOrTx, {
+    competitionId,
+    addedOrganizers,
+    listTitle: cardRow.listTitle,
+    actorId,
+  });
+
+  return { changed: true, addedOrganizers };
 }

@@ -93,7 +93,7 @@ export async function moveCompetitionCardToList(
     listTitle: string;
     /** When true, allow leaving Aprobado (budget reject / equipment cancel). */
     allowDowngrade?: boolean;
-    /** Who moved the card; omitted for system/calendar moves. */
+    /** Who moved the card; omitted when the actor is unknown (shown as Sistema). */
     actorId?: string | null;
   },
 ): Promise<MoveCompetitionCardResult> {
@@ -257,11 +257,13 @@ export async function moveCompetitionCardToHecho(
   dbx: DbOrTx,
   competitionId: number,
   titles: string[],
+  actorId?: string | null,
 ) {
   return moveCompetitionCardToList(dbx, {
     competitionId,
     titles,
     listTitle: HECHO_LIST_TITLE,
+    actorId,
   });
 }
 
@@ -269,11 +271,13 @@ export async function moveCompetitionCardToAprobado(
   dbx: DbOrTx,
   competitionId: number,
   titles: string[],
+  actorId?: string | null,
 ) {
   return moveCompetitionCardToList(dbx, {
     competitionId,
     titles,
     listTitle: APPROVED_LIST_TITLE,
+    actorId,
   });
 }
 
@@ -281,11 +285,13 @@ export async function moveCompetitionCardToHaciendo(
   dbx: DbOrTx,
   competitionId: number,
   titles: string[],
+  actorId?: string | null,
 ) {
   return moveCompetitionCardToList(dbx, {
     competitionId,
     titles,
     listTitle: HACIENDO_LIST_TITLE,
     allowDowngrade: true,
+    actorId,
   });
 }

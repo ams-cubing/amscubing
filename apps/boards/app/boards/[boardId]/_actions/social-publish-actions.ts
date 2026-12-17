@@ -20,11 +20,15 @@ import {
 import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
 import { requireDelegate } from "@/lib/session";
 
-async function moveSocialCardToAprobado(competitionId: number) {
+async function moveSocialCardToAprobado(
+  competitionId: number,
+  actorId: string,
+) {
   await moveCompetitionCardToList(db, {
     competitionId,
     titles: [SOCIAL_PUBLISH_CARD_TITLE],
     listTitle: APPROVED_LIST_TITLE,
+    actorId,
   });
 }
 
@@ -114,6 +118,7 @@ async function requireDelegateBoardCompetition(boardId: number) {
   return {
     ok: true as const,
     competitionId: board.competitionId,
+    actorId: authResult.session.user.id,
   };
 }
 
@@ -131,7 +136,7 @@ export async function retryBoardCompetitionSocialPublish(
 
   const result = await retryCompetitionSocialPublish(gate.competitionId);
   if (result.ok) {
-    await moveSocialCardToAprobado(gate.competitionId);
+    await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
     revalidateBoardSocial(boardId);
   }
   return result;
@@ -147,7 +152,7 @@ export async function completeBoardCompetitionInstagramPublish(
 
   const result = await completeCompetitionInstagramPublish(gate.competitionId);
   if (result.ok) {
-    await moveSocialCardToAprobado(gate.competitionId);
+    await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
     revalidateBoardSocial(boardId);
   }
   return result;
@@ -165,7 +170,7 @@ export async function markBoardCompetitionSocialManual(
     gate.competitionId,
   );
   if (result.ok) {
-    await moveSocialCardToAprobado(gate.competitionId);
+    await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
     revalidateBoardSocial(boardId);
   }
   return result;

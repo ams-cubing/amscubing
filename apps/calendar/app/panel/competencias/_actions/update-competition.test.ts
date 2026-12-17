@@ -99,7 +99,7 @@ vi.mock("@workspace/db/notifications", () => ({
 vi.mock("@workspace/db/organizer-duties-checklist", () => ({
   syncOrganizerDutiesChecklist: vi
     .fn()
-    .mockResolvedValue({ changed: false }),
+    .mockResolvedValue({ changed: false, addedOrganizers: 0 }),
 }));
 
 vi.mock("@workspace/db/clone-board", () => ({

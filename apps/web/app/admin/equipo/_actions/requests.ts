@@ -43,6 +43,7 @@ export async function cancelEquipmentRequestAction(
         titles: [EQUIPMENT_CARD_TITLE],
         listTitle: HACIENDO_LIST_TITLE,
         allowDowngrade: true,
+        actorId: actor.id,
       });
       return result;
     });
@@ -86,6 +87,7 @@ export async function confirmEquipmentRequestAction(
         competitionId: confirmed.competitionId,
         titles: [EQUIPMENT_CARD_TITLE],
         listTitle: APPROVED_LIST_TITLE,
+        actorId: actor.id,
       });
       await notifyEquipmentConfirmed(tx, {
         actorId: actor.id,

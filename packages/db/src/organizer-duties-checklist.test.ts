@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { planOrganizerDutiesChecklistSync } from "./organizer-duties-checklist";
+import {
+  planOrganizerDutiesChecklistSync,
+  shouldReopenOrganizerDutiesCard,
+} from "./organizer-duties-checklist";
 
 describe("planOrganizerDutiesChecklistSync", () => {
   it("inserts an item for each organizer when the checklist is empty", () => {
@@ -117,5 +120,46 @@ describe("planOrganizerDutiesChecklistSync", () => {
     expect(plan.toInsert).toEqual([
       { title: "Carla", organizerUserId: "u2", position: 4 },
     ]);
+  });
+});
+
+describe("shouldReopenOrganizerDutiesCard", () => {
+  it("reopens from Hecho or Aprobado when a new organizer is added", () => {
+    expect(
+      shouldReopenOrganizerDutiesCard({
+        addedOrganizers: 1,
+        listTitle: "Hecho",
+      }),
+    ).toBe(true);
+    expect(
+      shouldReopenOrganizerDutiesCard({
+        addedOrganizers: 2,
+        listTitle: "Aprobado",
+      }),
+    ).toBe(true);
+  });
+
+  it("leaves Por Hacer and Haciendo alone", () => {
+    expect(
+      shouldReopenOrganizerDutiesCard({
+        addedOrganizers: 1,
+        listTitle: "Por Hacer",
+      }),
+    ).toBe(false);
+    expect(
+      shouldReopenOrganizerDutiesCard({
+        addedOrganizers: 1,
+        listTitle: "Haciendo",
+      }),
+    ).toBe(false);
+  });
+
+  it("does not reopen when no organizer was added", () => {
+    expect(
+      shouldReopenOrganizerDutiesCard({
+        addedOrganizers: 0,
+        listTitle: "Aprobado",
+      }),
+    ).toBe(false);
   });
 });
