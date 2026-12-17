@@ -543,7 +543,7 @@ export function competitionThankYouMarkdownBody(
       "",
       "## Reconocimientos digitales",
       "",
-      "Hemos preparado reconocimientos digitales para los competidores que obtuvieron podio en cada evento.",
+      "Hemos preparado reconocimientos digitales de participación para todos los competidores.",
       "",
       mdLink("Descargar reconocimientos", input.certificatesUrl.trim()),
     );
@@ -587,6 +587,21 @@ function formatMxn(cents: number) {
   }).format(cents / 100);
 }
 
+function formatUsd(cents: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(cents / 100);
+}
+
+/** Convert MXN cents to USD cents at the given MXN-per-USD rate. */
+export function mxnCentsToUsdCents(mxnCents: number, mxnPerUsd: number) {
+  if (!Number.isFinite(mxnCents) || !Number.isFinite(mxnPerUsd) || mxnPerUsd <= 0) {
+    return 0;
+  }
+  return Math.round(mxnCents / mxnPerUsd);
+}
+
 export type BudgetSummaryEmailLine = {
   kind: "expense" | "income";
   label: string;
@@ -601,6 +616,8 @@ export type BudgetSummaryEmailInput = {
     actualExpenseCents: number;
     actualNetCents: number;
   };
+  /** MXN per 1 USD reference rate used for the USD column. */
+  mxnPerUsd: number;
 };
 
 /** Email-safe HTML table of competition budget actuals (fallback to expected). */
@@ -614,44 +631,70 @@ export function competitionBudgetSummaryTableHtml(
   }
 
   const { navy, soft, fontStack } = AMS_EMAIL;
+  const mxnPerUsd = input.mxnPerUsd > 0 ? input.mxnPerUsd : 20;
+  const cell = `padding:8px 10px;border-bottom:1px solid #e8e8e8;font-family:${fontStack};font-size:13px;color:${navy};`;
+  const amountCell = `${cell}white-space:nowrap;`;
+  const footCell = `padding:10px;font-family:${fontStack};font-size:13px;font-weight:700;color:${navy};`;
+  const footTotalCell = `padding:10px;font-family:${fontStack};font-size:14px;font-weight:700;color:${navy};`;
+
+  const formatPair = (mxnCents: number, expectedFallback = false) => {
+    const mxnLabel = expectedFallback
+      ? `${formatMxn(mxnCents)} (esperado)`
+      : formatMxn(mxnCents);
+    const usdLabel = formatUsd(mxnCentsToUsdCents(mxnCents, mxnPerUsd));
+    return { mxnLabel, usdLabel };
+  };
+
   const rowHtml = input.lines
     .map((line) => {
-      const amountLabel =
-        line.actualCents != null
-          ? formatMxn(line.actualCents)
-          : `${formatMxn(line.expectedCents)} (esperado)`;
+      const useExpected = line.actualCents == null;
+      const { mxnLabel, usdLabel } = formatPair(
+        useExpected ? line.expectedCents : (line.actualCents as number),
+        useExpected,
+      );
       return `<tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-family:${fontStack};font-size:13px;color:${navy};">${escapeHtml(line.kind === "expense" ? "Gasto" : "Ingreso")}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-family:${fontStack};font-size:13px;color:${navy};">${escapeHtml(line.label)}</td>
-        <td align="right" style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-family:${fontStack};font-size:13px;color:${navy};white-space:nowrap;">${escapeHtml(amountLabel)}</td>
+        <td style="${cell}">${escapeHtml(line.kind === "expense" ? "Gasto" : "Ingreso")}</td>
+        <td style="${cell}">${escapeHtml(line.label)}</td>
+        <td align="right" style="${amountCell}">${escapeHtml(mxnLabel)}</td>
+        <td align="right" style="${amountCell}">${escapeHtml(usdLabel)}</td>
       </tr>`;
     })
     .join("");
 
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 18px;border-collapse:collapse;background-color:${soft};border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
+  const income = formatPair(input.summary.actualIncomeCents);
+  const expense = formatPair(input.summary.actualExpenseCents);
+  const net = formatPair(input.summary.actualNetCents);
+  const rateLabel = `${mxnPerUsd.toFixed(2)} MXN/USD`;
+
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 8px;border-collapse:collapse;background-color:${soft};border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
   <thead>
     <tr>
       <th align="left" style="padding:10px;background-color:${navy};color:#ffffff;font-family:${fontStack};font-size:12px;font-weight:700;">Tipo</th>
       <th align="left" style="padding:10px;background-color:${navy};color:#ffffff;font-family:${fontStack};font-size:12px;font-weight:700;">Concepto</th>
-      <th align="right" style="padding:10px;background-color:${navy};color:#ffffff;font-family:${fontStack};font-size:12px;font-weight:700;">Monto</th>
+      <th align="right" style="padding:10px;background-color:${navy};color:#ffffff;font-family:${fontStack};font-size:12px;font-weight:700;">MXN</th>
+      <th align="right" style="padding:10px;background-color:${navy};color:#ffffff;font-family:${fontStack};font-size:12px;font-weight:700;">USD</th>
     </tr>
   </thead>
   <tbody>${rowHtml}</tbody>
   <tfoot>
     <tr>
-      <td colspan="2" style="padding:10px;font-family:${fontStack};font-size:13px;font-weight:700;color:${navy};">Ingresos</td>
-      <td align="right" style="padding:10px;font-family:${fontStack};font-size:13px;font-weight:700;color:${navy};">${escapeHtml(formatMxn(input.summary.actualIncomeCents))}</td>
+      <td colspan="2" style="${footCell}">Ingresos</td>
+      <td align="right" style="${footCell}">${escapeHtml(income.mxnLabel)}</td>
+      <td align="right" style="${footCell}">${escapeHtml(income.usdLabel)}</td>
     </tr>
     <tr>
-      <td colspan="2" style="padding:10px;font-family:${fontStack};font-size:13px;font-weight:700;color:${navy};">Egresos</td>
-      <td align="right" style="padding:10px;font-family:${fontStack};font-size:13px;font-weight:700;color:${navy};">${escapeHtml(formatMxn(input.summary.actualExpenseCents))}</td>
+      <td colspan="2" style="${footCell}">Egresos</td>
+      <td align="right" style="${footCell}">${escapeHtml(expense.mxnLabel)}</td>
+      <td align="right" style="${footCell}">${escapeHtml(expense.usdLabel)}</td>
     </tr>
     <tr>
-      <td colspan="2" style="padding:10px;font-family:${fontStack};font-size:14px;font-weight:700;color:${navy};">Remanente</td>
-      <td align="right" style="padding:10px;font-family:${fontStack};font-size:14px;font-weight:700;color:${navy};">${escapeHtml(formatMxn(input.summary.actualNetCents))}</td>
+      <td colspan="2" style="${footTotalCell}">Remanente</td>
+      <td align="right" style="${footTotalCell}">${escapeHtml(net.mxnLabel)}</td>
+      <td align="right" style="${footTotalCell}">${escapeHtml(net.usdLabel)}</td>
     </tr>
   </tfoot>
-</table>`;
+</table>
+<p style="margin:0 0 18px;font-family:${fontStack};font-size:12px;line-height:1.45;color:${navy};">Tipo de cambio de referencia: ${escapeHtml(rateLabel)}.</p>`;
 }
 
 function styleMarkdownEmailHtml(html: string) {

@@ -16,6 +16,7 @@ import {
   formatMxnCents,
   formatUsdCents,
 } from "@workspace/db/budget-labels";
+import { competitionBudgetSummaryTableHtml } from "@workspace/email";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { ActionForm } from "@workspace/ui/components/action-form";
@@ -71,6 +72,23 @@ export default async function CompetitionBudgetPage({
   }
 
   const sheet = await ensureCompetitionBudget(db, competitionId);
+  const budgetSummaryHtml =
+    sheet.lines.length > 0
+      ? competitionBudgetSummaryTableHtml({
+          lines: sheet.lines.map((line) => ({
+            kind: line.kind,
+            label: line.label,
+            expectedCents: line.expectedCents,
+            actualCents: line.actualCents,
+          })),
+          summary: {
+            actualIncomeCents: sheet.summary.actualIncomeCents,
+            actualExpenseCents: sheet.summary.actualExpenseCents,
+            actualNetCents: sheet.summary.actualNetCents,
+          },
+          mxnPerUsd: sheet.wcaDuesEstimate.mxnPerUsd,
+        })
+      : null;
 
   return (
     <main className="p-4 md:p-6 lg:p-8">
@@ -217,6 +235,23 @@ export default async function CompetitionBudgetPage({
             ) : null}
           </div>
         </section>
+
+        {budgetSummaryHtml ? (
+          <section className="bg-card space-y-3 rounded-lg border p-4 shadow-sm md:p-5">
+            <div className="space-y-1">
+              <h2 className="font-semibold">Resumen de gastos</h2>
+              <p className="text-muted-foreground text-sm">
+                {sheet.budget.status === "closed"
+                  ? "Misma tabla que se inserta en el Correo Final."
+                  : "Vista previa de la tabla del Correo Final (se publica al cerrar el informe)."}
+              </p>
+            </div>
+            <div
+              className="overflow-x-auto rounded-md border bg-white p-2"
+              dangerouslySetInnerHTML={{ __html: budgetSummaryHtml }}
+            />
+          </section>
+        ) : null}
 
         <section className="bg-card space-y-3 rounded-lg border p-4 shadow-sm md:p-5">
           <h2 className="font-semibold">Renglones</h2>

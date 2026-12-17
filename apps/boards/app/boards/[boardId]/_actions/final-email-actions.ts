@@ -210,7 +210,7 @@ function appendOptionalLinksToBody(
   pushIfMissing(
     links.certificatesUrl,
     "Reconocimientos digitales",
-    "Hemos preparado reconocimientos digitales para los competidores que obtuvieron podio.",
+    "Hemos preparado reconocimientos digitales de participación para todos los competidores.",
     "Descargar reconocimientos",
   );
   pushIfMissing(
@@ -256,6 +256,7 @@ async function loadBudgetSummaryForEmail(
       actualExpenseCents: sheet.summary.actualExpenseCents,
       actualNetCents: sheet.summary.actualNetCents,
     },
+    mxnPerUsd: sheet.wcaDuesEstimate.mxnPerUsd,
   };
 }
 
