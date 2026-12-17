@@ -363,7 +363,7 @@ export async function acceptBoardInvite(token: string) {
           organizerUserId: currentUser.id,
           isPrimary: false,
         });
-        await syncOrganizerDutiesChecklist(tx, competitionId);
+        await syncOrganizerDutiesChecklist(tx, competitionId, currentUser.id);
       }
     }
 

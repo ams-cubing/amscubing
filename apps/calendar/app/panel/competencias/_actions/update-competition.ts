@@ -232,6 +232,7 @@ export async function updateCompetition(
         competitionId,
         titles: [SOCIAL_PUBLISH_CARD_TITLE],
         listTitle: APPROVED_LIST_TITLE,
+        actorId: session.user.id,
       });
     }
 
@@ -370,7 +371,7 @@ export async function updateCompetition(
         await tx.insert(competitionOrganizers).values(organizerAssignments);
       }
 
-      await syncOrganizerDutiesChecklist(tx, competitionId);
+      await syncOrganizerDutiesChecklist(tx, competitionId, session.user.id);
 
       await tx.insert(logs).values({
         action: "update_competition",

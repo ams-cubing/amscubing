@@ -152,6 +152,7 @@ export async function markAsAnnounced(
         competitionId,
         titles: [SOCIAL_PUBLISH_CARD_TITLE],
         listTitle: APPROVED_LIST_TITLE,
+        actorId: session.user.id,
       });
       claimed = false;
     }
