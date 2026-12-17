@@ -242,6 +242,9 @@ export function CardBudgetSection({
   const newLineKey = React.useRef(0);
   const [equipmentOpen, setEquipmentOpen] = React.useState(false);
   const [revenue, setRevenue] = React.useState("");
+  const [hadOnTheSpot, setHadOnTheSpot] = React.useState(false);
+  const [onTheSpotCount, setOnTheSpotCount] = React.useState("");
+  const [onTheSpotRevenue, setOnTheSpotRevenue] = React.useState("");
   const [refundedCharges, setRefundedCharges] = React.useState("0");
   const [remanenteNote, setRemanenteNote] = React.useState("");
   const [wcaHint, setWcaHint] = React.useState<string | null>(null);
@@ -260,6 +263,17 @@ export function CardBudgetSection({
         : "",
     );
     setRefundedCharges(String(next.budget.refundedStripeChargeCount ?? 0));
+    setHadOnTheSpot(next.budget.hadOnTheSpotRegistrations === true);
+    setOnTheSpotCount(
+      next.budget.onTheSpotCompetitorCount != null
+        ? String(next.budget.onTheSpotCompetitorCount)
+        : "",
+    );
+    setOnTheSpotRevenue(
+      next.budget.onTheSpotRevenueCents != null
+        ? formatMxnInput(next.budget.onTheSpotRevenueCents)
+        : "",
+    );
     setRemanenteNote(next.budget.remanenteNote ?? "");
     setPlanLines(
       next.lines.map((line) => ({
@@ -531,6 +545,29 @@ export function CardBudgetSection({
         notes: line.notes || undefined,
       });
     }
+    let hadOnTheSpotRegistrations: boolean | undefined;
+    let onTheSpotCompetitorCount: number | null | undefined;
+    let onTheSpotRevenueCents: number | null | undefined;
+    if (mode === "final") {
+      hadOnTheSpotRegistrations = hadOnTheSpot;
+      if (hadOnTheSpot) {
+        const count = Number(onTheSpotCount);
+        if (!Number.isInteger(count) || count < 1) {
+          toast.error("Revisa el número de inscritos en el lugar");
+          return;
+        }
+        const cents = parseMxnToCents(onTheSpotRevenue);
+        if (cents == null) {
+          toast.error("Revisa los ingresos de inscripciones en el lugar");
+          return;
+        }
+        onTheSpotCompetitorCount = count;
+        onTheSpotRevenueCents = cents;
+      } else {
+        onTheSpotCompetitorCount = null;
+        onTheSpotRevenueCents = null;
+      }
+    }
     const added: {
       kind: "expense" | "income";
       label: string;
@@ -563,6 +600,9 @@ export function CardBudgetSection({
         registrationRevenueCents: revenueCents,
         refundedStripeChargeCount,
         remanenteNote: mode === "final" ? remanenteNote : undefined,
+        hadOnTheSpotRegistrations,
+        onTheSpotCompetitorCount,
+        onTheSpotRevenueCents,
         lines,
         newLines: added,
         stage: mode === "final" ? "final" : "mid",
@@ -1151,8 +1191,14 @@ export function CardBudgetSection({
                         cardId,
                       });
                       if (sheet.ok && sheet.data) {
+                        const draftHadOnTheSpot = hadOnTheSpot;
+                        const draftOnTheSpotCount = onTheSpotCount;
+                        const draftOnTheSpotRevenue = onTheSpotRevenue;
                         apply(sheet.data);
                         setRevenue(formatMxnInput(estimate.revenueCents));
+                        setHadOnTheSpot(draftHadOnTheSpot);
+                        setOnTheSpotCount(draftOnTheSpotCount);
+                        setOnTheSpotRevenue(draftOnTheSpotRevenue);
                         setWcaHint(
                           `${estimate.payingCompetitors} de ${estimate.acceptedCompeting} inscritos aceptados × ${feeNote}${staffNote}. Suma a mano donaciones si las hubo.`,
                         );
@@ -1173,6 +1219,67 @@ export function CardBudgetSection({
                 Prefija cuota × inscritos que pagan (excl. delegados/organizadores).
                 Suma donaciones a mano si hubo. Luego puedes editar el monto.
               </p>
+            ) : null}
+            {mode === "final" ? (
+              <div className="space-y-2 rounded-md border p-3">
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="budget-on-the-spot"
+                    checked={hadOnTheSpot}
+                    disabled={!canEditActuals || pending}
+                    onCheckedChange={(checked) => {
+                      const next = checked === true;
+                      setHadOnTheSpot(next);
+                      if (!next) {
+                        setOnTheSpotCount("");
+                        setOnTheSpotRevenue("");
+                      }
+                    }}
+                  />
+                  <div className="space-y-0.5">
+                    <Label htmlFor="budget-on-the-spot" className="font-medium">
+                      Hubo inscripciones en el lugar
+                    </Label>
+                    <p className="text-muted-foreground text-xs">
+                      {data.budget.onTheSpotRegistration
+                        ? "La WCA permitió inscripción el día de la competencia. Actívalo si alguien se inscribió ahí."
+                        : "Actívalo si alguien se inscribió el día de la competencia."}
+                    </p>
+                  </div>
+                </div>
+                {hadOnTheSpot ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="budget-on-the-spot-count">
+                        Inscritos en el lugar
+                      </Label>
+                      <Input
+                        id="budget-on-the-spot-count"
+                        value={onTheSpotCount}
+                        onChange={(e) => setOnTheSpotCount(e.target.value)}
+                        disabled={!canEditActuals || pending}
+                        inputMode="numeric"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="budget-on-the-spot-revenue">
+                        Ingresos de inscripciones en el lugar
+                      </Label>
+                      <MoneyInput
+                        id="budget-on-the-spot-revenue"
+                        value={onTheSpotRevenue}
+                        onChange={setOnTheSpotRevenue}
+                        disabled={!canEditActuals || pending}
+                        aria-label="Ingresos de inscripciones en el lugar"
+                      />
+                    </div>
+                    <p className="text-muted-foreground text-xs sm:col-span-2">
+                      Este monto es el desglose. El total de inscripciones de
+                      arriba debe incluirlo; no lo sumes otra vez.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
             ) : null}
             {canWaiveDues ? (
               <div className="rounded-md border p-3">

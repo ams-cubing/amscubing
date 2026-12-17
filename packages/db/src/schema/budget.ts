@@ -107,6 +107,19 @@ export const competitionBudgets = pgTable("competition_budget", {
    * (`mid_approved` / `final_submitted` / `closed`).
    */
   participatingCompetitorCount: integer("participating_competitor_count"),
+  /** WCA `on_the_spot_registration`: the competition allowed day-of registration. */
+  onTheSpotRegistration: boolean("on_the_spot_registration")
+    .notNull()
+    .default(false),
+  /**
+   * Informe final: whether on-the-spot registrations actually happened.
+   * Null until the organizer saves the final report.
+   */
+  hadOnTheSpotRegistrations: boolean("had_on_the_spot_registrations"),
+  /** Informe final: how many competitors registered on the spot. */
+  onTheSpotCompetitorCount: integer("on_the_spot_competitor_count"),
+  /** Informe final: revenue collected from on-the-spot registrations (MXN cents). */
+  onTheSpotRevenueCents: integer("on_the_spot_revenue_cents"),
   /**
    * Successful Stripe charges later refunded (manual). Stripe keeps the original
    * 3.6% + $3 on those charges.

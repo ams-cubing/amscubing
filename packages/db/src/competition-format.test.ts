@@ -97,6 +97,12 @@ describe("recommendedScramblers", () => {
       }),
     ).toEqual({ count: 4, demoEventIds: ["clock", "skewb"] });
   });
+
+  it("flags FTO for scrambler demo videos", () => {
+    expect(
+      recommendedScramblers({ capacity: 40, eventIds: ["333", "fto"] }),
+    ).toEqual({ count: 2, demoEventIds: ["fto"] });
+  });
 });
 
 describe("normalizeFormatInput", () => {

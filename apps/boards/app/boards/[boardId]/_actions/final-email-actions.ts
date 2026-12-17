@@ -22,10 +22,13 @@ import {
   competitionTeamEmailFooterHtml,
   competitionThankYouMarkdownBody,
   competitionThankYouSubject,
+  EMAIL_FROM_ADDRESS,
+  EMAIL_FROM_NAME,
   isDeliverableEmail,
   markdownEmailBodyToHtml,
   renderEmailLayout,
   sendEmails,
+  type BudgetSummaryEmailInput,
 } from "@workspace/email";
 import { log } from "@workspace/server/log";
 
@@ -232,9 +235,15 @@ function appendOptionalLinksToBody(
   return `${next.trimEnd()}\n${sections.join("\n")}`;
 }
 
-async function loadBudgetSummaryForEmail(competitionId: number) {
+/**
+ * Public cost summary for the thank-you email and Correo Final card.
+ * Only after the delegate closes Informe final de costos.
+ */
+async function loadBudgetSummaryForEmail(
+  competitionId: number,
+): Promise<BudgetSummaryEmailInput | null> {
   const sheet = await getCompetitionBudgetSheet(db, competitionId);
-  if (!sheet) return null;
+  if (!sheet || sheet.budget.status !== "closed") return null;
   return {
     lines: sheet.lines.map((line) => ({
       kind: line.kind,
@@ -250,6 +259,37 @@ async function loadBudgetSummaryForEmail(competitionId: number) {
   };
 }
 
+async function renderFinalEmailDocument(input: {
+  competition: NonNullable<Awaited<ReturnType<typeof loadCompetitionForBoard>>>;
+  subject: string;
+  body: string;
+  surveyUrl: string | null;
+  certificatesUrl: string | null;
+  photosUrl: string | null;
+  budgetSummary: BudgetSummaryEmailInput | null;
+}) {
+  const bodyWithOptionalLinks = appendOptionalLinksToBody(input.body, {
+    surveyUrl: input.surveyUrl,
+    certificatesUrl: input.certificatesUrl,
+    photosUrl: input.photosUrl,
+  });
+  const competitionLogoUrl = await loadCompetitionLogoUrl(
+    input.competition.wcaCompetitionUrl,
+  );
+  const teamFooter = competitionTeamEmailFooterHtml({
+    people: teamFooterPeopleFromCompetition(input.competition),
+    logoUrl: competitionLogoUrl,
+    competitionName: input.competition.name,
+  });
+  return renderEmailLayout({
+    previewText: input.subject,
+    title: input.subject,
+    bodyHtml: `${markdownEmailBodyToHtml(bodyWithOptionalLinks, {
+      budgetSummaryHtml: competitionBudgetSummaryTableHtml(input.budgetSummary),
+    })}${teamFooter}`,
+  });
+}
+
 export type FinalEmailDraftData = {
   subject: string;
   body: string;
@@ -261,7 +301,20 @@ export type FinalEmailDraftData = {
   sentRecipientCount: number | null;
   canSend: boolean;
   wcaCompetitionUrl: string | null;
+  /** True when Informe final de costos is closed and has lines. */
   hasBudgetSummary: boolean;
+  /** Same HTML table that goes into the thank-you email; null until closed. */
+  budgetSummaryHtml: string | null;
+};
+
+export type FinalEmailPreview = {
+  subject: string;
+  /** Full HTML document exactly as recipients receive it. */
+  html: string;
+  fromName: string;
+  fromAddress: string;
+  /** Sender's address that receives replies; null when unavailable. */
+  replyTo: string | null;
 };
 
 export async function loadFinalEmailCard(input: {
@@ -301,6 +354,10 @@ export async function loadFinalEmailCard(input: {
     sponsorNames,
   });
 
+  const hasBudgetSummary = Boolean(
+    budgetSummary && budgetSummary.lines.length > 0,
+  );
+
   return {
     ok: true,
     message: "Borrador cargado",
@@ -311,7 +368,10 @@ export async function loadFinalEmailCard(input: {
       sentRecipientCount: competition.finalEmailRecipientCount,
       canSend,
       wcaCompetitionUrl: competition.wcaCompetitionUrl,
-      hasBudgetSummary: Boolean(budgetSummary && budgetSummary.lines.length > 0),
+      hasBudgetSummary,
+      budgetSummaryHtml: hasBudgetSummary
+        ? competitionBudgetSummaryTableHtml(budgetSummary)
+        : null,
     },
   };
 }
@@ -526,12 +586,6 @@ export async function sendFinalEmail(
   const replyTo =
     sender && isDeliverableEmail(sender.email) ? sender.email : undefined;
 
-  const bodyWithOptionalLinks = appendOptionalLinksToBody(input.body, {
-    surveyUrl: input.surveyUrl,
-    certificatesUrl: input.certificatesUrl,
-    photosUrl: input.photosUrl,
-  });
-
   const budgetSummary = await loadBudgetSummaryForEmail(competition.id);
 
   // Persist the draft used for this send before mailing.
@@ -547,20 +601,14 @@ export async function sendFinalEmail(
     })
     .where(eq(competitions.id, competition.id));
 
-  const competitionLogoUrl = await loadCompetitionLogoUrl(
-    competition.wcaCompetitionUrl,
-  );
-  const teamFooter = competitionTeamEmailFooterHtml({
-    people: teamFooterPeopleFromCompetition(competition),
-    logoUrl: competitionLogoUrl,
-    competitionName: competition.name,
-  });
-  const html = renderEmailLayout({
-    previewText: input.subject,
-    title: input.subject,
-    bodyHtml: `${markdownEmailBodyToHtml(bodyWithOptionalLinks, {
-      budgetSummaryHtml: competitionBudgetSummaryTableHtml(budgetSummary),
-    })}${teamFooter}`,
+  const html = await renderFinalEmailDocument({
+    competition,
+    subject: input.subject,
+    body: input.body,
+    surveyUrl: input.surveyUrl,
+    certificatesUrl: input.certificatesUrl,
+    photosUrl: input.photosUrl,
+    budgetSummary,
   });
   const batch = loaded.recipients.map((recipient) => ({
     to: recipient.email,
@@ -618,9 +666,9 @@ export async function sendFinalEmail(
   };
 }
 
-export async function previewFinalEmailHtml(
+export async function previewFinalEmail(
   raw: z.input<typeof draftSchema>,
-): Promise<ActionFail | ActionOk<{ html: string }>> {
+): Promise<ActionFail | ActionOk<{ preview: FinalEmailPreview }>> {
   const parsed = draftSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, message: "Revisa el asunto, el cuerpo y los enlaces" };
@@ -648,29 +696,55 @@ export async function previewFinalEmailHtml(
   });
   if (!role.ok) return role;
 
-  const bodyWithOptionalLinks = appendOptionalLinksToBody(input.body, {
+  const { allowed } = await consumeRateLimit({
+    key: `boards:final-email-render:user:${actor.id}`,
+    windowMs: 10 * 60 * 1000,
+    max: 120,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de volver a actualizar la vista previa",
+    };
+  }
+
+  const budgetSummary = await loadBudgetSummaryForEmail(competition.id);
+  const html = await renderFinalEmailDocument({
+    competition,
+    subject: input.subject,
+    body: input.body,
     surveyUrl: input.surveyUrl,
     certificatesUrl: input.certificatesUrl,
     photosUrl: input.photosUrl,
-  });
-  const budgetSummary = await loadBudgetSummaryForEmail(competition.id);
-  const competitionLogoUrl = await loadCompetitionLogoUrl(
-    competition.wcaCompetitionUrl,
-  );
-  const teamFooter = competitionTeamEmailFooterHtml({
-    people: teamFooterPeopleFromCompetition(competition),
-    logoUrl: competitionLogoUrl,
-    competitionName: competition.name,
-  });
-  const html = renderEmailLayout({
-    previewText: input.subject,
-    title: input.subject,
-    bodyHtml: `${markdownEmailBodyToHtml(bodyWithOptionalLinks, {
-      budgetSummaryHtml: competitionBudgetSummaryTableHtml(budgetSummary),
-    })}${teamFooter}`,
+    budgetSummary,
   });
 
-  return { ok: true, message: "Vista previa lista", html };
+  const sender = await db.query.user.findFirst({
+    where: eq(user.id, actor.id),
+    columns: { email: true },
+  });
+  const replyTo =
+    sender && isDeliverableEmail(sender.email) ? sender.email : null;
+
+  return {
+    ok: true,
+    message: "Vista previa actualizada",
+    preview: {
+      subject: input.subject,
+      html,
+      fromName: EMAIL_FROM_NAME,
+      fromAddress: EMAIL_FROM_ADDRESS,
+      replyTo,
+    },
+  };
+}
+
+export async function previewFinalEmailHtml(
+  raw: z.input<typeof draftSchema>,
+): Promise<ActionFail | ActionOk<{ html: string }>> {
+  const result = await previewFinalEmail(raw);
+  if (!result.ok) return result;
+  return { ok: true, message: result.message, html: result.preview.html };
 }
 
 export async function markFinalEmailSentManually(

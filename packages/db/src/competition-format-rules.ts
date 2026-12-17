@@ -56,6 +56,7 @@ export const SCRAMBLER_DEMO_EVENT_IDS = [
   "minx",
   "clock",
   "skewb",
+  "fto",
 ] as const;
 
 export function listWcaEvents(): readonly WcaEvent[] {

@@ -271,6 +271,21 @@ const saveActualsSchema = cardSchema.extend({
     .nullable()
     .optional(),
   remanenteNote: z.string().max(2000).optional(),
+  hadOnTheSpotRegistrations: z.boolean().optional(),
+  onTheSpotCompetitorCount: z
+    .number()
+    .int()
+    .min(0)
+    .max(5000)
+    .nullable()
+    .optional(),
+  onTheSpotRevenueCents: z
+    .number()
+    .int()
+    .min(0)
+    .max(50_000_000_00)
+    .nullable()
+    .optional(),
   lines: z
     .array(
       z.object({
@@ -358,6 +373,12 @@ export async function saveBudgetActualsFromCard(
         stripeFeeOverrideActualCents: input.stripeFeeOverrideActualCents,
         allowWcaDuesOverride,
         remanenteNote: input.remanenteNote,
+        hadOnTheSpotRegistrations:
+          input.stage === "final" ? input.hadOnTheSpotRegistrations : undefined,
+        onTheSpotCompetitorCount:
+          input.stage === "final" ? input.onTheSpotCompetitorCount : undefined,
+        onTheSpotRevenueCents:
+          input.stage === "final" ? input.onTheSpotRevenueCents : undefined,
         stage: input.stage,
         lines: input.lines,
         newLines: input.newLines,

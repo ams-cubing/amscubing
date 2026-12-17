@@ -310,7 +310,8 @@ function extractWcaCompetitionId(wcaCompetitionUrl: string): string | null {
 }
 
 /**
- * Soft-fetch WCA payment flag (and paying count when past plan approval).
+ * Soft-fetch WCA payment and on-the-spot registration flags
+ * (and paying count when past plan approval).
  * Leaves previous values on network/API failure.
  */
 export async function refreshBudgetUsesStripeFromWca(
@@ -319,6 +320,7 @@ export async function refreshBudgetUsesStripeFromWca(
   opts?: { syncPayingCount?: boolean },
 ): Promise<{
   usesStripe: boolean;
+  onTheSpotRegistration: boolean;
   payingCompetitorCount?: number;
   acceptedCompetitorCount?: number;
   participatingCompetitorCount?: number | null;
@@ -350,8 +352,10 @@ export async function refreshBudgetUsesStripeFromWca(
     if (!compRes.ok) return null;
     const data = (await compRes.json()) as {
       "using_payment_integrations?"?: boolean | null;
+      on_the_spot_registration?: boolean | null;
     };
     const usesStripe = data["using_payment_integrations?"] === true;
+    const onTheSpotRegistration = data.on_the_spot_registration === true;
 
     let payingCompetitorCount: number | undefined;
     let acceptedCompetitorCount: number | undefined;
@@ -372,6 +376,7 @@ export async function refreshBudgetUsesStripeFromWca(
       .set({
         usesStripe,
         usesStripeFromWca: true,
+        onTheSpotRegistration,
         ...(payingCompetitorCount != null ? { payingCompetitorCount } : {}),
         ...(acceptedCompetitorCount != null
           ? { acceptedCompetitorCount }
@@ -385,6 +390,7 @@ export async function refreshBudgetUsesStripeFromWca(
 
     return {
       usesStripe,
+      onTheSpotRegistration,
       ...(payingCompetitorCount != null ? { payingCompetitorCount } : {}),
       ...(acceptedCompetitorCount != null ? { acceptedCompetitorCount } : {}),
       ...(participatingCompetitorCount !== undefined
@@ -862,6 +868,7 @@ export async function ensureCompetitionBudget(
       ...budget,
       usesStripe: refreshed.usesStripe,
       usesStripeFromWca: true,
+      onTheSpotRegistration: refreshed.onTheSpotRegistration,
       ...(refreshed.payingCompetitorCount != null
         ? { payingCompetitorCount: refreshed.payingCompetitorCount }
         : {}),
@@ -1060,6 +1067,10 @@ export async function updateBudgetActuals(
     /** Required true for a non-undefined `wcaDuesOverrideActualCents`. */
     allowWcaDuesOverride?: boolean;
     remanenteNote?: string | null;
+    /** Informe final only: whether competitors registered on the spot. */
+    hadOnTheSpotRegistrations?: boolean;
+    onTheSpotCompetitorCount?: number | null;
+    onTheSpotRevenueCents?: number | null;
     /** Stage being edited; only editable before sending or after a return. */
     stage: "mid" | "final";
     lines: {
@@ -1089,6 +1100,34 @@ export async function updateBudgetActuals(
   assertNonNegativeCents(input.registrationRevenueCents, "Ingresos de inscripción");
   const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
   requireActualsEditable(sheet.budget.status, input.stage);
+
+  let hadOnTheSpotRegistrations = sheet.budget.hadOnTheSpotRegistrations;
+  let onTheSpotCompetitorCount = sheet.budget.onTheSpotCompetitorCount;
+  let onTheSpotRevenueCents = sheet.budget.onTheSpotRevenueCents;
+  if (input.stage === "final" && input.hadOnTheSpotRegistrations !== undefined) {
+    hadOnTheSpotRegistrations = input.hadOnTheSpotRegistrations;
+    if (hadOnTheSpotRegistrations) {
+      if (
+        input.onTheSpotCompetitorCount == null ||
+        !Number.isInteger(input.onTheSpotCompetitorCount) ||
+        input.onTheSpotCompetitorCount < 1
+      ) {
+        throw new BudgetError("Número de inscritos en el lugar inválido");
+      }
+      if (input.onTheSpotRevenueCents == null) {
+        throw new BudgetError("Captura los ingresos de inscripciones en el lugar");
+      }
+      assertNonNegativeCents(
+        input.onTheSpotRevenueCents,
+        "Ingresos de inscripciones en el lugar",
+      );
+      onTheSpotCompetitorCount = input.onTheSpotCompetitorCount;
+      onTheSpotRevenueCents = input.onTheSpotRevenueCents;
+    } else {
+      onTheSpotCompetitorCount = null;
+      onTheSpotRevenueCents = null;
+    }
+  }
 
   const refundedStripeChargeCount =
     input.refundedStripeChargeCount !== undefined
@@ -1263,6 +1302,13 @@ export async function updateBudgetActuals(
         input.remanenteNote !== undefined
           ? input.remanenteNote?.trim() || null
           : sheet.budget.remanenteNote,
+      ...(input.stage === "final" && input.hadOnTheSpotRegistrations !== undefined
+        ? {
+            hadOnTheSpotRegistrations,
+            onTheSpotCompetitorCount,
+            onTheSpotRevenueCents,
+          }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(competitionBudgets.id, sheet.budget.id));
@@ -1388,6 +1434,18 @@ export async function submitBudgetStage(
       );
     }
     assertReceiptsReady(sheet);
+    if (sheet.budget.hadOnTheSpotRegistrations == null) {
+      throw new BudgetError("Indica si hubo inscripciones en el lugar");
+    }
+    if (
+      sheet.budget.hadOnTheSpotRegistrations &&
+      (sheet.budget.onTheSpotCompetitorCount == null ||
+        sheet.budget.onTheSpotRevenueCents == null)
+    ) {
+      throw new BudgetError(
+        "Captura las inscripciones en el lugar y sus ingresos",
+      );
+    }
     await dbx
       .update(competitionBudgets)
       .set({
