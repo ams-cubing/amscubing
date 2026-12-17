@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   CalendarClock,
   CheckSquare,
   ChevronDown,
@@ -110,7 +111,10 @@ import { CardBudgetSection } from "./card-dialog/card-budget-section";
 import { CardSponsorsSection } from "./card-dialog/card-sponsors-section";
 import { CardIncidentsSection } from "./card-dialog/card-incidents-section";
 import { CardStaffRosterSection } from "./card-dialog/card-staff-roster-section";
-import { CardSpecialSectionBoundary } from "./card-dialog/card-special-section-boundary";
+import {
+  CardAmplifiedSectionProvider,
+  CardSpecialSectionBoundary,
+} from "./card-dialog/card-special-section-boundary";
 import { budgetCardMode } from "../_lib/budget-cards";
 import {
   isCategoriesCard,
@@ -167,6 +171,7 @@ export function CardDialog({
     dueDateInputValue(card?.dueDate),
   );
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [amplifiedTool, setAmplifiedTool] = React.useState<string | null>(null);
   const router = useRouter();
 
   const descriptionEditorRef = React.useRef<DescriptionEditorHandle>(null);
@@ -191,6 +196,7 @@ export function CardDialog({
     setShowMembers((card?.members.length ?? 0) > 0);
     setShowAttachmentForm(false);
     setDeleteOpen(false);
+    setAmplifiedTool(null);
   }, [card]);
 
   React.useEffect(() => {
@@ -355,13 +361,53 @@ export function CardDialog({
 
   return (
     <>
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setAmplifiedTool(null);
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent
-        className="flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 top-0 left-0 md:top-[50%] md:left-[50%] md:h-auto md:max-h-[min(92vh,900px)] md:max-w-[calc(100%-2rem)] md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-lg md:border lg:max-w-5xl"
+        onEscapeKeyDown={(event) => {
+          if (amplifiedTool) {
+            event.preventDefault();
+            setAmplifiedTool(null);
+          }
+        }}
+        className={
+          amplifiedTool
+            ? "flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 top-0 left-0 md:top-[50%] md:left-[50%] md:h-[min(94vh,980px)] md:max-h-[94vh] md:max-w-[calc(100%-2rem)] md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-lg md:border lg:max-w-7xl"
+            : "flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 top-0 left-0 md:top-[50%] md:left-[50%] md:h-auto md:max-h-[min(92vh,900px)] md:max-w-[calc(100%-2rem)] md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-lg md:border lg:max-w-5xl"
+        }
         showCloseButton
       >
         <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
+          {amplifiedTool ? (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="-ml-2"
+                onClick={() => setAmplifiedTool(null)}
+              >
+                <ArrowLeft className="size-4" />
+                Volver
+              </Button>
+              <span className="text-muted-foreground text-sm">/</span>
+              <span className="truncate text-sm font-semibold">
+                {amplifiedTool}
+              </span>
+              <DialogTitle className="sr-only">
+                {amplifiedTool} — {card.title}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                Vista ampliada de {amplifiedTool}
+              </DialogDescription>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
             {delegateOnlyLocked ? (
               <p className="w-full text-xs text-muted-foreground">
                 Solo el delegado completa esta tarjeta.
@@ -431,10 +477,24 @@ export function CardDialog({
               Detalle de la tarjeta
             </DialogDescription>
           </div>
+          )}
         </DialogHeader>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.85fr)] lg:overflow-hidden">
-          <div className="min-w-0 space-y-6 px-4 py-4 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
+        <div
+          className={
+            amplifiedTool
+              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+              : "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.85fr)] lg:overflow-hidden"
+          }
+        >
+          <div
+            className={
+              amplifiedTool
+                ? "min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+                : "min-w-0 space-y-6 px-4 py-4 sm:px-6 lg:min-h-0 lg:overflow-y-auto"
+            }
+          >
+            <div className={amplifiedTool ? "hidden" : "space-y-6"}>
             <div className="space-y-3">
               <Input
                 value={title}
@@ -693,7 +753,12 @@ export function CardDialog({
                 )
               }
             />
+            </div>
 
+            <CardAmplifiedSectionProvider
+              amplifiedTitle={amplifiedTool}
+              onAmplifiedTitleChange={setAmplifiedTool}
+            >
             {isOrganizerDutiesCard(card.title) ? (
               <CardSpecialSectionBoundary title="Roles de organizadores">
                 <CardOrganizerRolesSection
@@ -853,7 +918,9 @@ export function CardDialog({
                 />
               </CardSpecialSectionBoundary>
             ) : null}
+            </CardAmplifiedSectionProvider>
 
+            <div className={amplifiedTool ? "hidden" : undefined}>
             <CardAttachmentsSection
               boardId={board.id}
               card={card}
@@ -920,8 +987,10 @@ export function CardDialog({
                 })
               }
             />
+            </div>
           </div>
 
+          <div className={amplifiedTool ? "hidden" : "contents"}>
           <CardCommentsSection
             card={card}
             team={team}
@@ -967,6 +1036,7 @@ export function CardDialog({
               )
             }
           />
+          </div>
         </div>
       </DialogContent>
     </Dialog>
