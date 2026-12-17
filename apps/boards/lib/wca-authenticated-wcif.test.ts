@@ -34,6 +34,11 @@ describe("competitorRecipientsFromWcif", () => {
         registration: { status: "accepted", isCompeting: true },
       },
       {
+        name: "Typo",
+        email: "juanramonsanchezramirez@gmail",
+        registration: { status: "accepted", isCompeting: true },
+      },
+      {
         name: "Dup",
         email: "ANA@example.com",
         registration: { status: "accepted", isCompeting: true },

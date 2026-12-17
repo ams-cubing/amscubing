@@ -122,6 +122,16 @@ export const uploadthingEnv = {
   optional: ["UPLOADTHING_TOKEN"],
 } as const satisfies EnvSpec;
 
+/** Optional; missing DSN disables the SDK. Auth token only needed for source maps. */
+export const sentryEnv = {
+  optional: [
+    "NEXT_PUBLIC_SENTRY_DSN",
+    "SENTRY_AUTH_TOKEN",
+    "SENTRY_ORG",
+    "SENTRY_PROJECT",
+  ],
+} as const satisfies EnvSpec;
+
 export function mergeEnvSpecs(...specs: EnvSpec[]): EnvSpec {
   return {
     required: specs.flatMap((spec) => spec.required ?? []),

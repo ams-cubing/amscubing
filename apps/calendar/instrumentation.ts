@@ -1,18 +1,36 @@
-export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  if (process.env.NEXT_PHASE === "phase-production-build") return;
+import * as Sentry from "@sentry/nextjs";
 
-  await import("@workspace/db/env");
-  const {
-    assertEnv,
-    mergeEnvSpecs,
-    coreEnv,
-    emailEnv,
-    metaEnv,
-    externalSideEffectsEnv,
-  } = await import("@workspace/server/env");
-  assertEnv(
-    "calendar",
-    mergeEnvSpecs(coreEnv, emailEnv, metaEnv, externalSideEffectsEnv),
-  );
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    await import("./sentry.server.config");
+
+    if (process.env.NEXT_PHASE === "phase-production-build") return;
+
+    await import("@workspace/db/env");
+    const {
+      assertEnv,
+      mergeEnvSpecs,
+      coreEnv,
+      emailEnv,
+      metaEnv,
+      externalSideEffectsEnv,
+      sentryEnv,
+    } = await import("@workspace/server/env");
+    assertEnv(
+      "calendar",
+      mergeEnvSpecs(
+        coreEnv,
+        emailEnv,
+        metaEnv,
+        externalSideEffectsEnv,
+        sentryEnv,
+      ),
+    );
+  }
+
+  if (process.env.NEXT_RUNTIME === "edge") {
+    await import("./sentry.edge.config");
+  }
 }
+
+export const onRequestError = Sentry.captureRequestError;

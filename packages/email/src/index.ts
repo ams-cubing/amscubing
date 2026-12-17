@@ -32,11 +32,32 @@ function getResend() {
   return resendClient;
 }
 
+/**
+ * Emails we are willing to hand to Resend.
+ * WCA WCIF can include typos like `user@gmail` (no TLD); Resend rejects those
+ * and fails the whole batch, so keep this stricter than “non-empty”.
+ */
 export function isDeliverableEmail(
   email: string | null | undefined,
 ): email is string {
   if (!email) return false;
-  return !email.includes("@ams.placeholder");
+  const value = email.trim();
+  if (!value) return false;
+  if (value.includes("@ams.placeholder")) return false;
+  // Resend `to`: `email@example.com` (we never wrap competitor addresses).
+  if (/\s/.test(value) || /[<>,]/.test(value)) return false;
+  const match = /^([^\s@]+)@([^\s@]+)$/.exec(value);
+  if (!match) return false;
+  const domain = match[2]!;
+  // Require a dotted domain so `@gmail` / `@hotmail` typos are skipped.
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(
+      domain,
+    )
+  ) {
+    return false;
+  }
+  return true;
 }
 
 const RESEND_BATCH_SIZE = 100;
@@ -49,6 +70,11 @@ export type SendEmailInput = {
 };
 
 export async function sendEmail(input: SendEmailInput) {
+  if (!isDeliverableEmail(input.to)) {
+    log.warn("email.skipped_invalid_to", { to: input.to, subject: input.subject });
+    return { ok: false as const, reason: "invalid_to" as const };
+  }
+
   if (!isLiveExternalSideEffectsEnabled()) {
     log.info("email.send_simulated", {
       to: input.to,
@@ -66,7 +92,7 @@ export async function sendEmail(input: SendEmailInput) {
   try {
     const result = await resend.emails.send({
       from: FROM,
-      to: input.to,
+      to: input.to.trim(),
       subject: input.subject,
       html: input.html,
       ...(input.replyTo ? { replyTo: input.replyTo } : {}),
@@ -82,28 +108,62 @@ export async function sendEmail(input: SendEmailInput) {
 
 /** Sends many emails via Resend batch API (chunks of 100). */
 export async function sendEmails(inputs: SendEmailInput[]) {
+  const deliverable: SendEmailInput[] = [];
+  let skippedInvalid = 0;
+  for (const input of inputs) {
+    if (!isDeliverableEmail(input.to)) {
+      skippedInvalid += 1;
+      log.warn("email.skipped_invalid_to", {
+        to: input.to,
+        subject: input.subject,
+      });
+      continue;
+    }
+    deliverable.push({ ...input, to: input.to.trim() });
+  }
+
   if (inputs.length === 0) {
-    return { ok: true as const, sent: 0 };
+    return { ok: true as const, sent: 0, skippedInvalid: 0 };
+  }
+
+  if (deliverable.length === 0) {
+    return {
+      ok: false as const,
+      reason: "invalid_to" as const,
+      sent: 0,
+      skippedInvalid,
+    };
   }
 
   if (!isLiveExternalSideEffectsEnabled()) {
     log.info("email.batch_send_simulated", {
-      count: inputs.length,
-      subjects: [...new Set(inputs.map((email) => email.subject))],
+      count: deliverable.length,
+      skippedInvalid,
+      subjects: [...new Set(deliverable.map((email) => email.subject))],
     });
-    return { ok: true as const, sent: inputs.length, reason: "simulated" as const };
+    return {
+      ok: true as const,
+      sent: deliverable.length,
+      skippedInvalid,
+      reason: "simulated" as const,
+    };
   }
 
   const resend = getResend();
   if (!resend) {
     log.warn("email.skipped_missing_api_key");
-    return { ok: false as const, reason: "missing_api_key" as const, sent: 0 };
+    return {
+      ok: false as const,
+      reason: "missing_api_key" as const,
+      sent: 0,
+      skippedInvalid,
+    };
   }
 
   let sent = 0;
   try {
-    for (let i = 0; i < inputs.length; i += RESEND_BATCH_SIZE) {
-      const chunk = inputs.slice(i, i + RESEND_BATCH_SIZE).map((email) => ({
+    for (let i = 0; i < deliverable.length; i += RESEND_BATCH_SIZE) {
+      const chunk = deliverable.slice(i, i + RESEND_BATCH_SIZE).map((email) => ({
         from: FROM,
         to: email.to,
         subject: email.subject,
@@ -117,14 +177,24 @@ export async function sendEmails(inputs: SendEmailInput[]) {
           offset: i,
           chunkSize: chunk.length,
         });
-        return { ok: false as const, reason: "send_failed" as const, sent };
+        return {
+          ok: false as const,
+          reason: "send_failed" as const,
+          sent,
+          skippedInvalid,
+        };
       }
       sent += chunk.length;
     }
-    return { ok: true as const, sent };
+    return { ok: true as const, sent, skippedInvalid };
   } catch (err) {
     log.error("email.batch_send_failed", { error: err, sent });
-    return { ok: false as const, reason: "send_failed" as const, sent };
+    return {
+      ok: false as const,
+      reason: "send_failed" as const,
+      sent,
+      skippedInvalid,
+    };
   }
 }
 

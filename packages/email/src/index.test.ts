@@ -29,8 +29,22 @@ describe("isDeliverableEmail", () => {
     expect(isDeliverableEmail("2020TEST01@ams.placeholder")).toBe(false);
   });
 
+  it("rejects WCA typos without a dotted domain", () => {
+    expect(isDeliverableEmail("juanramonsanchezramirez@gmail")).toBe(false);
+    expect(isDeliverableEmail("user@hotmail")).toBe(false);
+  });
+
+  it("rejects empty, whitespace, and display-name forms", () => {
+    expect(isDeliverableEmail("")).toBe(false);
+    expect(isDeliverableEmail("   ")).toBe(false);
+    expect(isDeliverableEmail("user name@example.com")).toBe(false);
+    expect(isDeliverableEmail("Name <user@example.com>")).toBe(false);
+    expect(isDeliverableEmail("a@b,c@d.com")).toBe(false);
+  });
+
   it("accepts real addresses", () => {
     expect(isDeliverableEmail("user@example.com")).toBe(true);
+    expect(isDeliverableEmail("  Ana.R+tag@Gmail.com  ")).toBe(true);
   });
 });
 

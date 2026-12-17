@@ -14,6 +14,11 @@
     "./env": "./src/env.ts",
     "./external-side-effects": "./src/external-side-effects.ts",
     "./log": "./src/log.ts",
+    "./sentry": "./src/sentry.ts",
+    "./sentry-build": {
+      "types": "./src/sentry-build.d.mts",
+      "default": "./src/sentry-build.mjs"
+    },
     "./security-headers": {
       "types": "./src/security-headers.d.mts",
       "default": "./src/security-headers.mjs"

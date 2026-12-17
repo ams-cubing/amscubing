@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { useEffect } from "react";
 
@@ -14,7 +15,7 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("boards.error_boundary", error.digest ?? error.message);
+    Sentry.captureException(error);
   }, [error]);
 
   return (
