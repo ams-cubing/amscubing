@@ -22,7 +22,11 @@ import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { getCoursesUrl } from "@/lib/urls";
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
   boardsToolsBetaDenial,
@@ -227,6 +231,7 @@ export async function saveStaffMemberFromCard(
     actor: { id: actor.id, name: actor.name },
     members: data.members,
   });
+  await touchBoardUpdatedAt(input.boardId);
 
   return {
     ok: true,
@@ -274,6 +279,7 @@ export async function removeStaffMemberFromCard(
     actor: { id: actor.id, name: actor.name },
     members: data.members,
   });
+  await touchBoardUpdatedAt(input.boardId);
 
   return {
     ok: true,

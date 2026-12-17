@@ -117,6 +117,52 @@ describe("resolveStaffCourseStatus", () => {
     ).toEqual({ status: "not_enrolled" });
   });
 
+  it("reports outdated when an account only completed a prior version", () => {
+    const result = resolveStaffCourseStatus(
+      { wcaId: "2016TORO03", email: null },
+      lookups({
+        byWcaId: {
+          "2016TORO03": {
+            email: "ana@example.com",
+            enrolled: true,
+            completedAt: null,
+            folio: null,
+            priorCompleted: { versionLabel: "2026", completedAt },
+          },
+        },
+      }),
+    );
+    expect(result).toEqual({
+      status: "outdated",
+      previousVersionLabel: "2026",
+      completedAt,
+      source: "ams",
+      enrolledInCurrent: true,
+    });
+  });
+
+  it("reports outdated when an unclaimed WordPress record is from a prior version", () => {
+    const result = resolveStaffCourseStatus(
+      { wcaId: null, email: "legacy@example.com" },
+      {
+        ...lookups({}),
+        legacyOutdatedByEmail: new Map([
+          [
+            "legacy@example.com",
+            { versionLabel: "2026", completedAt: legacyAt },
+          ],
+        ]),
+      },
+    );
+    expect(result).toEqual({
+      status: "outdated",
+      previousVersionLabel: "2026",
+      completedAt: legacyAt,
+      source: "wordpress",
+      enrolledInCurrent: false,
+    });
+  });
+
   it("reports no account when nothing matches", () => {
     expect(
       resolveStaffCourseStatus({ wcaId: null, email: null }, lookups({})),

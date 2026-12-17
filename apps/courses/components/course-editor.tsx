@@ -59,6 +59,25 @@ export function CourseEditor({
           </NativeSelect>{" "}
         </AmsField>
       </div>
+      <div className="grid gap-x-4.5 sm:grid-cols-2">
+        <AmsField label="Etiqueta de versión (opcional)">
+          <Input
+            name="versionLabel"
+            maxLength={50}
+            placeholder="2026, 2027, v2..."
+            defaultValue={course?.versionLabel ?? ""}
+          />{" "}
+        </AmsField>
+        <AmsField label="Clave de serie (opcional)">
+          <Input
+            name="seriesKey"
+            maxLength={100}
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            placeholder="staff"
+            defaultValue={course?.seriesKey ?? ""}
+          />{" "}
+        </AmsField>
+      </div>
       <Submit>Guardar curso</Submit>
     </ActionForm>
   );

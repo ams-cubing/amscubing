@@ -1,4 +1,15 @@
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import type { db } from "./index";
 import {
@@ -17,6 +28,7 @@ import {
 
 /** "Capacitación de Staff" imported from the WordPress LMS (Sensei course 206). */
 export const STAFF_COURSE_LEGACY_ID = 206;
+export const STAFF_COURSE_SERIES_KEY = "staff";
 export const MAX_STAFF_MEMBERS = 200;
 
 const WCA_ID_RE = /^\d{4}[A-Z]{4}\d{2}$/;
@@ -29,7 +41,13 @@ type DbOrTx = Pick<
   "select" | "insert" | "update" | "delete" | "query"
 >;
 
-export type StaffCourse = { id: number; slug: string; title: string };
+export type StaffCourse = {
+  id: number;
+  slug: string;
+  title: string;
+  versionLabel: string | null;
+  seriesKey: string | null;
+};
 
 export type StaffCourseProgress =
   | {
@@ -37,6 +55,13 @@ export type StaffCourseProgress =
       completedAt: Date;
       folio: string | null;
       source: "ams" | "wordpress";
+    }
+  | {
+      status: "outdated";
+      previousVersionLabel: string | null;
+      completedAt: Date;
+      source: "ams" | "wordpress";
+      enrolledInCurrent: boolean;
     }
   | { status: "in_progress" | "not_enrolled" | "no_account" };
 
@@ -60,18 +85,26 @@ export type CompetitionStaffEntry = NormalizedStaffMember & {
   course: StaffCourseProgress | null;
 };
 
+export type StaffPriorCompletion = {
+  versionLabel: string | null;
+  completedAt: Date;
+};
+
 export type StaffAccountCourse = {
   email: string;
   enrolled: boolean;
   completedAt: Date | null;
   folio: string | null;
+  priorCompleted?: StaffPriorCompletion | null;
 };
 
 export type StaffCourseLookups = {
   accountsByWcaId: Map<string, StaffAccountCourse>;
   accountsByEmail: Map<string, StaffAccountCourse>;
-  /** Completed WordPress enrollments not yet claimed into an AMS account. */
+  /** Completed WordPress enrollments for the current course not yet claimed. */
   legacyCompletedByEmail: Map<string, Date>;
+  /** Completed WordPress enrollments for an earlier version in the series. */
+  legacyOutdatedByEmail?: Map<string, StaffPriorCompletion>;
 };
 
 export function normalizeStaffMemberInput(
@@ -134,6 +167,30 @@ export function resolveStaffCourseStatus(
     };
   }
 
+  if (account?.priorCompleted) {
+    return {
+      status: "outdated",
+      previousVersionLabel: account.priorCompleted.versionLabel,
+      completedAt: account.priorCompleted.completedAt,
+      source: "ams",
+      enrolledInCurrent: account.enrolled,
+    };
+  }
+
+  const legacyOutdated = [entry.email, account?.email]
+    .filter((email): email is string => Boolean(email))
+    .map((email) => lookups.legacyOutdatedByEmail?.get(email))
+    .find(Boolean);
+  if (legacyOutdated) {
+    return {
+      status: "outdated",
+      previousVersionLabel: legacyOutdated.versionLabel,
+      completedAt: legacyOutdated.completedAt,
+      source: "wordpress",
+      enrolledInCurrent: account?.enrolled ?? false,
+    };
+  }
+
   if (!account) return { status: "no_account" };
   return { status: account.enrolled ? "in_progress" : "not_enrolled" };
 }
@@ -141,19 +198,40 @@ export function resolveStaffCourseStatus(
 export async function getStaffCourse(
   dbOrTx: DbOrTx,
 ): Promise<StaffCourse | null> {
-  const course = await dbOrTx.query.courses.findFirst({
+  const bySeries = await dbOrTx.query.courses.findFirst({
+    where: and(
+      eq(courses.seriesKey, STAFF_COURSE_SERIES_KEY),
+      eq(courses.status, "published"),
+    ),
+    columns: {
+      id: true,
+      slug: true,
+      title: true,
+      versionLabel: true,
+      seriesKey: true,
+    },
+  });
+  if (bySeries) return bySeries;
+
+  const byLegacy = await dbOrTx.query.courses.findFirst({
     where: and(
       eq(courses.legacyId, STAFF_COURSE_LEGACY_ID),
       eq(courses.status, "published"),
     ),
-    columns: { id: true, slug: true, title: true },
+    columns: {
+      id: true,
+      slug: true,
+      title: true,
+      versionLabel: true,
+      seriesKey: true,
+    },
   });
-  return course ?? null;
+  return byLegacy ?? null;
 }
 
 async function loadCourseLookups(
   dbOrTx: DbOrTx,
-  courseId: number,
+  course: StaffCourse,
   rows: { wcaId: string | null; email: string | null }[],
 ): Promise<StaffCourseLookups> {
   const wcaIds = [...new Set(rows.flatMap((row) => row.wcaId ?? []))];
@@ -162,6 +240,7 @@ async function loadCourseLookups(
     accountsByWcaId: new Map(),
     accountsByEmail: new Map(),
     legacyCompletedByEmail: new Map(),
+    legacyOutdatedByEmail: new Map(),
   };
   if (wcaIds.length === 0 && emails.length === 0) return lookups;
 
@@ -172,6 +251,7 @@ async function loadCourseLookups(
   ].filter((filter) => filter !== undefined);
   const accounts = await dbOrTx
     .select({
+      userId: user.id,
       wcaId: user.wcaId,
       email: lowerEmail,
       enrollmentId: courseEnrollments.id,
@@ -183,10 +263,60 @@ async function loadCourseLookups(
       courseEnrollments,
       and(
         eq(courseEnrollments.userId, user.id),
-        eq(courseEnrollments.courseId, courseId),
+        eq(courseEnrollments.courseId, course.id),
       ),
     )
     .where(or(...accountFilters));
+
+  const priorCourses = course.seriesKey
+    ? await dbOrTx
+        .select({
+          id: courses.id,
+          versionLabel: courses.versionLabel,
+          versionNumber: courses.versionNumber,
+        })
+        .from(courses)
+        .where(
+          and(
+            eq(courses.seriesKey, course.seriesKey),
+            ne(courses.id, course.id),
+          ),
+        )
+        .orderBy(desc(courses.versionNumber), desc(courses.id))
+    : [];
+  const priorCourseIds = priorCourses.map((c) => c.id);
+  const priorLabelById = new Map(
+    priorCourses.map((c) => [c.id, c.versionLabel ?? `v${c.versionNumber}`]),
+  );
+
+  const priorByUserId = new Map<string, StaffPriorCompletion>();
+  const userIds = accounts.map((a) => a.userId);
+  if (priorCourseIds.length > 0 && userIds.length > 0) {
+    const priorEnrollments = await dbOrTx
+      .select({
+        userId: courseEnrollments.userId,
+        courseId: courseEnrollments.courseId,
+        completedAt: courseEnrollments.completedAt,
+      })
+      .from(courseEnrollments)
+      .where(
+        and(
+          inArray(courseEnrollments.userId, userIds),
+          inArray(courseEnrollments.courseId, priorCourseIds),
+          isNotNull(courseEnrollments.completedAt),
+        ),
+      );
+    for (const row of priorEnrollments) {
+      if (!row.completedAt) continue;
+      const existing = priorByUserId.get(row.userId);
+      if (!existing || row.completedAt > existing.completedAt) {
+        priorByUserId.set(row.userId, {
+          versionLabel: priorLabelById.get(row.courseId) ?? null,
+          completedAt: row.completedAt,
+        });
+      }
+    }
+  }
 
   for (const account of accounts) {
     const value: StaffAccountCourse = {
@@ -194,6 +324,7 @@ async function loadCourseLookups(
       enrolled: account.enrollmentId !== null,
       completedAt: account.completedAt,
       folio: account.certificate?.folio ?? null,
+      priorCompleted: priorByUserId.get(account.userId) ?? null,
     };
     if (account.wcaId) lookups.accountsByWcaId.set(account.wcaId, value);
     lookups.accountsByEmail.set(account.email, value);
@@ -203,9 +334,11 @@ async function loadCourseLookups(
     ...new Set([...emails, ...accounts.map((account) => account.email)]),
   ];
   if (legacyEmails.length > 0) {
+    const allCourseIds = [course.id, ...priorCourseIds];
     const legacy = await dbOrTx
       .select({
         email: courseLegacyStudents.email,
+        courseId: courseLegacyRecords.courseId,
         completedAt: courseLegacyRecords.completedAt,
       })
       .from(courseLegacyRecords)
@@ -215,15 +348,24 @@ async function loadCourseLookups(
       )
       .where(
         and(
-          eq(courseLegacyRecords.courseId, courseId),
+          inArray(courseLegacyRecords.courseId, allCourseIds),
           isNull(courseLegacyRecords.lessonId),
           isNotNull(courseLegacyRecords.completedAt),
           inArray(courseLegacyStudents.email, legacyEmails),
         ),
       );
     for (const record of legacy) {
-      if (record.completedAt) {
+      if (!record.completedAt) continue;
+      if (record.courseId === course.id) {
         lookups.legacyCompletedByEmail.set(record.email, record.completedAt);
+      } else {
+        const existing = lookups.legacyOutdatedByEmail?.get(record.email);
+        if (!existing || record.completedAt > existing.completedAt) {
+          lookups.legacyOutdatedByEmail?.set(record.email, {
+            versionLabel: priorLabelById.get(record.courseId) ?? null,
+            completedAt: record.completedAt,
+          });
+        }
       }
     }
   }
@@ -254,7 +396,7 @@ export async function listCompetitionStaff(
   ]);
 
   const lookups = course
-    ? await loadCourseLookups(dbOrTx, course.id, rows)
+    ? await loadCourseLookups(dbOrTx, course, rows)
     : null;
 
   return {

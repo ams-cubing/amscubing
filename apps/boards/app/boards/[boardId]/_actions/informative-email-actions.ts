@@ -39,6 +39,7 @@ import {
   assertCardOnBoard,
   requireBoardAccess,
   resolveSessionUserId,
+  touchBoardUpdatedAt,
 } from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
@@ -521,6 +522,7 @@ export async function saveInformativeEmailDraft(
     })
     .where(eq(competitions.id, competition.id));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return { ok: true, message: "Borrador guardado" };
 }
@@ -822,6 +824,7 @@ export async function sendInformativeEmail(
     wcaId: loaded.wcaId,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return {
     ok: true,
@@ -914,6 +917,7 @@ export async function markInformativeEmailSentManually(
     recipientCount: loaded.recipients.length,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return {
     ok: true,

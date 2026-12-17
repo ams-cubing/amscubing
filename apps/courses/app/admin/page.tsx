@@ -92,7 +92,14 @@ export default async function AdminPage() {
           <tbody>
             {catalog.map((c) => (
               <tr key={c.id}>
-                <td className={tdClass}>{c.title}</td>
+                <td className={tdClass}>
+                  <span>{c.title}</span>
+                  {c.versionLabel && (
+                    <span className="ml-2 inline-block rounded-full bg-ams-navy/8 px-2 py-0.5 text-xs font-medium text-ams-navy/70">
+                      {c.versionLabel}
+                    </span>
+                  )}
+                </td>
                 <td className={tdClass}>
                   <Pill tone={c.status === "published" ? "success" : "neutral"}>
                     {c.status === "published"

@@ -240,6 +240,11 @@ export function resetBoardMocks() {
   boardMocks.findManyCards.mockReset();
   boardMocks.findManyChecklistItems.mockReset();
   boardMocks.dbUpdate.mockReset();
+  boardMocks.dbUpdate.mockImplementation(() => ({
+    set: () => ({
+      where: () => Promise.resolve([]),
+    }),
+  }));
   boardMocks.dbInsert.mockReset();
   boardMocks.dbDelete.mockReset();
   boardMocks.isCompetitionOrganizer.mockReset();

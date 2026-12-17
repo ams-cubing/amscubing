@@ -16,6 +16,8 @@ import { requireDelegate } from "@/lib/session";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
 import { log } from "@workspace/server/log";
 
+import { touchBoardUpdatedAt } from "../_lib/board-access";
+
 async function requireDelegateBoardAccess(boardId: number) {
   const delegateResult = await requireDelegate();
   if (!delegateResult.ok) {
@@ -104,6 +106,7 @@ export async function applyReadinessSuggestionAction(input: {
     log.error("boards.notify_organizers_failed", { error: err });
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 
   return { success: true as const, label: suggestion.label };

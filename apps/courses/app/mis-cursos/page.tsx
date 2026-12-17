@@ -1,8 +1,12 @@
 import { db } from "@workspace/db";
 import { courses, courseEnrollments } from "@workspace/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { requireViewer } from "@/lib/auth";
-import { getCourse, getProgress } from "@/lib/data";
+import {
+  getCourse,
+  getProgress,
+  getPublishedCoursesBySeries,
+} from "@/lib/data";
 import { Button } from "@workspace/ui/components/button";
 import { CourseCard } from "@/components/course-card";
 import { Callout, Eyebrow, PageHeading, textLinkClass } from "@/components/ui";
@@ -17,12 +21,38 @@ export default async function MyCourses() {
     .where(
       and(
         eq(courseEnrollments.userId, viewer.id),
-        eq(courses.status, "published"),
+        inArray(courses.status, ["published", "archived"]),
       ),
     );
+  const completedCourseIds = new Set(
+    enrollments
+      .filter(({ enrollment }) => Boolean(enrollment.completedAt))
+      .map(({ course }) => course.id),
+  );
+  const seriesKeys = enrollments
+    .map(({ course }) => course.seriesKey)
+    .filter((key): key is string => Boolean(key));
+  const publishedBySeries = await getPublishedCoursesBySeries(seriesKeys);
+  const renewals: {
+    previousCourse: typeof courses.$inferSelect;
+    currentCourse: typeof courses.$inferSelect;
+  }[] = [];
+  const seenRenewalSeries = new Set<string>();
+  for (const { course } of enrollments) {
+    if (!course.seriesKey || seenRenewalSeries.has(course.seriesKey)) continue;
+    const latest = publishedBySeries.get(course.seriesKey);
+    if (
+      latest &&
+      latest.id !== course.id &&
+      !completedCourseIds.has(latest.id)
+    ) {
+      seenRenewalSeries.add(course.seriesKey);
+      renewals.push({ previousCourse: course, currentCourse: latest });
+    }
+  }
   const items = await Promise.all(
     enrollments.map(async ({ course, enrollment }) => {
-      const data = await getCourse(course.slug);
+      const data = await getCourse(course.slug, false, true);
       const p = await getProgress(course.id, viewer.id);
       return {
         course,
@@ -49,6 +79,26 @@ export default async function MyCourses() {
           Explorar cursos →
         </Link>
       </div>
+      {renewals.map(({ previousCourse, currentCourse }) => (
+        <Callout key={currentCourse.id}>
+          Hay una nueva versión disponible de{" "}
+          <strong>{currentCourse.title}</strong>
+          {currentCourse.versionLabel ? ` (${currentCourse.versionLabel})` : ""}
+          . Completaste una versión anterior
+          {previousCourse.versionLabel
+            ? ` (${previousCourse.versionLabel})`
+            : ""}{" "}
+          y necesitas tomar la nueva versión para mantener tu certificación
+          vigente.{" "}
+          <Link
+            prefetch={false}
+            href={`/cursos/${currentCourse.slug}`}
+            className={textLinkClass}
+          >
+            Ir a la nueva versión →
+          </Link>
+        </Callout>
+      ))}
       <Callout>
         Si ya tomaste el curso en el sitio anterior, tu historial se recupera al
         usar el mismo correo verificado en tu cuenta AMS o WCA. Si cambiaste de

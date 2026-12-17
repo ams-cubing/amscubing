@@ -32,6 +32,7 @@ import {
   assertCardOnBoard,
   assertCommentOnBoard,
   requireBoardAccess,
+  touchBoardUpdatedAt,
 } from "../_lib/board-access";
 
 export async function addCardCommentAction(input: {
@@ -196,6 +197,7 @@ export async function addCardCommentAction(input: {
     }
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -212,6 +214,7 @@ export async function deleteCardCommentAction(input: {
 
   await db.delete(cardComments).where(eq(cardComments.id, input.commentId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -327,5 +330,6 @@ export async function editCardCommentAction(input: {
     }
   }
 
+  await touchBoardUpdatedAt(validated.boardId);
   revalidatePath(`/boards/${validated.boardId}`);
 }

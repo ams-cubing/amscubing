@@ -8,8 +8,10 @@ import {
   boolean,
   jsonb,
   unique,
+  uniqueIndex,
   index,
   check,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
@@ -58,14 +60,26 @@ export const courses = pgTable(
     }),
     legacyId: integer("legacy_id").unique(),
     sourceUrl: text("source_url"),
+    seriesKey: text("series_key"),
+    versionLabel: text("version_label"),
+    versionNumber: integer("version_number").notNull().default(1),
+    supersedesCourseId: integer("supersedes_course_id").references(
+      (): AnyPgColumn => courses.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [
+    index("course_series_key_idx").on(t.seriesKey),
+    uniqueIndex("course_series_published_unique")
+      .on(t.seriesKey)
+      .where(sql`${t.status} = 'published' and ${t.seriesKey} is not null`),
     check(
       "course_status_check",
       sql`${t.status} in ('draft', 'published', 'archived')`,
     ),
+    check("course_version_number_check", sql`${t.versionNumber} >= 1`),
   ],
 );
 
@@ -135,6 +149,7 @@ export type CourseCertificate = {
   name: string;
   wcaId: string | null;
   courseTitle: string;
+  versionLabel?: string | null;
   completedAt: string;
   issuedAt: string;
   score: number | null;

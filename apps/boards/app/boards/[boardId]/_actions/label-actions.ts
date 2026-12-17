@@ -12,6 +12,7 @@ import {
   assertCardOnBoard,
   assertLabelOnBoard,
   requireBoardAccess,
+  touchBoardUpdatedAt,
 } from "../_lib/board-access";
 
 export async function createLabelAction(input: {
@@ -45,6 +46,7 @@ export async function createLabelAction(input: {
       .onConflictDoNothing();
   }
 
+  await touchBoardUpdatedAt(validated.boardId);
   revalidatePath(`/boards/${validated.boardId}`);
   return label;
 }
@@ -68,6 +70,7 @@ export async function updateLabelAction(input: {
     .set({ name, color })
     .where(eq(labels.id, input.labelId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -80,6 +83,7 @@ export async function deleteLabelAction(input: {
 
   await db.delete(labels).where(eq(labels.id, input.labelId));
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }
 
@@ -109,5 +113,6 @@ export async function toggleCardLabelAction(input: {
       );
   }
 
+  await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }

@@ -50,7 +50,11 @@ import {
   type WcaRegistrationRevenueEstimate,
 } from "@/lib/wca-registration-revenue";
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 import {
   BOARDS_TOOLS_DENIED_MESSAGE,
   boardsToolsBetaDenial,
@@ -238,6 +242,7 @@ export async function saveBudgetPlanFromCard(
       return sheet;
     });
     if (input.submit) {
+      await touchBoardUpdatedAt(input.boardId);
       revalidatePath(`/boards/${input.boardId}`);
     }
     return {
@@ -417,6 +422,7 @@ export async function saveBudgetActualsFromCard(
       return sheet;
     });
     if (input.submit) {
+      await touchBoardUpdatedAt(input.boardId);
       revalidatePath(`/boards/${input.boardId}`);
     }
     return {
@@ -895,6 +901,7 @@ export async function saveSponsorFromCard(
         actor: { id: actor.id, name: actor.name },
         notifyReview: true,
       });
+      await touchBoardUpdatedAt(input.boardId);
       revalidatePath(`/boards/${input.boardId}`);
     }
     return {

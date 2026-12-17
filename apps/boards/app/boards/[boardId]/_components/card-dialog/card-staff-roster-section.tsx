@@ -53,6 +53,10 @@ const dateFormat = new Intl.DateTimeFormat("es-MX", {
 
 function courseHint(member: CompetitionStaffEntry) {
   switch (member.course?.status) {
+    case "outdated":
+      return member.course.enrolledInCurrent
+        ? "Completó una versión anterior y ya está cursando la versión vigente."
+        : "Completó una versión anterior; necesita tomar la versión vigente.";
     case "in_progress":
       return "Aún no termina el curso.";
     case "not_enrolled":
@@ -82,6 +86,22 @@ function CourseStatus({ member }: { member: CompetitionStaffEntry }) {
             {progress.folio}
           </p>
         ) : null}
+      </div>
+    );
+  }
+  if (progress.status === "outdated") {
+    return (
+      <div className="space-y-0.5 text-right">
+        <Badge variant="secondary">
+          {STAFF_COURSE_STATUS_LABELS.outdated}
+          {progress.previousVersionLabel
+            ? ` (${progress.previousVersionLabel})`
+            : ""}
+        </Badge>
+        <p className="text-muted-foreground text-xs">
+          {dateFormat.format(new Date(progress.completedAt))}
+          {progress.source === "wordpress" ? " · en WordPress" : null}
+        </p>
       </div>
     );
   }

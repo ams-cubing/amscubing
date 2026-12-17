@@ -17,7 +17,11 @@ import { consumeRateLimit } from "@workspace/db/rate-limit";
 import { boards } from "@workspace/db/schema";
 import { log } from "@workspace/server/log";
 
-import { assertCardOnBoard, requireBoardAccess } from "../_lib/board-access";
+import {
+  assertCardOnBoard,
+  requireBoardAccess,
+  touchBoardUpdatedAt,
+} from "../_lib/board-access";
 
 export type OrganizerRolesData = {
   organizers: CompetitionOrganizerRole[];
@@ -126,6 +130,7 @@ export async function saveOrganizerRolesFromCard(
       actorId: actor.id,
       count: input.roles.length,
     });
+    await touchBoardUpdatedAt(input.boardId);
     revalidatePath(`/boards/${input.boardId}`);
     return { ok: true, data: { organizers } };
   } catch (error) {
