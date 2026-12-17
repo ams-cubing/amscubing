@@ -60,4 +60,12 @@ describe("buildContentSecurityPolicy", () => {
     });
     expect(csp).toMatch(/connect-src [^;]*https:\/\/api\.cubingmexico\.net/);
   });
+
+  it("allows Sentry ingest and Replay workers", () => {
+    const csp = buildContentSecurityPolicy({ isProduction: true });
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/\*\.ingest\.sentry\.io/);
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/\*\.sentry\.io/);
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("child-src 'self' blob:");
+  });
 });

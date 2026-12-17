@@ -141,7 +141,7 @@ Unos 35 archivos de test unitarios (calendar 8, auth 6, boards 5, web 4, db 4, c
 
 #### Observabilidad y ops
 
-- [ ] Error tracking en producción (p. ej. Sentry) en las tres apps.
+- [x] Error tracking en producción (Sentry) en las cinco apps (web, calendar, boards, courses, blog).
 - [x] Logging estructurado en server actions críticas (`@workspace/server/log`, una línea JSON por evento; `console` solo en scripts CLI y componentes cliente).
 - [x] Páginas `error.tsx` en todas las apps y `not-found.tsx` en blog.
 - [x] Validación de variables de entorno al arrancar (`instrumentation.ts` + `@workspace/server/env`): obligatorias fallan, opcionales avisan.

@@ -6,56 +6,63 @@ import { toast } from "sonner";
 
 import { Button } from "@workspace/ui/components/button";
 
-async function loadImage(url: string) {
-  const img = new Image();
-  img.decoding = "async";
-  img.src = url;
-  await img.decode();
-  return img;
+function loadImageFromUrl(url: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("svg image load failed"));
+    img.src = url;
+  });
 }
 
 /**
  * Rasterize an inline-styled HTML node (email table) to a PNG blob.
- * Uses SVG foreignObject so we do not need an html-to-image dependency.
+ *
+ * Uses SVG foreignObject. Must be a data: URL (not blob:) so the canvas is
+ * not tainted — blob + foreignObject still taints on WebKit and used to on
+ * Chromium, which makes canvas.toBlob return null.
  */
 async function elementToPngBlob(element: HTMLElement): Promise<Blob> {
   const width = Math.max(1, Math.ceil(element.scrollWidth));
   const height = Math.max(1, Math.ceil(element.scrollHeight));
   const scale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
 
+  // Build a standalone XHTML document so foreignObject gets well-formed XML
+  // (self-closing tags, xmlns). Required for SVG → canvas rasterization.
+  const doc = document.implementation.createHTMLDocument("");
   const clone = element.cloneNode(true) as HTMLElement;
-  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
   clone.style.margin = "0";
   clone.style.background = "#ffffff";
+  clone.style.width = `${width}px`;
+  clone.style.overflow = "visible";
+  doc.body.style.margin = "0";
+  doc.body.style.background = "#ffffff";
+  doc.body.appendChild(doc.importNode(clone, true));
+  doc.documentElement.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  const xhtml = new XMLSerializer().serializeToString(doc.documentElement);
 
-  const serialized = new XMLSerializer().serializeToString(clone);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-  <foreignObject width="100%" height="100%">${serialized}</foreignObject>
-</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${xhtml}</foreignObject></svg>`;
+  // data: URI keeps the canvas origin-clean with foreignObject (blob: taints
+  // on WebKit and historically on Chromium, so toBlob returns null).
+  const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
-  const svgUrl = URL.createObjectURL(
-    new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
+  const img = await loadImageFromUrl(svgUrl);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas");
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
   );
-  try {
-    const img = await loadImage(svgUrl);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("canvas");
-    ctx.scale(scale, scale);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/png"),
-    );
-    if (!blob) throw new Error("toBlob");
-    return blob;
-  } finally {
-    URL.revokeObjectURL(svgUrl);
-  }
+  if (!blob) throw new Error("toBlob");
+  return blob;
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -63,8 +70,22 @@ function downloadBlob(blob: Blob, filename: string) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  anchor.rel = "noopener";
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  // Defer revoke so the download can start.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+async function copyPngToClipboard(blob: Blob) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+    throw new Error("clipboard");
+  }
+  // Some browsers only accept a Blob; others accept Promise<Blob>.
+  await navigator.clipboard.write([
+    new ClipboardItem({ "image/png": blob }),
+  ]);
 }
 
 export function BudgetSummaryExport({
@@ -88,14 +109,7 @@ export function BudgetSummaryExport({
     void (async () => {
       try {
         const blob = await capture();
-        if (!navigator.clipboard?.write) {
-          throw new Error("clipboard");
-        }
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            "image/png": Promise.resolve(blob),
-          }),
-        ]);
+        await copyPngToClipboard(blob);
         toast.success("Tabla copiada como imagen");
       } catch {
         toast.error(

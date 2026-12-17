@@ -35,9 +35,14 @@ export function buildContentSecurityPolicy(options = {}) {
     "connect-src": [
       "'self'",
       ...UPLOADTHING_CONNECT,
+      "https://*.ingest.sentry.io",
+      "https://*.sentry.io",
       ...(options.extraConnectSrc ?? []),
       ...(isProduction ? [] : ["ws:", "http://localhost:*"]),
     ],
+    // Session Replay compresses off the main thread in a blob worker.
+    "worker-src": ["'self'", "blob:"],
+    "child-src": ["'self'", "blob:"],
     "frame-src": ["'self'", ...EMBED_FRAMES, ...(options.extraFrameSrc ?? [])],
     "frame-ancestors": ["'none'"],
     "form-action": [

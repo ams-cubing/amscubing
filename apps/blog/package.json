@@ -15,6 +15,7 @@
     "staff:grant": "tsx scripts/grant-staff.ts"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.28.0",
     "@uploadthing/react": "^7.3.3",
     "@uploadthing/shared": "^7.1.10",
     "@vercel/analytics": "^1.6.1",
@@ -36,13 +37,13 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.11",
-    "babel-plugin-react-compiler": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/sanitize-html": "^2.16.0",
     "@workspace/eslint-config": "workspace:^",
     "@workspace/typescript-config": "workspace:*",
+    "babel-plugin-react-compiler": "catalog:",
     "eslint": "catalog:",
     "tsx": "^4.20.6",
     "typescript": "catalog:",

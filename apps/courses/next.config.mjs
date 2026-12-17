@@ -1,3 +1,5 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
+import { sentryBuildOptions } from "@workspace/server/sentry-build";
 import { securityHeaders } from "@workspace/server/security-headers";
 
 /** @type {import('next').NextConfig} */
@@ -42,4 +44,4 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, sentryBuildOptions());

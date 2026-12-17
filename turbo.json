@@ -18,7 +18,14 @@
     "NEXT_PUBLIC_COURSES_URL",
     "NEXT_PUBLIC_BLOG_URL",
     "AUTH_DEV_MAIL_DIR",
-    "AUTH_COOKIE_DOMAIN"
+    "AUTH_COOKIE_DOMAIN",
+    "NEXT_PUBLIC_SENTRY_DSN",
+    "SENTRY_AUTH_TOKEN",
+    "SENTRY_ORG",
+    "SENTRY_PROJECT",
+    "NEXT_RUNTIME",
+    "NEXT_PHASE",
+    "CI"
   ],
   "tasks": {
     "build": {
