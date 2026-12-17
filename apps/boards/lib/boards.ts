@@ -140,6 +140,7 @@ type BoardListRow = {
   name: string;
   competitionId: number | null;
   archivedAt: Date | null;
+  completedAt: Date | null;
   boardsToolsBeta: boolean;
   isTemplate: boolean;
   competition: BoardListCompetition | null;
@@ -167,6 +168,7 @@ export function toHomeBoard(
     name: board.name,
     competitionId: board.competitionId,
     archivedAt: board.archivedAt?.toISOString() ?? null,
+    completedAt: board.completedAt?.toISOString() ?? null,
     isDelegatesBoard: board.isDelegatesBoard,
     boardsToolsBeta: board.boardsToolsBeta,
     isMine: board.isMine,

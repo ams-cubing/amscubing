@@ -21,16 +21,17 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import {
   loadFinalEmailCard,
   markFinalEmailSentManually,
+  previewFinalEmail,
   previewFinalEmailHtml,
   previewFinalEmailRecipients,
   saveFinalEmailDraft,
   sendFinalEmail,
   type FinalEmailDraftData,
+  type FinalEmailPreview,
 } from "../../_actions/final-email-actions";
 import { isFinalEmailCard } from "../../_lib/final-email-card";
 import type { BoardDetail } from "../../_lib/types";
 import { CompetitorEmailFallback } from "./competitor-email-fallback";
-import { MarkdownContent } from "./markdown-content";
 
 export { isFinalEmailCard };
 
@@ -59,6 +60,10 @@ export function CardFinalEmailSection({
   const [photosUrl, setPhotosUrl] = React.useState("");
   const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle");
   const [showPreview, setShowPreview] = React.useState(true);
+  const [emailPreview, setEmailPreview] =
+    React.useState<FinalEmailPreview | null>(null);
+  const [emailPreviewLoading, setEmailPreviewLoading] = React.useState(false);
+  const previewGenerationRef = React.useRef(0);
   const [recipientCount, setRecipientCount] = React.useState<number | null>(
     null,
   );
@@ -95,32 +100,34 @@ export function CardFinalEmailSection({
     };
   }, [board.id, cardId, competition?.id]);
 
-  const persistDraft = React.useCallback(
-    async (next: {
-      subject: string;
-      body: string;
-      surveyUrl: string;
-      certificatesUrl: string;
-      photosUrl: string;
-    }) => {
-      if (!data?.canSend || readOnly) return;
-      const generation = ++saveGenerationRef.current;
-      setSaveStatus("saving");
-      const result = await saveFinalEmailDraft({
-        boardId: board.id,
-        cardId,
-        ...next,
-      });
-      if (generation !== saveGenerationRef.current) return;
-      if (result.ok) {
-        setSaveStatus("saved");
-      } else {
-        setSaveStatus("error");
-        toast.error(result.message);
-      }
-    },
-    [board.id, cardId, data?.canSend, readOnly],
+  const draftPayload = React.useCallback(
+    () => ({
+      subject,
+      body,
+      surveyUrl,
+      certificatesUrl,
+      photosUrl,
+    }),
+    [subject, body, surveyUrl, certificatesUrl, photosUrl],
   );
+
+  const persistDraft = React.useCallback(async () => {
+    if (!data?.canSend || readOnly) return;
+    const generation = ++saveGenerationRef.current;
+    setSaveStatus("saving");
+    const result = await saveFinalEmailDraft({
+      boardId: board.id,
+      cardId,
+      ...draftPayload(),
+    });
+    if (generation !== saveGenerationRef.current) return;
+    if (result.ok) {
+      setSaveStatus("saved");
+    } else {
+      setSaveStatus("error");
+      toast.error(result.message);
+    }
+  }, [board.id, cardId, data?.canSend, draftPayload, readOnly]);
 
   React.useEffect(() => {
     if (skipAutosaveRef.current) {
@@ -129,33 +136,43 @@ export function CardFinalEmailSection({
     }
     if (!data?.canSend || readOnly) return;
     const handle = window.setTimeout(() => {
-      void persistDraft({
-        subject,
-        body,
-        surveyUrl,
-        certificatesUrl,
-        photosUrl,
-      });
+      void persistDraft();
     }, 800);
     return () => window.clearTimeout(handle);
+  }, [data?.canSend, draftPayload, persistDraft, readOnly]);
+
+  // Vista previa completa: el HTML exacto que recibirán los competidores.
+  const canPreviewEmail = Boolean(data?.canSend);
+  React.useEffect(() => {
+    if (!canPreviewEmail || !showPreview) return;
+    if (!subject.trim() || !body.trim()) return;
+    const generation = ++previewGenerationRef.current;
+    setEmailPreviewLoading(true);
+    const handle = window.setTimeout(() => {
+      void previewFinalEmail({
+        boardId: board.id,
+        cardId,
+        ...draftPayload(),
+      }).then((result) => {
+        if (generation !== previewGenerationRef.current) return;
+        setEmailPreviewLoading(false);
+        if (result.ok) {
+          setEmailPreview(result.preview);
+        } else {
+          toast.error(result.message);
+        }
+      });
+    }, 1000);
+    return () => window.clearTimeout(handle);
   }, [
+    board.id,
+    cardId,
+    canPreviewEmail,
+    showPreview,
     subject,
     body,
-    surveyUrl,
-    certificatesUrl,
-    photosUrl,
-    data?.canSend,
-    readOnly,
-    persistDraft,
+    draftPayload,
   ]);
-
-  const previewMarkdown = React.useMemo(() => {
-    if (!body.includes(BUDGET_SUMMARY_PLACEHOLDER)) return body;
-    const budgetNote = data?.hasBudgetSummary
-      ? "_Aquí se insertará la tabla de ingresos y egresos del presupuesto._"
-      : "_Aquí se insertará la tabla de gastos (aún no hay presupuesto cargado)._";
-    return body.replaceAll(BUDGET_SUMMARY_PLACEHOLDER, budgetNote);
-  }, [body, data?.hasBudgetSummary]);
 
   if (!competition) {
     return (
@@ -283,6 +300,27 @@ export function CardFinalEmailSection({
         </p>
       )}
 
+      {data.hasBudgetSummary && data.budgetSummaryHtml ? (
+        <div className="space-y-2 rounded-md border p-3">
+          <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            Resumen de gastos (informe final aprobado)
+          </p>
+          <p className="text-muted-foreground text-xs leading-5">
+            Esta tabla se inserta en el correo donde aparece{" "}
+            <code className="text-[11px]">{BUDGET_SUMMARY_PLACEHOLDER}</code>.
+          </p>
+          <div
+            className="overflow-x-auto rounded-md border bg-white p-2"
+            dangerouslySetInnerHTML={{ __html: data.budgetSummaryHtml }}
+          />
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-xs leading-5">
+          El resumen de gastos aparecerá aquí y en el correo cuando el
+          delegado apruebe el Informe final de costos.
+        </p>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor={`final-email-subject-${cardId}`}>Asunto</Label>
         <Input
@@ -321,11 +359,68 @@ export function CardFinalEmailSection({
       </div>
 
       {showPreview ? (
-        <div className="rounded-md border bg-muted/20 p-3">
-          <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
-            Vista previa
-          </p>
-          <MarkdownContent content={previewMarkdown} />
+        <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              Vista previa del correo completo
+            </p>
+            {emailPreviewLoading ? (
+              <span className="text-muted-foreground text-xs">
+                Actualizando…
+              </span>
+            ) : null}
+          </div>
+          {!canPreviewEmail ? (
+            <p className="text-muted-foreground text-sm">
+              Solo organizadores o delegados pueden ver la vista previa completa
+              del correo.
+            </p>
+          ) : emailPreview ? (
+            <>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs leading-5">
+                <dt className="text-muted-foreground">De</dt>
+                <dd>
+                  {emailPreview.fromName} &lt;{emailPreview.fromAddress}&gt;
+                </dd>
+                <dt className="text-muted-foreground">Responder a</dt>
+                <dd>
+                  {emailPreview.replyTo ? (
+                    emailPreview.replyTo
+                  ) : (
+                    <span className="text-muted-foreground">
+                      el correo de quien envíe
+                    </span>
+                  )}
+                </dd>
+                <dt className="text-muted-foreground">Para</dt>
+                <dd>
+                  {recipientCount != null
+                    ? `${recipientCount} competidores aceptados en la WCA (un correo por persona)`
+                    : "Competidores aceptados en la WCA (un correo por persona)"}
+                </dd>
+                <dt className="text-muted-foreground">Asunto</dt>
+                <dd className="font-medium">{emailPreview.subject}</dd>
+              </dl>
+              <p className="text-muted-foreground text-xs leading-5">
+                El correo sale desde la dirección de la AMS (
+                {emailPreview.fromAddress}), que no recibe mensajes. Las
+                respuestas de los competidores llegan al correo de quien lo
+                envía.
+              </p>
+              <iframe
+                title="Vista previa del correo final"
+                srcDoc={emailPreview.html}
+                sandbox=""
+                className="h-[560px] w-full rounded-md border bg-white"
+              />
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              {emailPreviewLoading
+                ? "Generando vista previa…"
+                : "Escribe un asunto y un cuerpo para ver la vista previa."}
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -492,6 +587,24 @@ export function CardFinalEmailSection({
                 : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona).`}
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-1 text-sm">
+            <p>
+              <span className="text-muted-foreground">Enviado desde: </span>
+              {emailPreview
+                ? `${emailPreview.fromName} <${emailPreview.fromAddress}>`
+                : "Asociación Mexicana de Speedcubing <no-reply@amscubing.org>"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">
+                Las respuestas llegarán a:{" "}
+              </span>
+              {emailPreview?.replyTo ?? "tu correo de la cuenta"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Asunto: </span>
+              {subject}
+            </p>
+          </div>
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="ghost" disabled={sendPending}>

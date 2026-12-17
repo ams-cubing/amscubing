@@ -6,6 +6,7 @@ export type HomeBoard = {
   name: string;
   competitionId: number | null;
   archivedAt: string | null;
+  completedAt: string | null;
   isDelegatesBoard: boolean;
   boardsToolsBeta: boolean;
   isMine: boolean;

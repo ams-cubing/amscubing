@@ -189,6 +189,23 @@ export default async function CompetitionBudgetPage({
                 ? formatMxnCents(sheet.budget.registrationRevenueCents)
                 : "—"}
             </p>
+            {sheet.budget.hadOnTheSpotRegistrations != null ? (
+              <p className="sm:col-span-2">
+                Inscripciones en el lugar:{" "}
+                {sheet.budget.hadOnTheSpotRegistrations
+                  ? `${sheet.budget.onTheSpotCompetitorCount ?? "—"} · ${
+                      sheet.budget.onTheSpotRevenueCents != null
+                        ? formatMxnCents(sheet.budget.onTheSpotRevenueCents)
+                        : "—"
+                    }`
+                  : "no hubo"}
+              </p>
+            ) : sheet.budget.onTheSpotRegistration ? (
+              <p className="sm:col-span-2">
+                La WCA permitió inscripciones en el lugar. El informe final
+                captura cuántas hubo.
+              </p>
+            ) : null}
             <p>
               Neto esperado: {formatMxnCents(sheet.summary.expectedNetCents)}
             </p>

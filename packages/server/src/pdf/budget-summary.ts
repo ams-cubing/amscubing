@@ -19,6 +19,10 @@ export type BudgetSummaryPdfInput = {
     /** Only shown / used for dues on informe final statuses. */
     participatingCompetitorCount?: number | null;
     registrationRevenueCents: number | null;
+    onTheSpotRegistration?: boolean;
+    hadOnTheSpotRegistrations?: boolean | null;
+    onTheSpotCompetitorCount?: number | null;
+    onTheSpotRevenueCents?: number | null;
     receiptsDriveUrl: string | null;
     spreadsheetUrl: string | null;
     remanenteNote: string | null;
@@ -168,6 +172,22 @@ export async function createBudgetSummaryPdf(
     }`,
     { size: 9 },
   );
+  if (input.budget.hadOnTheSpotRegistrations != null) {
+    doc.paragraph(
+      input.budget.hadOnTheSpotRegistrations
+        ? `Inscripciones en el lugar: ${
+            input.budget.onTheSpotCompetitorCount ?? "—"
+          } · ${
+            input.budget.onTheSpotRevenueCents != null
+              ? mxn(input.budget.onTheSpotRevenueCents)
+              : "—"
+          }`
+        : "Inscripciones en el lugar: no hubo",
+      { size: 9 },
+    );
+  } else if (input.budget.onTheSpotRegistration) {
+    doc.paragraph("La WCA permitió inscripciones en el lugar.", { size: 9 });
+  }
   if (input.wcaDuesEstimate) {
     const usd = (input.wcaDuesEstimate.actualUsdCents / 100).toLocaleString(
       "en-US",

@@ -138,6 +138,24 @@ export const STAFF_TRAINING_CARD_TITLE = "Organización/Capacitación de staff";
 /** Delegate-only reminder to generate and secure competition scrambles. */
 export const SCRAMBLE_GENERATION_CARD_TITLE = "Generación de mezclas";
 
+/** Delegate-only reminder to submit the WCA delegate report. */
+export const DELEGATE_REPORT_CARD_TITLE = "Informe del delegado (WCA)";
+
+/** Delegate-only reminder to post official results on the WCA. */
+export const WCA_RESULTS_CARD_TITLE = "Subir resultados en la WCA";
+
+/** Cards only a delegate may move or checklist. */
+export const DELEGATE_ONLY_CARD_TITLES = [
+  SCRAMBLE_GENERATION_CARD_TITLE,
+  DELEGATE_REPORT_CARD_TITLE,
+  WCA_RESULTS_CARD_TITLE,
+] as const;
+
+export function isDelegateOnlyCard(title: string) {
+  const normalized = title.trim();
+  return DELEGATE_ONLY_CARD_TITLES.some((cardTitle) => cardTitle === normalized);
+}
+
 export const STAFF_COURSE_URL =
   "https://cursos.amscubing.org/cursos/capacitacion-de-staff-ams";
 
@@ -171,6 +189,22 @@ export const SCRAMBLE_GENERATION_CARD: TemplateCard = {
   labels: ["post_announce"],
   description:
     "**Objetivo:** Generar, imprimir y resguardar las mezclas de la competencia. **Solo el delegado completa esta tarjeta.**\n\nCumple la [**WCA Scramble Accountability Policy (WSAP)**](https://documents.worldcubeassociation.org/documents/policies/external/WSAP.pdf). Genera las mezclas con la herramienta oficial una vez que grupos y horario estén listos; imprime, embolsa y guarda un respaldo seguro.\n\n**Nota:** Los organizadores pueden ver el avance, pero no mueven ni marcan esta tarjeta.",
+};
+
+export const DELEGATE_REPORT_CARD: TemplateCard = {
+  title: DELEGATE_REPORT_CARD_TITLE,
+  list: "Por Hacer",
+  labels: ["post_celebrate"],
+  description:
+    "**Objetivo:** Subir el informe del delegado en la página WCA de la competencia. **Solo el delegado completa esta tarjeta.**\n\nTras el evento, entra a la competencia en la WCA → **Delegate Report** y completa el informe (asistencia, incidencias, equipo, etc.).\n\n**Nota:** Los organizadores pueden ver el avance, pero no mueven ni marcan esta tarjeta.",
+};
+
+export const WCA_RESULTS_CARD: TemplateCard = {
+  title: WCA_RESULTS_CARD_TITLE,
+  list: "Por Hacer",
+  labels: ["post_celebrate"],
+  description:
+    "**Objetivo:** Publicar los resultados oficiales de la competencia en la WCA. **Solo el delegado completa esta tarjeta.**\n\nSube y valida los resultados con la herramienta oficial de la WCA (WCA Live / results submission) hasta que queden publicados en la página de la competencia.\n\n**Nota:** Los organizadores pueden ver el avance, pero no mueven ni marcan esta tarjeta. La captura en vivo durante el evento sigue en **Captura de Resultados**.",
 };
 
 /** Checklists removed from template cards; the seed deletes them from every board. */
@@ -328,7 +362,7 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     title: STAFF_PLANNING_CARD_TITLE,
     list: "Por Hacer",
     labels: ["pre_announce"],
-    description: `**Objetivo:** Definir y corroborar el compromiso del staff.\n\n**Pasos:**\n\n1. Revisa el mínimo recomendado en la sección **Staff** de esta tarjeta (se calcula con estaciones y zonas de **Detalles de competencia** / **Categorías**: estaciones + 4, +4 por zona extra). Mezcladores: 2 si hay menos de 80 competidores, 4 si hay 80 o más.\n2. Registra al staff en esa misma sección (nombre, WCA ID o correo y actividades: jueces, mezcladores, corredores, registro, capturistas). Si aún no tienes nombres, comenta cuántas personas necesitas.\n3. Para **5x5, SQ-1, Megaminx, Clock y Skewb**, adjunta o comenta videos que demuestren mezclado eficiente. En competencias silenciosas o con menos de 35 competidores puedes omitir base de staff, pero garantizando mezcladores para **5x5, SQ1, Megaminx y Clock**.\n4. Comenta el plan de capacitación, control de actividades y beneficios (comida, hidratación, lunch, registro gratuito, transporte, regalo, sorteo, etc.).\n\n**Nota:** Comparte el curso de [**Capacitación de Staff**](${STAFF_COURSE_URL}) certificado por la AMS. En **${STAFF_TRAINING_CARD_TITLE}** verás quién ya lo completó.`,
+    description: `**Objetivo:** Definir y corroborar el compromiso del staff.\n\n**Pasos:**\n\n1. Revisa el mínimo recomendado en la sección **Staff** de esta tarjeta (se calcula con estaciones y zonas de **Detalles de competencia** / **Categorías**: estaciones + 4, +4 por zona extra). Mezcladores: 2 si hay menos de 80 competidores, 4 si hay 80 o más.\n2. Registra al staff en esa misma sección (nombre, WCA ID o correo y actividades: jueces, mezcladores, corredores, registro, capturistas). Si aún no tienes nombres, comenta cuántas personas necesitas.\n3. Para **5x5, SQ-1, Megaminx, Clock, Skewb y FTO**, adjunta o comenta videos que demuestren mezclado eficiente. En competencias silenciosas o con menos de 35 competidores puedes omitir base de staff, pero garantizando mezcladores para **5x5, SQ1, Megaminx, Clock y FTO**.\n4. Comenta el plan de capacitación, control de actividades y beneficios (comida, hidratación, lunch, registro gratuito, transporte, regalo, sorteo, etc.).\n\n**Nota:** Comparte el curso de [**Capacitación de Staff**](${STAFF_COURSE_URL}) certificado por la AMS. En **${STAFF_TRAINING_CARD_TITLE}** verás quién ya lo completó.`,
   },
   {
     title: BUDGET_PLAN_CARD_TITLE,
@@ -417,6 +451,8 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     description:
       "**Objetivo:**  \nDefinir el proceso de captura durante la competencia.\n\n**Pasos:**\n\n1. Asigna a las personas encargadas de la captura. Se requieren al menos **2 personas** para esta tarea.\n2. En caso de que el staff sea nuevo o nunca haya capturado, solicita a tu delegado que lo capacite antes de iniciar el evento.\n3. Una vez que un capturador finalice la captura completa de un grupo, **una persona diferente** deberá realizar una segunda revisión.\n4. La persona que realice la segunda revisión deberá juntar las papeletas (importante: no engrapar ni usar cinta adhesiva) y firmar al reverso de la última papeleta, o en la portada en caso de existir.\n5. Verifica que no falte ninguna papeleta y, al finalizar el evento, entrega todas de forma ordenada al delegado para su resguardo.\n\n**Nota:**  \nSi falta alguna papeleta debes informar al delegado inmediatamente.",
   },
+  DELEGATE_REPORT_CARD,
+  WCA_RESULTS_CARD,
   {
     title: BOARD_TUTORIAL_CARD_TITLE,
     list: "Recursos",

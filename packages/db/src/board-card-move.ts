@@ -1,4 +1,4 @@
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import {
   APPROVED_LIST_TITLE,
@@ -8,6 +8,7 @@ import {
   POR_HACER_LIST_TITLE,
   RESOURCES_LIST_TITLE,
 } from "./board-readiness-labels";
+import { syncBoardCompletionState } from "./board-completion";
 import { recordCardActivity } from "./card-activity";
 import { db } from "./index";
 import { boardLists, boards, cards } from "./schema";
@@ -81,8 +82,25 @@ export async function findCompetitionCardByTitles(
   };
 }
 
+/** Shift existing cards down and put this card at the top of the target list. */
+async function placeCardAtTopOfList(
+  dbx: DbOrTx,
+  cardId: number,
+  listId: number,
+) {
+  await dbx
+    .update(cards)
+    .set({ position: sql`${cards.position} + 1` })
+    .where(eq(cards.listId, listId));
+
+  await dbx
+    .update(cards)
+    .set({ listId, position: 0 })
+    .where(eq(cards.id, cardId));
+}
+
 /**
- * Append a competition board card to a target list by title.
+ * Place a competition board card at the top of a target list by title.
  * Skips Recursos. Does not demote from Aprobado unless `allowDowngrade`.
  */
 export async function moveCompetitionCardToList(
@@ -135,17 +153,7 @@ export async function moveCompetitionCardToList(
     return { moved: false, reason: "no_list" };
   }
 
-  const [positionRow] = await dbx
-    .select({ maxPosition: max(cards.position) })
-    .from(cards)
-    .where(eq(cards.listId, target.id));
-
-  const nextPosition = (positionRow?.maxPosition ?? -1) + 1;
-
-  await dbx
-    .update(cards)
-    .set({ listId: target.id, position: nextPosition })
-    .where(eq(cards.id, card.cardId));
+  await placeCardAtTopOfList(dbx, card.cardId, target.id);
 
   await recordCardActivity(dbx, {
     cardId: card.cardId,
@@ -156,6 +164,8 @@ export async function moveCompetitionCardToList(
       toListTitle: target.title,
     },
   });
+
+  await syncBoardCompletionState(dbx, card.boardId);
 
   return {
     moved: true,
@@ -222,15 +232,7 @@ export async function moveBoardCardToList(
     return { moved: false, reason: "no_list" };
   }
 
-  const [positionRow] = await dbx
-    .select({ maxPosition: max(cards.position) })
-    .from(cards)
-    .where(eq(cards.listId, target.id));
-
-  await dbx
-    .update(cards)
-    .set({ listId: target.id, position: (positionRow?.maxPosition ?? -1) + 1 })
-    .where(eq(cards.id, input.cardId));
+  await placeCardAtTopOfList(dbx, input.cardId, target.id);
 
   await recordCardActivity(dbx, {
     cardId: input.cardId,
@@ -241,6 +243,8 @@ export async function moveBoardCardToList(
       toListTitle: target.title,
     },
   });
+
+  await syncBoardCompletionState(dbx, input.boardId);
 
   return {
     moved: true,

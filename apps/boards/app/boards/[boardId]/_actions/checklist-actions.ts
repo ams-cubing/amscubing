@@ -6,8 +6,9 @@ import { revalidatePath } from "next/cache";
 import { db } from "@workspace/db";
 import { recordCardActivity } from "@workspace/db/card-activity";
 import {
+  DELEGATE_ONLY_CARD_TITLES,
+  isDelegateOnlyCard,
   ORGANIZER_DUTIES_CARD_TITLE,
-  SCRAMBLE_GENERATION_CARD_TITLE,
 } from "@workspace/db/data/ams-board-template";
 import { syncOrganizerDutiesChecklist } from "@workspace/db/organizer-duties-checklist";
 import { boards, checklistItems, checklists } from "@workspace/db/schema";
@@ -23,12 +24,13 @@ async function assertCanEditCardChecklists(
   cardTitle: string,
   actorRole: string,
 ) {
-  if (
-    cardTitle.trim() === SCRAMBLE_GENERATION_CARD_TITLE &&
-    actorRole !== "delegate"
-  ) {
+  if (isDelegateOnlyCard(cardTitle) && actorRole !== "delegate") {
+    const lockedTitle =
+      [...DELEGATE_ONLY_CARD_TITLES].find(
+        (title) => title === cardTitle.trim(),
+      ) ?? cardTitle.trim();
     throw new Error(
-      "Solo un delegado puede editar la checklist de Generación de mezclas",
+      `Solo un delegado puede editar la checklist de ${lockedTitle}`,
     );
   }
 }

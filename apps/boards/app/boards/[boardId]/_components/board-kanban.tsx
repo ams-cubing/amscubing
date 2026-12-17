@@ -20,7 +20,7 @@ import { markCardNotificationsReadAction } from "@/app/_actions/notifications";
 import { runBoardAction } from "@/lib/run-board-action";
 
 import { moveCardAction } from "../_actions/board-actions";
-import { isScrambleGenerationCard } from "../_lib/scramble-card";
+import { isDelegateOnlyCard } from "../_lib/delegate-only-card";
 import {
   boardToColumns,
   cardKey,
@@ -203,11 +203,13 @@ export function BoardKanban({
     const draggedCard = cardsById.get(activeId);
     if (
       draggedCard &&
-      isScrambleGenerationCard(draggedCard.title) &&
+      isDelegateOnlyCard(draggedCard.title) &&
       !canApproveCards
     ) {
       revertColumns(previous);
-      toast.error("Solo un delegado puede mover Generación de mezclas");
+      toast.error(
+        `Solo un delegado puede mover ${draggedCard.title.trim()}`,
+      );
       return;
     }
 

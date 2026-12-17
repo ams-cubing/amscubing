@@ -31,6 +31,12 @@ const boardMocks = vi.hoisted(() => {
     dbInsert: vi.fn(),
     dbDelete: vi.fn(),
     isCompetitionOrganizer: vi.fn(),
+    syncBoardCompletionState: vi.fn().mockResolvedValue({
+      boardId: 0,
+      shouldBeCompleted: false,
+      changed: false,
+      completed: false,
+    }),
   };
 });
 
@@ -118,6 +124,12 @@ vi.mock("@workspace/db/card-activity", () => ({
   recordCardActivity: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("@workspace/db/board-completion", () => ({
+  syncBoardCompletionState: (...args: unknown[]) =>
+    boardMocks.syncBoardCompletionState(...args),
+  shouldBoardBeCompleted: vi.fn().mockReturnValue(false),
+}));
+
 vi.mock("@workspace/db", () => ({
   db: {
     query: {
@@ -166,9 +178,13 @@ vi.mock("@workspace/db", () => ({
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         innerJoin: vi.fn(() => ({
-          where: vi.fn(() => ({
-            limit: vi.fn().mockResolvedValue([]),
-          })),
+          // Awaitable rows, or `.limit()` for callers that chain it.
+          where: vi.fn(() => {
+            const rows: unknown[] = [];
+            return Object.assign(Promise.resolve(rows), {
+              limit: vi.fn().mockResolvedValue(rows),
+            });
+          }),
         })),
         where: vi.fn().mockResolvedValue([{ maxPosition: 0 }]),
       })),
@@ -227,6 +243,13 @@ export function resetBoardMocks() {
   boardMocks.dbInsert.mockReset();
   boardMocks.dbDelete.mockReset();
   boardMocks.isCompetitionOrganizer.mockReset();
+  boardMocks.syncBoardCompletionState.mockReset();
+  boardMocks.syncBoardCompletionState.mockResolvedValue({
+    boardId: 0,
+    shouldBeCompleted: false,
+    changed: false,
+    completed: false,
+  });
 }
 
 export function getBoardMocks() {
