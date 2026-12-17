@@ -1,17 +1,18 @@
 import { and, eq } from "drizzle-orm";
 
 import { db } from "@workspace/db";
+import { registrantIdsWithResults } from "@workspace/db/budget";
 import {
   boards,
   competitionDelegates,
   competitionOrganizers,
   competitions,
 } from "@workspace/db/schema";
-
 import { fetchWcaCompetition } from "@workspace/social";
 
 import { getWcaAccessTokenForUser } from "@/lib/wca-access-token";
 import {
+  competedCompetitorRecipientsFromWcif,
   competitorRecipientsFromWcif,
   fetchAuthenticatedWcif,
   wcaCompetitionIdFromUrl,
@@ -213,6 +214,29 @@ export async function loadRecipientsForCompetition(input: {
 
   const recipients = competitorRecipientsFromWcif(loaded.wcif.persons);
   return { ok: true as const, recipients, wcaId: loaded.wcaId };
+}
+
+/**
+ * Correo Final: only people who appear in WCIF results (actually competed).
+ */
+export async function loadCompetedRecipientsForCompetition(input: {
+  userId: string;
+  wcaCompetitionUrl: string | null;
+}) {
+  const loaded = await loadAuthenticatedWcifForCompetition(input);
+  if (!loaded.ok) return loaded;
+
+  const competedIds = registrantIdsWithResults(loaded.wcif.events);
+  const { recipients, hasResults } = competedCompetitorRecipientsFromWcif(
+    loaded.wcif.persons,
+    competedIds,
+  );
+  return {
+    ok: true as const,
+    recipients,
+    hasResults,
+    wcaId: loaded.wcaId,
+  };
 }
 
 /** Competition logo from the WCA page information (first image), if any. */

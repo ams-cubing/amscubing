@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { competitorRecipientsFromWcif } from "./wca-authenticated-wcif";
+import {
+  competedCompetitorRecipientsFromWcif,
+  competitorRecipientsFromWcif,
+} from "./wca-authenticated-wcif";
 
 describe("competitorRecipientsFromWcif", () => {
   it("keeps accepted competing people with deliverable email", () => {
@@ -41,5 +44,47 @@ describe("competitorRecipientsFromWcif", () => {
       { name: "Ana", email: "ana@example.com" },
       { name: "Bob", email: "bob@example.com" },
     ]);
+  });
+});
+
+describe("competedCompetitorRecipientsFromWcif", () => {
+  const persons = [
+    {
+      name: "Ana",
+      email: "ana@example.com",
+      registrantId: 1,
+      registration: { status: "accepted", isCompeting: true },
+    },
+    {
+      name: "Bob",
+      email: "bob@example.com",
+      registrantId: 2,
+      registration: { status: "accepted" },
+    },
+    {
+      name: "No show",
+      email: "noshow@example.com",
+      registrantId: 3,
+      registration: { status: "accepted", isCompeting: true },
+    },
+  ];
+
+  it("returns no recipients when WCIF has no results yet", () => {
+    expect(competedCompetitorRecipientsFromWcif(persons, null)).toEqual({
+      recipients: [],
+      hasResults: false,
+    });
+  });
+
+  it("keeps only accepted competitors present in results", () => {
+    expect(
+      competedCompetitorRecipientsFromWcif(persons, new Set([1, 2])),
+    ).toEqual({
+      recipients: [
+        { name: "Ana", email: "ana@example.com" },
+        { name: "Bob", email: "bob@example.com" },
+      ],
+      hasResults: true,
+    });
   });
 });

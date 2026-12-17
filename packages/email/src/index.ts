@@ -602,6 +602,19 @@ export function mxnCentsToUsdCents(mxnCents: number, mxnPerUsd: number) {
   return Math.round(mxnCents / mxnPerUsd);
 }
 
+/**
+ * Public-facing concept label for Correo Final / resumen table.
+ * Keeps organizer UI labels intact; strips fee-formula parentheticals only here.
+ */
+export function budgetSummaryPublicLabel(label: string) {
+  return label
+    .replace(/\s*\(Band 2\)/gi, "")
+    .replace(/\s*\(máx\.\s*5%\s*\/\s*\$10\)/gi, "")
+    .replace(/\s*\(3\.6%\s*\+\s*\$3\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export type BudgetSummaryEmailLine = {
   kind: "expense" | "income";
   label: string;
@@ -654,7 +667,7 @@ export function competitionBudgetSummaryTableHtml(
       );
       return `<tr>
         <td style="${cell}">${escapeHtml(line.kind === "expense" ? "Gasto" : "Ingreso")}</td>
-        <td style="${cell}">${escapeHtml(line.label)}</td>
+        <td style="${cell}">${escapeHtml(budgetSummaryPublicLabel(line.label))}</td>
         <td align="right" style="${amountCell}">${escapeHtml(mxnLabel)}</td>
         <td align="right" style="${amountCell}">${escapeHtml(usdLabel)}</td>
       </tr>`;
