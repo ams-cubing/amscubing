@@ -36,6 +36,7 @@ const boardMocks = vi.hoisted(() => {
       shouldBeCompleted: false,
       changed: false,
       completed: false,
+      celebrated: false,
     }),
   };
 });

@@ -72,6 +72,10 @@ function activityCopy(
     }
     case "card_created":
       return `${actorName} creó esta tarjeta`;
+    case "card_archived":
+      return `${actorName} archivó esta tarjeta`;
+    case "card_unarchived":
+      return `${actorName} desarchivó esta tarjeta`;
     case "card_updated": {
       if (typeof details.summary === "string" && details.summary.trim()) {
         return `${actorName} ${details.summary.trim()}`;

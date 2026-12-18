@@ -99,6 +99,7 @@ function calendarNavUrls() {
     webUrl: getWebUrl(),
     calendarUrl,
     boardsUrl: getBoardsUrl(),
+    blogUrl: getBlogUrl(),
     coursesUrl: getCoursesUrl(),
     signInHref: getCrossAppSignInUrl(calendarUrl),
   };

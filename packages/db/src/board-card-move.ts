@@ -165,7 +165,9 @@ export async function moveCompetitionCardToList(
     },
   });
 
-  await syncBoardCompletionState(dbx, card.boardId);
+  await syncBoardCompletionState(dbx, card.boardId, {
+    actorId: input.actorId,
+  });
 
   return {
     moved: true,
@@ -244,7 +246,9 @@ export async function moveBoardCardToList(
     },
   });
 
-  await syncBoardCompletionState(dbx, input.boardId);
+  await syncBoardCompletionState(dbx, input.boardId, {
+    actorId: input.actorId,
+  });
 
   return {
     moved: true,

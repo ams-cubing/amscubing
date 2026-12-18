@@ -115,6 +115,7 @@ export const cards = pgTable(
     position: integer("position").notNull().default(0),
     coverUrl: text("cover_url"),
     dueDate: timestamp("due_date"),
+    archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -261,6 +262,8 @@ export const cardActivityActionEnum = pgEnum("card_activity_action", [
   "checklist_item_toggled",
   "card_created",
   "card_updated",
+  "card_archived",
+  "card_unarchived",
 ]);
 
 export const cardActivities = pgTable(

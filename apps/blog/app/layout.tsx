@@ -81,6 +81,7 @@ function navUrls() {
     webUrl: getWebUrl(),
     calendarUrl: getCalendarUrl(),
     boardsUrl: getBoardsUrl(),
+    blogUrl: getBlogUrl(),
     coursesUrl: getCoursesUrl(),
     signInHref: signInUrl(),
   };

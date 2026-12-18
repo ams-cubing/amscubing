@@ -4,6 +4,8 @@ export {
   toggleCardMemberAction,
   createCardAction,
   createListAction,
+  archiveCardAction,
+  unarchiveCardAction,
   deleteCardAction,
   deleteListAction,
 } from "./card-actions";

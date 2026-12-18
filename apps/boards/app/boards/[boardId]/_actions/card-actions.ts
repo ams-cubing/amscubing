@@ -120,7 +120,15 @@ export async function moveCardAction(input: {
     });
   }
 
-  await syncBoardCompletionState(db, input.boardId);
+  const urls = {
+    calendarUrl: getCalendarUrl(),
+    boardsUrl: getBoardsUrl(),
+  };
+
+  await syncBoardCompletionState(db, input.boardId, {
+    actorId: actor.id,
+    urls,
+  });
 
   const board = await db.query.boards.findFirst({
     where: eq(boards.id, input.boardId),
@@ -131,11 +139,6 @@ export async function moveCardAction(input: {
       },
     },
   });
-
-  const urls = {
-    calendarUrl: getCalendarUrl(),
-    boardsUrl: getBoardsUrl(),
-  };
 
   if (
     movedIntoHecho &&
@@ -416,6 +419,76 @@ export async function createListAction(input: {
     position: nextPosition,
   });
 
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
+}
+
+export async function archiveCardAction(input: {
+  boardId: number;
+  cardId: number;
+}) {
+  const actor = await requireBoardAccess(input.boardId);
+  const card = await assertCardOnBoard(input.boardId, input.cardId);
+
+  const listTitle = card.list?.title ?? "";
+  if (
+    isListTitle(listTitle, RESOURCES_LIST_TITLE) &&
+    actor.role !== "delegate"
+  ) {
+    throw new Error("Solo un delegado puede archivar tarjetas de Recursos");
+  }
+  if (isDelegateOnlyCard(card.title) && actor.role !== "delegate") {
+    throw new Error(`Solo un delegado puede archivar ${card.title.trim()}`);
+  }
+
+  await db
+    .update(cards)
+    .set({ archivedAt: new Date() })
+    .where(eq(cards.id, input.cardId));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_archived",
+    details: { listTitle },
+  });
+
+  await syncBoardCompletionState(db, input.boardId);
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
+}
+
+export async function unarchiveCardAction(input: {
+  boardId: number;
+  cardId: number;
+}) {
+  const actor = await requireBoardAccess(input.boardId);
+  const card = await assertCardOnBoard(input.boardId, input.cardId);
+
+  const listTitle = card.list?.title ?? "";
+  if (
+    isListTitle(listTitle, RESOURCES_LIST_TITLE) &&
+    actor.role !== "delegate"
+  ) {
+    throw new Error("Solo un delegado puede desarchivar tarjetas de Recursos");
+  }
+  if (isDelegateOnlyCard(card.title) && actor.role !== "delegate") {
+    throw new Error(`Solo un delegado puede desarchivar ${card.title.trim()}`);
+  }
+
+  await db
+    .update(cards)
+    .set({ archivedAt: null })
+    .where(eq(cards.id, input.cardId));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_unarchived",
+    details: { listTitle },
+  });
+
+  await syncBoardCompletionState(db, input.boardId);
   await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
 }

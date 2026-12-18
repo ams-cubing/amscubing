@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { forbidden } from "next/navigation";
 
@@ -23,7 +24,12 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
             Administración
           </p>
           <h1 className="ams-display text-[clamp(2rem,5vw,3.5rem)] leading-none">
-            Panel AMS
+            <Link
+              href="/admin"
+              className="transition-colors hover:text-ams-orange"
+            >
+              Panel AMS
+            </Link>
           </h1>
           <p className="ams-copy mt-3 max-w-2xl text-base leading-7 text-white/75">
             {access.isDelegate

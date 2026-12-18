@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
   CalendarClock,
   CheckSquare,
@@ -50,6 +52,7 @@ import {
   addCardCommentAction,
   addChecklistAction,
   addChecklistItemAction,
+  archiveCardAction,
   deleteChecklistAction,
   ensureOrganizerDutiesChecklistAction,
   createLabelAction,
@@ -63,6 +66,7 @@ import {
   toggleCardLabelAction,
   toggleCardMemberAction,
   toggleChecklistItemAction,
+  unarchiveCardAction,
   updateAttachmentAction,
   updateCardAction,
   updateLabelAction,
@@ -133,7 +137,7 @@ export function CardDialog({
   card,
   open,
   onOpenChange,
-  readOnly = false,
+  readOnly: boardReadOnly = false,
   canApproveCards = false,
   canManageSocialPublish = false,
   boardsToolsEnabled = false,
@@ -223,6 +227,8 @@ export function CardDialog({
 
   if (!card) return null;
 
+  const isCardArchived = Boolean(card.archivedAt);
+  const readOnly = boardReadOnly || isCardArchived;
   const labelIds = new Set(card.cardLabels.map((cl) => cl.labelId));
   const memberIds = new Set(card.members.map((m) => m.userId));
   const staffMode = staffCardMode(card.title);
@@ -234,6 +240,8 @@ export function CardDialog({
   );
   const isDelegateOnly = isDelegateOnlyCard(card.title);
   const delegateOnlyLocked = isDelegateOnly && !canApproveCards;
+  const canToggleArchive =
+    !boardReadOnly && (!isResourcesCard || canApproveCards) && !delegateOnlyLocked;
   const canMoveCard = !readOnly && !isResourcesCard && !delegateOnlyLocked;
   const checklistsReadOnly = readOnly || delegateOnlyLocked;
   const team = getCompetitionTeam(board);
@@ -497,6 +505,35 @@ export function CardDialog({
             }
           >
             <div className={amplifiedTool ? "hidden" : "space-y-6"}>
+            {isCardArchived && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                <span>
+                  Esta tarjeta está archivada y no se puede editar.
+                </span>
+                {canToggleArchive && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() =>
+                      run(
+                        "No se pudo desarchivar la tarjeta",
+                        () =>
+                          unarchiveCardAction({
+                            boardId: board.id,
+                            cardId: card.id,
+                          }),
+                        { refresh: true },
+                      )
+                    }
+                  >
+                    <ArchiveRestore className="size-4" />
+                    Desarchivar
+                  </Button>
+                )}
+              </div>
+            )}
             <div className="space-y-3">
               <Input
                 value={title}
@@ -564,7 +601,36 @@ export function CardDialog({
                       Adjunto
                     </Button>
                   ) : null}
-                  {canApproveCards && !readOnly ? (
+                  {!isCardArchived && canToggleArchive ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          await runBoardAction(
+                            () =>
+                              archiveCardAction({
+                                boardId: board.id,
+                                cardId: card.id,
+                              }),
+                            {
+                              errorMessage: "No se pudo archivar la tarjeta",
+                              onSuccess: () => {
+                                onOpenChange(false);
+                                router.refresh();
+                              },
+                            },
+                          );
+                        })
+                      }
+                    >
+                      <Archive className="size-4" />
+                      Archivar
+                    </Button>
+                  ) : null}
+                  {canApproveCards && !boardReadOnly ? (
                     <Button
                       type="button"
                       size="sm"

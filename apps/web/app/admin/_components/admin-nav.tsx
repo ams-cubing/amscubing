@@ -1,107 +1,11 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
-import {
-  CalendarRange,
-  FileText,
-  FlaskConical,
-  KeyRound,
-  Landmark,
-  Package,
-  Scale,
-  Share2,
-  UsersRound,
-} from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@workspace/ui/lib/utils";
 
-type AdminNavItem = {
-  label: string;
-  href: Route;
-  icon: LucideIcon;
-  delegateOnly?: boolean;
-};
-
-type AdminNavGroup = { title: string; items: AdminNavItem[] };
-
-const GROUPS: AdminNavGroup[] = [
-  {
-    title: "Comunidad",
-    items: [
-      {
-        label: "Delegados",
-        href: "/admin/delegados",
-        icon: UsersRound,
-        delegateOnly: true,
-      },
-      {
-        label: "Redes",
-        href: "/admin/redes",
-        icon: Share2,
-        delegateOnly: true,
-      },
-      {
-        label: "Formularios",
-        href: "/admin/formularios" as Route,
-        icon: FileText,
-        delegateOnly: true,
-      },
-    ],
-  },
-  {
-    title: "Competencias",
-    items: [
-      {
-        label: "Tabuladores",
-        href: "/admin/tabuladores" as Route,
-        icon: Scale,
-        delegateOnly: true,
-      },
-      {
-        label: "Varias competencias",
-        href: "/admin/varias-competencias" as Route,
-        icon: CalendarRange,
-        delegateOnly: true,
-      },
-    ],
-  },
-  {
-    title: "Recursos",
-    items: [
-      {
-        label: "Equipo",
-        href: "/admin/equipo" as Route,
-        icon: Package,
-        delegateOnly: true,
-      },
-      {
-        label: "Capital",
-        href: "/admin/capital" as Route,
-        icon: Landmark,
-        delegateOnly: true,
-      },
-    ],
-  },
-  {
-    title: "Accesos",
-    items: [
-      {
-        label: "Permisos",
-        href: "/admin/permisos",
-        icon: KeyRound,
-      },
-      {
-        label: "Beta",
-        href: "/admin/beta" as Route,
-        icon: FlaskConical,
-        delegateOnly: true,
-      },
-    ],
-  },
-];
+import { getAdminGroups } from "./admin-sections";
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -109,10 +13,7 @@ function isActive(pathname: string, href: string) {
 
 export function AdminNav({ isDelegate }: { isDelegate: boolean }) {
   const pathname = usePathname() ?? "";
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => isDelegate || !item.delegateOnly),
-  })).filter((group) => group.items.length > 0);
+  const groups = getAdminGroups(isDelegate);
 
   return (
     <nav
