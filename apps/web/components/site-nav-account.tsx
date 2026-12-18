@@ -17,6 +17,7 @@ export function SiteNavAccount({
   webUrl,
   calendarUrl,
   boardsUrl,
+  blogUrl,
   signInHref,
 }: {
   showBoardsLink?: boolean;
@@ -32,6 +33,7 @@ export function SiteNavAccount({
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
+  blogUrl: string;
   signInHref: string;
 }) {
   const { data: session, isPending } = authClient.useSession();
@@ -57,6 +59,7 @@ export function SiteNavAccount({
         webUrl,
         calendarUrl,
         boardsUrl,
+        blogUrl,
         coursesUrl: COURSES_URL,
         signInHref,
       }}

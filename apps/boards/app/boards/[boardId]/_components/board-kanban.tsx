@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
@@ -12,6 +12,13 @@ import {
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog";
+import {
   Kanban,
   KanbanBoard,
   KanbanOverlay,
@@ -21,7 +28,10 @@ import { toast } from "sonner";
 import { markCardNotificationsReadAction } from "@/app/_actions/notifications";
 import { runBoardAction } from "@/lib/run-board-action";
 
-import { moveCardAction } from "../_actions/board-actions";
+import {
+  moveCardAction,
+  unarchiveCardAction,
+} from "../_actions/board-actions";
 import { isDelegateOnlyCard } from "../_lib/delegate-only-card";
 import { useBoardFreshness } from "../_lib/use-board-freshness";
 import {
@@ -87,6 +97,28 @@ export function BoardKanban({
   const [selectedCardId, setSelectedCardId] = React.useState<string | null>(
     () => (initialCardId != null ? cardKey(initialCardId) : null),
   );
+  const [archivedDialogOpen, setArchivedDialogOpen] = React.useState(false);
+  const [unarchivingCardId, setUnarchivingCardId] = React.useState<
+    number | null
+  >(null);
+  const archivedCards = React.useMemo(() => {
+    const items: {
+      card: BoardDetail["lists"][number]["cards"][number];
+      listTitle: string;
+    }[] = [];
+    for (const list of board.lists) {
+      for (const card of list.cards) {
+        if (card.archivedAt) {
+          items.push({ card, listTitle: list.title });
+        }
+      }
+    }
+    return items.sort((a, b) => {
+      const aTime = a.card.archivedAt ? new Date(a.card.archivedAt).getTime() : 0;
+      const bTime = b.card.archivedAt ? new Date(b.card.archivedAt).getTime() : 0;
+      return bTime - aTime;
+    });
+  }, [board.lists]);
   const markedReadRef = React.useRef<Set<number>>(new Set());
 
   function selectCard(cardId: string | null) {
@@ -250,6 +282,20 @@ export function BoardKanban({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {archivedCards.length > 0 && (
+        <div className="flex shrink-0 items-center justify-end border-b px-4 py-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 text-xs text-muted-foreground"
+            onClick={() => setArchivedDialogOpen(true)}
+          >
+            <Archive className="size-3.5" />
+            Archivadas ({archivedCards.length})
+          </Button>
+        </div>
+      )}
       {hasRemoteUpdates && (
         <div
           role="status"
@@ -385,6 +431,85 @@ export function BoardKanban({
           }}
         </KanbanOverlay>
       </Kanban>
+
+      <Dialog open={archivedDialogOpen} onOpenChange={setArchivedDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Tarjetas archivadas</DialogTitle>
+            <DialogDescription>
+              Estas tarjetas están ocultas del tablero. Puedes abrirlas o
+              desarchivarlas para devolverlas a su lista.
+            </DialogDescription>
+          </DialogHeader>
+          {archivedCards.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              No hay tarjetas archivadas.
+            </p>
+          ) : (
+            <ul className="max-h-96 space-y-2 overflow-y-auto py-1">
+              {archivedCards.map(({ card, listTitle }) => {
+                const canUnarchive =
+                  !readOnly &&
+                  (canApproveCards ||
+                    (!isListTitle(listTitle, RESOURCES_LIST_TITLE) &&
+                      !isDelegateOnlyCard(card.title)));
+                return (
+                  <li
+                    key={card.id}
+                    className="flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+                  >
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left hover:underline"
+                      onClick={() => {
+                        setArchivedDialogOpen(false);
+                        selectCard(cardKey(card.id));
+                      }}
+                    >
+                      <p className="truncate text-sm font-medium">
+                        {card.title}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {listTitle}
+                      </p>
+                    </button>
+                    {canUnarchive && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={unarchivingCardId === card.id}
+                        onClick={async () => {
+                          setUnarchivingCardId(card.id);
+                          try {
+                            await runBoardAction(
+                              () =>
+                                unarchiveCardAction({
+                                  boardId: board.id,
+                                  cardId: card.id,
+                                }),
+                              {
+                                errorMessage:
+                                  "No se pudo desarchivar la tarjeta",
+                                onSuccess: () => router.refresh(),
+                              },
+                            );
+                          } finally {
+                            setUnarchivingCardId(null);
+                          }
+                        }}
+                      >
+                        <ArchiveRestore className="size-3.5" />
+                        Desarchivar
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <CardSpecialSectionBoundary
         title="Tarjeta"

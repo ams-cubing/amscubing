@@ -1,9 +1,9 @@
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { saveCourse } from "@/app/actions";
 import { Input } from "@workspace/ui/components/input";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { NativeSelect } from "@workspace/ui/components/native-select";
 import { AmsField } from "@workspace/ui/components/ams-field";
+import { RichTextEditor } from "./rich-text-editor";
 import { Submit } from "./submit";
 import type { courses } from "@workspace/db/schema";
 
@@ -35,13 +35,13 @@ export function CourseEditor({
           />{" "}
         </AmsField>
       </div>
-      <AmsField label="Descripción (admite formato HTML)">
-        <Textarea
+      <AmsField label="Descripción">
+        <RichTextEditor
           name="description"
-          required
-          rows={6}
-          defaultValue={course?.description}
-        />{" "}
+          label="Descripción del curso"
+          defaultValue={course?.description ?? ""}
+          minHeightClass="min-h-40"
+        />
       </AmsField>
       <div className="grid gap-x-4.5 sm:grid-cols-2">
         <AmsField label="Imagen de portada (URL)">

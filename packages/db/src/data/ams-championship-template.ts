@@ -1,6 +1,7 @@
 /** AMS championship org board template (based on Mexican Championship 2027). */
 
 import {
+  BOARD_TUTORIAL_CARD,
   CUSTOM_EMAIL_CARD_TITLE,
   DELEGATE_REPORT_CARD,
   EQUIPMENT_CARD,
@@ -117,7 +118,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_organization"],
     description:
-      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\n**Paso 1:** En la sección **Roles de los organizadores** de esta tarjeta, cada organizador describe qué va a cubrir (sede, inscripción, staff, premios, difusión, etc.).\n\n**Paso 2:** Ingresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este tablero.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la[](https://docs.google.com/document/d/1yE3-VPiLGPYOZ9Nlee7ywYpMH4wat1dZu9cosWZUG8U/edit?usp=sharing) [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link)\\*\\* firmada por tu tutor legal\\*\\*.",
+      "**Objetivo:** Que los organizadores conozcan a profundidad sus obligaciones y responsabilidades en las competencias.\n\n**Paso 1:** En la sección **Roles de los organizadores** de esta tarjeta, cada organizador describe qué va a cubrir (sede, inscripción, staff, premios, difusión, etc.).\n\n**Paso 2:** Ingresa al formulario adjunto en esta tarjeta y lee detenidamente todos los apartados de las [**Responsabilidades del Organizador**](https://forms.gle/2uGNa6VS92zWZQ8L7). Deberás aceptar cada una de ellas y enviar la encuesta utilizando el mismo correo con el que ingresaste a este tablero.\n\nUna vez que **todos los organizadores envíen sus formularios firmados**, puedes mover esta tarjeta a **“Hecho”** / **Aprobado**.\n\n**Confidencialidad:** Correos y fechas de nacimiento de competidores, presupuestos, contratos de sede, acuerdos de patrocinio y discusiones internas con el delegado son solo del equipo organizador. No compartas fuera del equipo nada que no esté en anuncios públicos o en la página WCA.\n\n**Nota:** Si tienes alguna duda o no estás de acuerdo con alguna de las responsabilidades, comunícate directamente con tu delegado.\n\n**Nota:** Si eres **menor de edad**, deberás incluir en el formulario la [**carta responsiva**](https://drive.google.com/file/d/17HTATkxobh5BxdxIV-V0w9Cux_L3TjxG/view?usp=drive_link) **firmada por tu tutor legal**.",
     checklist: {
       title: ORGANIZER_DUTIES_CHECKLIST_TITLE,
       items: [],
@@ -128,7 +129,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_announce"],
     description:
-      "Preparar convocatoria para personas que esten interesadas en organizar la competencia.\n\nIncluir:\n\n- Experiencia\n- Conocimientos\n- Equipo al que le gustaría pertenecer\n- Alguna idea u trabajo que te gustaría aportar",
+      "Preparar convocatoria para personas que estén interesadas en organizar la competencia.\n\nIncluir:\n\n- Experiencia\n- Conocimientos\n- Equipo al que le gustaría pertenecer\n- Alguna idea o trabajo que te gustaría aportar",
   },
   {
     title: CHAMPIONSHIP_CATEGORIES_SCHEDULE_CARD_TITLE,
@@ -182,14 +183,14 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_announce", "logistics"],
     description:
-      "**Objetivo:** Tener un mapeo de la sede con la disposición de todas las áreas cumpliendo la [**WCA Scramble Accountability Policy (WSAP)**](https://documents.worldcubeassociation.org/documents/policies/external/WSAP.pdf).\n\nConsidera:\n\n- Zonas de competencia (principal y silenciosa; mínimo 1.5 m respecto a espectadores)\n- Zona de entrega de cubos\n- Zona de mezcla (barrera visual: no ver cubos mezclados)\n- Zona de espera (espalda a las estaciones si no hay barrera; en finales, aislar a quienes aún no compiten)\n- Zona de espectadores\n- Zona de registro\n- Zona de captura\n- Zona de staff\n- Zona de streaming\n- Zona de patrocinadores y convivencia\n\n**Secreto de mezclas:** En rondas estacionarias coordina con el delegado la supervisión. Todo el equipo debe conocer la WSAP.\n\nSube el mapeo final en JPG o PNG (además del archivo editable) para que todos puedan consultarlo.",
+      "**Objetivo:** Tener un mapeo de la sede con la disposición de todas las áreas cumpliendo la [**WCA Scramble Accountability Policy (WSAP)**](https://documents.worldcubeassociation.org/documents/policies/external/Scramble%20Accountability.pdf).\n\nConsidera:\n\n- Zonas de competencia (principal y silenciosa; mínimo 1.5 m respecto a espectadores)\n- Zona de entrega de cubos\n- Zona de mezcla (barrera visual: no ver cubos mezclados)\n- Zona de espera (espalda a las estaciones si no hay barrera; en finales, aislar a quienes aún no compiten)\n- Zona de espectadores\n- Zona de registro\n- Zona de captura\n- Zona de staff\n- Zona de streaming\n- Zona de patrocinadores y convivencia\n\n**Secreto de mezclas:** En rondas estacionarias coordina con el delegado la supervisión. Todo el equipo debe conocer la WSAP.\n\nSube el mapeo final en JPG o PNG (además del archivo editable) para que todos puedan consultarlo.",
   },
   {
     title: CHAMPIONSHIP_BUDGET_PLAN_CARD_TITLE,
     list: "Por Hacer",
     labels: ["pre_announce", "finance"],
     description:
-      "**Objetivo:** Definir los posibles gastos y prever las fuentes de ingreso (patrocinios, inscripción, etc.).\n\nArma escenarios con distintos números de inscritos y responde:\n\n- ¿Cuál es el número mínimo de competidores para poder llevar a cabo el campeonato?\n- Con ese mínimo, ¿qué costos se cubren?\n- ¿Qué pasa si no se alcanza el mínimo?\n\nSube aquí la hoja de costos y las conclusiones para su aprobación. **No se puede realizar ningún gasto sin la aprobación de un delegado.**\n\n**Ética financiera (Code of Ethics):** No puedes obtener lucro personal por organizar. Una vez anunciada, el equipo debe celebrar aunque haya pérdida; si no se cubre con remanentes previos, el delegado/AMS coordinan con el WCA Financial Committee (WFC).",
+      "**Objetivo:** Definir los posibles gastos y prever las fuentes de ingreso (patrocinios, inscripción, etc.).\n\nArma escenarios con distintos números de inscritos y responde:\n\n- ¿Cuál es el número mínimo de competidores para poder llevar a cabo el campeonato?\n- Con ese mínimo, ¿qué costos se cubren?\n- ¿Qué pasa si no se alcanza el mínimo?\n\nCompleta la sección **Presupuesto** de esta tarjeta (o sube aquí la hoja de costos de respaldo) y las conclusiones para su aprobación. **No se puede realizar ningún gasto sin la aprobación de un delegado.**\n\n**Ética financiera (Code of Ethics):** No puedes obtener lucro personal por organizar. Una vez anunciado, el equipo debe celebrar aunque haya pérdida; si no se cubre con remanentes previos, el delegado/AMS coordinan con el WCA Financial Committee (WFC).",
   },
   {
     title: "Definir las categorías con costo extra",
@@ -203,7 +204,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_announce", "finance", "communication"],
     description:
-      "**Objetivo:** Conseguir patrocinadores o aliados que reduzcan costos o den visibilidad al campeonato.\n\nContacta marcas o negocios locales interesados en patrocinar o apoyar. Comenta de cada patrocinador: nombre, logo, tipo de patrocinio (efectivo o en especie) y condiciones.",
+      "**Objetivo:** Conseguir patrocinadores o aliados que reduzcan costos o den visibilidad al campeonato.\n\nContacta marcas o negocios locales interesados en patrocinar o apoyar. Registra cada patrocinador en la sección **Patrocinios** de esta tarjeta (nombre, logo, tipo de patrocinio en efectivo o en especie, monto si aplica y condiciones).",
     checklist: {
       title: "Checklist",
       items: ["Armar propuesta de patrocinio", "Contactar marcas"],
@@ -270,14 +271,14 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     ...WCA_WEBSITE_CARD,
     labels: ["pre_announce", "communication", "scoring"],
     description:
-      "Objetivo: Tener lista la competencia en el sitio web de la WCA para su anuncio:\n\n**Paso 1.-** Solicita a tu delegado la creación del sitio de la competencia. Entra a tu perfil de la WCA y en la sección **Competitions → My Competitions**, encontrarás la web de la competencia.\n\n**Paso 2.-** Coloca toda la información de la competencia. Puedes usar de referencia la siguiente competencia: *Competencia de ejemplo*, y rellenar todos los datos. Revisa que todo esté correcto.\n\n- El **ID**, **Name** y **Nickname** deben ser idénticos (excepto si son más de 30 caracteres).\n- Revisa que la dirección, mapa y coordenadas estén exactamente correctos.\n- Los campos **Razón de nombre** y **Comentarios finales** deben ser llenados en **inglés**.\n- Todas las secciones de texto deben estar en **Español e Inglés**.\n\n**Paso 3.-** Edita la información de eventos y horarios.  \nEn **Edit → Manage Events → Manage Schedule**, debes agregar las categorías, rondas y horarios según lo aceptado en la tarjeta de Categorías y Horario.\n\n**Paso 4.-** Añade pestañas con información adicional.  \nEn **Manage Tab** puedes agregar pestañas con información adicional (Cómo llegar, recomendaciones de hospedaje, patrocinadores). Recuerda que todo debe ir en **inglés y español**.\n\n**Paso 5.-** Guarda la URL pública de la competencia en la sección **URL WCA** de esta tarjeta (queda sincronizada con el calendario AMS).\n\n**Paso 6.-** Revisa a detalle que todo esté correcto y mueve esta tarjeta a **Hecho** cuando esté lista para su revisión.\n\n**Nota:** Si tu competencia tiene alguna condición especial como:\n\n- Registro por depósito\n- Donaciones activadas\n- Políticas de Check-In obligatorias (Regla 2k1)\n- Políticas de acompañantes\n\nDeberás colocarlas en la sección de **Extra Registration Requirements**; de lo contrario, puedes dejar esa sección vacía.",
+      "**Objetivo:** Tener lista la competencia en el sitio web de la WCA para su anuncio.\n\n**Paso 1.-** Solicita a tu delegado la creación del sitio de la competencia. Entra a tu perfil de la WCA y en la sección **Competitions → My Competitions** encontrarás la web de la competencia.\n\n**Paso 2.-** Coloca toda la información de la competencia. Puedes usar de referencia una competencia reciente en México y rellenar todos los datos. Revisa que todo esté correcto.\n\n- El **ID**, **Name** y **Nickname** deben ser idénticos (excepto si son más de 30 caracteres).\n- Revisa que la dirección, mapa y coordenadas estén exactamente correctos.\n- Los campos **Razón de nombre** y **Comentarios finales** deben ser llenados en **inglés**.\n- Todas las secciones de texto deben estar en **Español e Inglés**.\n\n**Paso 3.-** Edita la información de eventos y horarios.  \nEn **Edit → Manage Events → Manage Schedule**, debes agregar las categorías, rondas y horarios según lo aceptado en la tarjeta de **Categorías y Horario**.\n\n**Paso 4.-** Añade pestañas con información adicional.  \nEn **Manage Tab** puedes agregar pestañas con información adicional (Cómo llegar, recomendaciones de hospedaje, patrocinadores). Recuerda que todo debe ir en **inglés y español**.\n\n**Paso 5.-** Guarda la URL pública de la competencia en la sección **URL WCA** de esta tarjeta (queda sincronizada con el calendario AMS; si la competencia ya es pública, la tarjeta pasa a **Hecho** automáticamente).\n\n**Nota:** Si tu competencia tiene alguna condición especial como:\n\n- Registro por depósito\n- Donaciones activadas\n- Políticas de Check-In obligatorias (Regla 2k1)\n- Políticas de acompañantes\n\nDeberás colocarlas en la sección de **Extra Registration Requirements**; de lo contrario, puedes dejar esa sección vacía.",
   },
   {
     title: "Aviso de filmación",
     list: "Por Hacer",
     labels: ["pre_announce", "communication"],
     description:
-      "El sitio web del campeonato debe presentar la siguiente notificación:\n\n_**AVISO DE FILMACIÓN Y FOTOGRAFÍA**_\n\nEn este evento se tomarán fotografías y videos que podrán ser usados por la AMS con fines de promoción, documentación y difusión de nuestras actividades.\n\nAl asistir, usted autoriza el uso de su imagen en los términos de nuestro Aviso de Privacidad.\n\n📄 Consúltelo aquí 👉 [https://www.amscubing.org/privacidad/](https://www.amscubing.org/privacidad/)",
+      "El sitio web del campeonato debe presentar la siguiente notificación:\n\n_**AVISO DE FILMACIÓN Y FOTOGRAFÍA**_\n\nEn este evento se tomarán fotografías y videos que podrán ser usados por la AMS con fines de promoción, documentación y difusión de nuestras actividades.\n\nAl asistir, usted autoriza el uso de su imagen en los términos de nuestro Aviso de Privacidad.\n\n📄 Consúltelo aquí 👉 [https://www.amscubing.org/aviso-de-privacidad](https://www.amscubing.org/aviso-de-privacidad)",
   },
   {
     ...SOCIAL_PUBLISH_CARD,
@@ -287,15 +288,13 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     title: CHAMPIONSHIP_STAFF_PLANNING_CARD_TITLE,
     list: "Por Hacer",
     labels: ["post_announce", "staff", "staff_wellbeing"],
-    description:
-      "**Objetivo:** Identificar y contactar organizadores y staff clave con experiencia o compromiso.\n\nPublica en las redes del evento un formulario para los competidores interesados en ser staff y adjúntalo aquí.",
+    description: `**Objetivo:** Identificar y contactar organizadores y staff clave con experiencia o compromiso.\n\nPublica en las redes del evento un formulario para los competidores interesados en ser staff y registra al equipo en la sección **Staff** de esta tarjeta. Comparte el curso de [**Capacitación de Staff**](${STAFF_COURSE_URL}) certificado por la AMS.`,
   },
   {
     title: CHAMPIONSHIP_STAFF_TRAINING_CARD_TITLE,
     list: "Por Hacer",
     labels: ["post_announce", "staff", "staff_wellbeing"],
-    description:
-      "**Objetivo:** Capacitar al staff nuevo y preparar los beneficios de staff.\n\nTodos los voluntarios deben estar capacitados y certificados por la AMS. Comparte aquí sus certificados y los beneficios acordados (comida, hidratación, registro gratuito, regalo, etc.).",
+    description: `**Objetivo:** Capacitar al staff nuevo y preparar los beneficios de staff.\n\nTodos los voluntarios deben estar capacitados y certificados por la AMS. Revisa en la sección **Staff** de esta tarjeta quién ya completó el curso de [**Capacitación de Staff**](${STAFF_COURSE_URL}) y documenta los beneficios acordados (comida, hidratación, registro gratuito, regalo, etc.).`,
     attachments: [
       {
         name: "Instrucciones para jueces",
@@ -322,7 +321,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["post_announce", "registration", "communication"],
     description:
-      "Continuar la promoción y enviar los correos informativos importantes (horario de registro, requisitos de acceso, identificación para nuevos competidores, cambios importantes). Todo correo debe ir en **copia oculta (CCO)**.",
+      "Continuar la promoción y enviar los correos informativos importantes (horario de registro, requisitos de acceso, identificación para nuevos competidores, cambios importantes) desde la sección **Correo informativo** de esta tarjeta (donde también puedes descargar el CSV de registro). Cada destinatario recibe su propio correo (equivalente a **CCO**).",
     attachments: [
       {
         name: "Plantilla de Correo Informativo",
@@ -395,7 +394,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["post_announce", "finance"],
     description:
-      "Llevar el registro de ingresos y egresos con sus comprobantes en el drive de costos del campeonato.",
+      "Llevar el registro de ingresos y egresos reales en la sección **Presupuesto** de esta tarjeta, con sus comprobantes (ticket, factura o nota) en la carpeta de Drive de costos del campeonato.",
   },
   {
     title: "Acondicionar la sede para la competencia",
@@ -450,7 +449,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["post_celebrate", "registration", "communication", "finance"],
     description:
-      "Enviar un correo o publicación para agradecer la participación. Incluir el resumen de gastos.",
+      "Enviar el correo de agradecimiento desde la sección **Correo de agradecimiento** de esta tarjeta (incluye resumen de gastos y enlaces opcionales a encuesta, reconocimientos y fotos).",
     attachments: [
       {
         name: "Plantilla de Correo de Agradecimiento Post-Competencia",
@@ -462,7 +461,8 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     title: CHAMPIONSHIP_BUDGET_FINAL_CARD_TITLE,
     list: "Por Hacer",
     labels: ["post_celebrate", "finance"],
-    description: "Hacer un informe final con ingresos, egresos y saldos.",
+    description:
+      "Cerrar el informe final con ingresos, egresos y saldos en la sección **Presupuesto** de esta tarjeta y anexar todos los comprobantes en la carpeta de Drive.",
   },
   {
     ...DELEGATE_REPORT_CARD,
@@ -472,6 +472,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     ...WCA_RESULTS_CARD,
     labels: ["post_celebrate", "scoring"],
   },
+  BOARD_TUTORIAL_CARD,
   ORGANIZER_RESOURCES_CARD,
 ];
 

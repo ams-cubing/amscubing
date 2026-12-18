@@ -2,9 +2,9 @@ import { ActionForm } from "@workspace/ui/components/action-form";
 import type { courseLessons, courseModules } from "@workspace/db/schema";
 import { saveLesson } from "@/app/actions";
 import { Input } from "@workspace/ui/components/input";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { NativeSelect } from "@workspace/ui/components/native-select";
 import { AmsField } from "@workspace/ui/components/ams-field";
+import { RichTextEditor } from "./rich-text-editor";
 import { Submit } from "./submit";
 import { QuizEditor } from "./quiz-editor";
 
@@ -52,12 +52,13 @@ export function LessonEditor({
           />{" "}
         </AmsField>
       </div>
-      <AmsField label="Contenido (admite formato HTML)">
-        <Textarea
+      <AmsField label="Contenido">
+        <RichTextEditor
           name="content"
-          rows={12}
+          label="Contenido de la lección"
           defaultValue={lesson?.content ?? ""}
-        />{" "}
+          minHeightClass="min-h-72"
+        />
       </AmsField>
       <AmsField label="Video (URL opcional)">
         <Input

@@ -8,6 +8,7 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
+  Newspaper,
   Package,
   ShieldCheck,
   UserRound,
@@ -39,6 +40,7 @@ export type AmsAccountMenuUrls = {
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
+  blogUrl: string;
   coursesUrl: string;
   signInHref: string;
 };
@@ -230,6 +232,13 @@ export function AmsAccountMenu({
             </a>
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem asChild>
+          <a href={urls.blogUrl}>
+            <Newspaper />
+            Blog
+            <AppUnreadBadge count={unreadByApp?.blog} />
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={urls.coursesUrl} target="_blank" rel="noopener noreferrer">
             <GraduationCap />

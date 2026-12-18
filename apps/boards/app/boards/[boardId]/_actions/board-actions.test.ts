@@ -10,6 +10,7 @@ import {
 
 import {
   addCardCommentAction,
+  archiveCardAction,
   createLabelAction,
   deleteCardAction,
   deleteCardCommentAction,
@@ -21,6 +22,7 @@ import {
   setCardCoverAction,
   toggleCardLabelAction,
   toggleChecklistItemAction,
+  unarchiveCardAction,
   updateAttachmentAction,
   updateCardAction,
 } from "@/app/boards/[boardId]/_actions/board-actions";
@@ -827,6 +829,52 @@ describe("cross-board resource ownership", () => {
       }),
     ).rejects.toThrow("El adjunto de portada no pertenece a esta tarjeta");
 
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("archiveCardAction & unarchiveCardAction", () => {
+  it("allows a board member to archive and unarchive a normal card", async () => {
+    mockAuthenticatedUser({ role: "user" });
+    mockBoardAccessAllowed();
+    const { findFirstCard, dbUpdate, revalidatePath } = getBoardMocks();
+    findFirstCard.mockResolvedValue(cardOnBoard(7));
+
+    await archiveCardAction({ boardId, cardId: 7 });
+    expect(dbUpdate).toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith(`/boards/${boardId}`);
+
+    dbUpdate.mockClear();
+    revalidatePath.mockClear();
+
+    await unarchiveCardAction({ boardId, cardId: 7 });
+    expect(dbUpdate).toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith(`/boards/${boardId}`);
+  });
+
+  it("rejects non-delegates archiving a Recursos card", async () => {
+    mockAuthenticatedUser({ role: "user" });
+    mockBoardAccessAllowed();
+    const { findFirstCard, dbUpdate } = getBoardMocks();
+    findFirstCard.mockResolvedValue(
+      cardOnBoard(7, { listTitle: "Recursos" }),
+    );
+
+    await expect(archiveCardAction({ boardId, cardId: 7 })).rejects.toThrow(
+      "Solo un delegado puede archivar tarjetas de Recursos",
+    );
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects archiving on an archived board", async () => {
+    const { canAccessBoard, isBoardArchived, dbUpdate } = getBoardMocks();
+    mockAuthenticatedUser({ role: "delegate" });
+    canAccessBoard.mockResolvedValue(true);
+    isBoardArchived.mockResolvedValue(true);
+
+    await expect(archiveCardAction({ boardId, cardId: 7 })).rejects.toThrow(
+      "Este tablero está archivado y no se puede editar",
+    );
     expect(dbUpdate).not.toHaveBeenCalled();
   });
 });

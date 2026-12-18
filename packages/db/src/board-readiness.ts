@@ -102,7 +102,7 @@ async function loadBoardCards(boardId: number): Promise<BoardCardRow[]> {
     columns: { id: true, title: true },
     with: {
       cards: {
-        columns: { id: true, title: true },
+        columns: { id: true, title: true, archivedAt: true },
         with: {
           cardLabels: {
             with: { label: { columns: { color: true } } },
@@ -115,6 +115,7 @@ async function loadBoardCards(boardId: number): Promise<BoardCardRow[]> {
   const rows: BoardCardRow[] = [];
   for (const list of lists) {
     for (const card of list.cards) {
+      if (card.archivedAt) continue;
       rows.push({
         id: card.id,
         title: card.title,

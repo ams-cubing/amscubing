@@ -19,6 +19,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 
 import {
+  archiveBoard,
   createBoardInvite,
   deleteBoard,
   removeBoardMember,
@@ -66,7 +67,11 @@ export function BoardDelegateControls({
           members={members}
         />
       )}
-      {isArchived && <UnarchiveButton boardId={boardId} />}
+      {isArchived ? (
+        <UnarchiveButton boardId={boardId} />
+      ) : !isTemplate ? (
+        <ArchiveBoardDialog boardId={boardId} boardName={boardName} />
+      ) : null}
       <DeleteBoardDialog boardId={boardId} boardName={boardName} />
     </div>
   );
@@ -331,6 +336,65 @@ function InviteBoardDialog({
           <DialogClose asChild>
             <Button variant="outline">Cerrar</Button>
           </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ArchiveBoardDialog({
+  boardId,
+  boardName,
+}: {
+  boardId: number;
+  boardName: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          Archivar
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Archivar tablero</DialogTitle>
+          <DialogDescription>
+            «{boardName}» pasará a la sección de archivados y quedará en modo
+            solo lectura. Puedes desarchivarlo después.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline" disabled={pending}>
+              Cancelar
+            </Button>
+          </DialogClose>
+          <Button
+            disabled={pending}
+            onClick={() => {
+              startTransition(async () => {
+                try {
+                  await archiveBoard({ boardId });
+                  setOpen(false);
+                  toast.success("Tablero archivado");
+                  router.refresh();
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : "No se pudo archivar",
+                  );
+                }
+              });
+            }}
+          >
+            {pending ? "Archivando..." : "Archivar"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

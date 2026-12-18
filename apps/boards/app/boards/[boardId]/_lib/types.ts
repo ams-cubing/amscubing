@@ -28,7 +28,9 @@ export function parseCardKey(key: string) {
 export function boardToColumns(board: BoardDetail): ColumnsState {
   const columns: ColumnsState = {};
   for (const list of board.lists) {
-    columns[listKey(list.id)] = list.cards.map((card) => cardKey(card.id));
+    columns[listKey(list.id)] = list.cards
+      .filter((card) => !card.archivedAt)
+      .map((card) => cardKey(card.id));
   }
   return columns;
 }

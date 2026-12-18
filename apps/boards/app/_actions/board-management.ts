@@ -147,6 +147,37 @@ export async function deleteBoard(input: { boardId: number }) {
   return { ok: true as const };
 }
 
+export async function archiveBoard(input: { boardId: number }) {
+  await requireDelegateUser();
+  await assertNotDelegatesBoard(
+    input.boardId,
+    "El tablero de delegados no se puede archivar",
+  );
+
+  const board = await db.query.boards.findFirst({
+    where: eq(boards.id, input.boardId),
+    columns: { id: true, isTemplate: true },
+  });
+  if (!board) {
+    throw new Error("Tablero no encontrado");
+  }
+  if (board.isTemplate) {
+    throw new Error("Las plantillas no se pueden archivar");
+  }
+
+  const now = new Date();
+  await db
+    .update(boards)
+    .set({
+      archivedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(boards.id, input.boardId));
+
+  revalidatePath("/");
+  revalidatePath(`/boards/${input.boardId}`);
+}
+
 export async function unarchiveBoard(input: { boardId: number }) {
   await requireDelegateUser();
 
