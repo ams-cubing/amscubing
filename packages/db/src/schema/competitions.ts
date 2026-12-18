@@ -162,6 +162,14 @@ export const competitions = pgTable("competition", {
   /** Fallback Excel/Drive of scorecard incidents (Captura de Resultados). */
   incidentsSheetUrl: text("incidents_sheet_url"),
 
+  /** Venue details collected on the «Permiso de sede» card. */
+  venueName: text("venue_name"),
+  venueAddress: text("venue_address"),
+  venueMapsUrl: text("venue_maps_url"),
+  venueContactName: text("venue_contact_name"),
+  venueFurnitureExtras: text("venue_furniture_extras"),
+  venueTerms: text("venue_terms"),
+
   boardId: integer("board_id").references((): AnyPgColumn => boards.id, {
     onDelete: "set null",
   }),
