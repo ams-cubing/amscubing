@@ -10,6 +10,7 @@ import { AccountHeader } from "./_components/account-header";
 import { ActionCard } from "./_components/action-card";
 import { OnboardingChecklist } from "./_components/onboarding-checklist";
 import { OrganizationTools } from "./_components/organization-tools";
+import { OrganizerRemanentes } from "./_components/organizer-remanentes";
 import { ProfileOverview } from "./_components/profile-overview";
 import { getProfileLevel, loadAccountData } from "./_lib/account-data";
 import { getAccountSections } from "./_lib/actions-config";
@@ -68,6 +69,12 @@ async function AccountBody() {
         </>
       )}
       {organization.length > 0 && <OrganizationTools actions={organization} />}
+
+      {user && (
+        <Suspense fallback={null}>
+          <OrganizerRemanentes userId={user.id} wcaId={user.wcaId} />
+        </Suspense>
+      )}
 
       <div>
         <p className="ams-heading mb-2 text-sm font-bold uppercase tracking-[0.12em] text-ams-red">
