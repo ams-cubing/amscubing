@@ -5,19 +5,14 @@ import {
   computeCapitalSummary,
   computeExpiredRemanenteKeys,
   getMexicoTodayIso,
+  resolveRemanenteExpiresOn,
   settlementGroupKey,
   type AmsSettlementStatus,
   type CapitalSummary,
 } from "./capital-labels";
 import { user } from "./schema/auth";
-import {
-  competitionBudgetLines,
-  competitionBudgets,
-} from "./schema/budget";
-import {
-  amsCompetitionSettlements,
-  amsExpenses,
-} from "./schema/capital";
+import { competitionBudgetLines, competitionBudgets } from "./schema/budget";
+import { amsCompetitionSettlements, amsExpenses } from "./schema/capital";
 import { competitionOrganizers, competitions } from "./schema/competitions";
 import { equipmentAcquisitions } from "./schema/equipment";
 
@@ -142,6 +137,7 @@ export async function listSettlements(
       otherExpensesCents: amsCompetitionSettlements.otherExpensesCents,
       remanenteCents: amsCompetitionSettlements.remanenteCents,
       remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
+      competitionEndDate: competitions.endDate,
       holderUserId: amsCompetitionSettlements.holderUserId,
       holderName: user.name,
       holderWcaId: user.wcaId,
@@ -164,9 +160,21 @@ export async function listSettlements(
       desc(amsCompetitionSettlements.id),
     );
 
-  const expiredKeys = computeExpiredRemanenteKeys(rows);
+  const resolvedRows = rows.map(({ competitionEndDate, ...row }) => ({
+    ...row,
+    remanenteExpiresOn:
+      (row.remanenteCents ?? 0) > 0
+        ? resolveRemanenteExpiresOn({
+            remanenteExpiresOn: row.remanenteExpiresOn,
+            competitionEndDate,
+            settlementDate: row.date,
+          })
+        : row.remanenteExpiresOn,
+  }));
 
-  return rows.map((row) => ({
+  const expiredKeys = computeExpiredRemanenteKeys(resolvedRows);
+
+  return resolvedRows.map((row) => ({
     ...row,
     isExpiredRemanente:
       row.status === "settled" &&
@@ -255,6 +263,7 @@ export async function getSettlementForCompetition(
       otherExpensesCents: amsCompetitionSettlements.otherExpensesCents,
       remanenteCents: amsCompetitionSettlements.remanenteCents,
       remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
+      competitionEndDate: competitions.endDate,
       holderUserId: amsCompetitionSettlements.holderUserId,
       holderName: user.name,
       holderWcaId: user.wcaId,
@@ -273,10 +282,25 @@ export async function getSettlementForCompetition(
     )
     .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
     .where(eq(amsCompetitionSettlements.competitionId, competitionId))
-    .orderBy(desc(amsCompetitionSettlements.date), desc(amsCompetitionSettlements.id));
+    .orderBy(
+      desc(amsCompetitionSettlements.date),
+      desc(amsCompetitionSettlements.id),
+    );
 
-  const expiredKeys = computeExpiredRemanenteKeys(rows);
-  return rows.map((row) => ({
+  const resolvedRows = rows.map(({ competitionEndDate, ...row }) => ({
+    ...row,
+    remanenteExpiresOn:
+      (row.remanenteCents ?? 0) > 0
+        ? resolveRemanenteExpiresOn({
+            remanenteExpiresOn: row.remanenteExpiresOn,
+            competitionEndDate,
+            settlementDate: row.date,
+          })
+        : row.remanenteExpiresOn,
+  }));
+
+  const expiredKeys = computeExpiredRemanenteKeys(resolvedRows);
+  return resolvedRows.map((row) => ({
     ...row,
     isExpiredRemanente:
       row.status === "settled" &&
@@ -364,6 +388,19 @@ async function resolveBudgetIdForCompetition(
   return found?.id ?? null;
 }
 
+async function resolveCompetitionEndDate(
+  dbx: DbOrTx,
+  competitionId: number | null,
+): Promise<string | null> {
+  if (competitionId === null) return null;
+  const [found] = await dbx
+    .select({ endDate: competitions.endDate })
+    .from(competitions)
+    .where(eq(competitions.id, competitionId))
+    .limit(1);
+  return found?.endDate ?? null;
+}
+
 export async function createSettlement(
   dbx: DbOrTx,
   input: SettlementMutationInput,
@@ -375,12 +412,25 @@ export async function createSettlement(
   }
 
   const date = assertIsoDateOrNull(input.date, "Fecha");
-  const remanenteExpiresOn = assertIsoDateOrNull(
+  const explicitExpiresOn = assertIsoDateOrNull(
     input.remanenteExpiresOn,
     "Fecha de vencimiento",
   );
   const status: AmsSettlementStatus = input.status ?? "settled";
   const competitionId = input.competitionId ?? null;
+  const remanenteCents = assertIntOrNull(input.remanenteCents, "Remanente");
+  const competitionEndDate =
+    !explicitExpiresOn && remanenteCents !== null && remanenteCents > 0
+      ? await resolveCompetitionEndDate(dbx, competitionId)
+      : null;
+  const remanenteExpiresOn =
+    remanenteCents !== null && remanenteCents > 0
+      ? resolveRemanenteExpiresOn({
+          remanenteExpiresOn: explicitExpiresOn,
+          competitionEndDate,
+          settlementDate: date,
+        })
+      : explicitExpiresOn;
   const budgetId = await resolveBudgetIdForCompetition(
     dbx,
     competitionId,
@@ -421,7 +471,7 @@ export async function createSettlement(
         input.otherExpensesCents,
         "Otros gastos",
       ),
-      remanenteCents: assertIntOrNull(input.remanenteCents, "Remanente"),
+      remanenteCents,
       remanenteExpiresOn,
       holderUserId: input.holderUserId || null,
       notes: input.notes?.trim() || null,
@@ -446,12 +496,25 @@ export async function updateSettlement(
   }
 
   const date = assertIsoDateOrNull(input.date, "Fecha");
-  const remanenteExpiresOn = assertIsoDateOrNull(
+  const explicitExpiresOn = assertIsoDateOrNull(
     input.remanenteExpiresOn,
     "Fecha de vencimiento",
   );
   const status: AmsSettlementStatus = input.status ?? "settled";
   const competitionId = input.competitionId ?? null;
+  const remanenteCents = assertIntOrNull(input.remanenteCents, "Remanente");
+  const competitionEndDate =
+    !explicitExpiresOn && remanenteCents !== null && remanenteCents > 0
+      ? await resolveCompetitionEndDate(dbx, competitionId)
+      : null;
+  const remanenteExpiresOn =
+    remanenteCents !== null && remanenteCents > 0
+      ? resolveRemanenteExpiresOn({
+          remanenteExpiresOn: explicitExpiresOn,
+          competitionEndDate,
+          settlementDate: date,
+        })
+      : explicitExpiresOn;
   const budgetId = await resolveBudgetIdForCompetition(
     dbx,
     competitionId,
@@ -487,7 +550,7 @@ export async function updateSettlement(
         input.otherExpensesCents,
         "Otros gastos",
       ),
-      remanenteCents: assertIntOrNull(input.remanenteCents, "Remanente"),
+      remanenteCents,
       remanenteExpiresOn,
       holderUserId: input.holderUserId || null,
       notes: input.notes?.trim() || null,
@@ -636,7 +699,9 @@ export async function getAvailableRemanentesForCompetition(
   const rows = await dbx
     .select({
       id: amsCompetitionSettlements.id,
+      date: amsCompetitionSettlements.date,
       competitionId: amsCompetitionSettlements.competitionId,
+      competitionEndDate: competitions.endDate,
       competitionName: amsCompetitionSettlements.competitionName,
       responsibleName: amsCompetitionSettlements.responsibleName,
       responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
@@ -648,6 +713,10 @@ export async function getAvailableRemanentesForCompetition(
       remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
     })
     .from(amsCompetitionSettlements)
+    .leftJoin(
+      competitions,
+      eq(competitions.id, amsCompetitionSettlements.competitionId),
+    )
     .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
     .where(eq(amsCompetitionSettlements.status, "settled"));
 
@@ -672,6 +741,14 @@ export async function getAvailableRemanentesForCompetition(
   for (const r of rows) {
     const key = settlementGroupKey(r);
     const amount = r.remanenteCents ?? 0;
+    const effectiveExpiresOn =
+      amount > 0
+        ? resolveRemanenteExpiresOn({
+            remanenteExpiresOn: r.remanenteExpiresOn,
+            competitionEndDate: r.competitionEndDate,
+            settlementDate: r.date,
+          })
+        : r.remanenteExpiresOn;
     let g = groups.get(key);
     if (!g) {
       g = {
@@ -684,7 +761,7 @@ export async function getAvailableRemanentesForCompetition(
         holderUserId: r.holderUserId,
         holderName: r.holderName,
         netRemanenteCents: 0,
-        remanenteExpiresOn: r.remanenteExpiresOn,
+        remanenteExpiresOn: effectiveExpiresOn,
         allSettlementIds: [],
       };
       groups.set(key, g);
@@ -702,10 +779,10 @@ export async function getAvailableRemanentesForCompetition(
       }
     }
     if (
-      r.remanenteExpiresOn &&
-      (!g.remanenteExpiresOn || r.remanenteExpiresOn > g.remanenteExpiresOn)
+      effectiveExpiresOn &&
+      (!g.remanenteExpiresOn || effectiveExpiresOn > g.remanenteExpiresOn)
     ) {
-      g.remanenteExpiresOn = r.remanenteExpiresOn;
+      g.remanenteExpiresOn = effectiveExpiresOn;
     }
   }
 
@@ -825,6 +902,7 @@ export async function listResponsibleRemanentes(
       id: amsCompetitionSettlements.id,
       date: amsCompetitionSettlements.date,
       competitionId: amsCompetitionSettlements.competitionId,
+      competitionEndDate: competitions.endDate,
       competitionName: amsCompetitionSettlements.competitionName,
       responsibleUserId: amsCompetitionSettlements.responsibleUserId,
       responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
@@ -833,6 +911,10 @@ export async function listResponsibleRemanentes(
       remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
     })
     .from(amsCompetitionSettlements)
+    .leftJoin(
+      competitions,
+      eq(competitions.id, amsCompetitionSettlements.competitionId),
+    )
     .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
     .where(eq(amsCompetitionSettlements.status, "settled"));
 
@@ -848,6 +930,14 @@ export async function listResponsibleRemanentes(
   const groups = new Map<string, Group>();
   for (const r of rows) {
     const key = settlementGroupKey(r);
+    const effectiveExpiresOn =
+      (r.remanenteCents ?? 0) > 0
+        ? resolveRemanenteExpiresOn({
+            remanenteExpiresOn: r.remanenteExpiresOn,
+            competitionEndDate: r.competitionEndDate,
+            settlementDate: r.date,
+          })
+        : r.remanenteExpiresOn;
     let g = groups.get(key);
     if (!g) {
       g = {
@@ -856,7 +946,7 @@ export async function listResponsibleRemanentes(
         sourceCompetitionDate: r.date,
         holderName: r.holderName,
         netCents: 0,
-        expiresOn: r.remanenteExpiresOn,
+        expiresOn: effectiveExpiresOn,
         mine: false,
       };
       groups.set(key, g);
@@ -869,10 +959,10 @@ export async function listResponsibleRemanentes(
     }
     if (!g.sourceCompetitionDate && r.date) g.sourceCompetitionDate = r.date;
     if (
-      r.remanenteExpiresOn &&
-      (!g.expiresOn || r.remanenteExpiresOn > g.expiresOn)
+      effectiveExpiresOn &&
+      (!g.expiresOn || effectiveExpiresOn > g.expiresOn)
     ) {
-      g.expiresOn = r.remanenteExpiresOn;
+      g.expiresOn = effectiveExpiresOn;
     }
     if (
       r.responsibleUserId === input.userId ||

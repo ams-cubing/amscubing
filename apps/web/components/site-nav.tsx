@@ -7,7 +7,6 @@ import {
 } from "@workspace/ui/components/ams-site-nav";
 import { canAccessBoardsApp } from "@workspace/auth/boards-access";
 import { getOrganizationAccess } from "@workspace/auth/organization-access";
-import { getBlogUrl } from "@workspace/auth/urls";
 import { toSessionUser, type RawSessionUser } from "@workspace/auth/types";
 
 import { HeaderNotifications } from "@/components/header-notifications";
@@ -24,7 +23,6 @@ export function SiteNav({ active = "Inicio" }: { active?: AmsNavItemLabel }) {
   const webUrl = getWebUrl();
   const calendarUrl = getCalendarUrl();
   const boardsUrl = getBoardsUrl();
-  const blogUrl = getBlogUrl();
   const signInHref = getCrossAppSignInUrl(webUrl);
 
   return (
@@ -50,7 +48,6 @@ export function SiteNav({ active = "Inicio" }: { active?: AmsNavItemLabel }) {
                 webUrl={webUrl}
                 calendarUrl={calendarUrl}
                 boardsUrl={boardsUrl}
-                blogUrl={blogUrl}
                 signInHref={signInHref}
               />
             }
@@ -59,7 +56,6 @@ export function SiteNav({ active = "Inicio" }: { active?: AmsNavItemLabel }) {
               webUrl={webUrl}
               calendarUrl={calendarUrl}
               boardsUrl={boardsUrl}
-              blogUrl={blogUrl}
               signInHref={signInHref}
             />
           </Suspense>
@@ -74,13 +70,11 @@ async function SiteNavAccountFromSession({
   webUrl,
   calendarUrl,
   boardsUrl,
-  blogUrl,
   signInHref,
 }: {
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
-  blogUrl: string;
   signInHref: string;
 }) {
   let showBoardsLink = false;
@@ -136,7 +130,6 @@ async function SiteNavAccountFromSession({
       webUrl={webUrl}
       calendarUrl={calendarUrl}
       boardsUrl={boardsUrl}
-      blogUrl={blogUrl}
       signInHref={signInHref}
     />
   );

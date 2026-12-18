@@ -1,6 +1,9 @@
 import type { amsCompetitionSettlements } from "./schema/capital";
 
-export { formatMxnCents, formatMxnCents as formatMxnFromCents } from "./budget-labels";
+export {
+  formatMxnCents,
+  formatMxnCents as formatMxnFromCents,
+} from "./budget-labels";
 
 export type AmsSettlementStatus =
   (typeof amsCompetitionSettlements.$inferSelect)["status"];
@@ -137,6 +140,38 @@ export function getMexicoTodayIso(now: Date = new Date()): string {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+}
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Adds 1 calendar year to an ISO date (`YYYY-MM-DD`).
+ * Leap day (`YYYY-02-29`) clamps to `02-28` in non-leap years.
+ */
+export function addOneYearIso(isoDate: string): string {
+  const match = ISO_DATE_RE.exec(isoDate);
+  if (!match) return isoDate;
+  const year = Number(match[1]) + 1;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const isLeap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const clampedDay = month === 2 && day === 29 && !isLeap ? 28 : day;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+}
+
+/**
+ * Resolves the effective expiry date for a remanente:
+ * explicit `remanenteExpiresOn` if set, otherwise 1 year after the
+ * competition's `endDate` (or the settlement's `date` if unlinked).
+ */
+export function resolveRemanenteExpiresOn(input: {
+  remanenteExpiresOn?: string | null;
+  competitionEndDate?: string | null;
+  settlementDate?: string | null;
+}): string | null {
+  if (input.remanenteExpiresOn) return input.remanenteExpiresOn;
+  const baseDate = input.competitionEndDate || input.settlementDate || null;
+  return baseDate ? addOneYearIso(baseDate) : null;
 }
 
 /**

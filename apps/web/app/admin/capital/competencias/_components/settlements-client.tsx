@@ -250,7 +250,9 @@ export function SettlementsClient({
                   ) : null}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-                  {s.totalCents !== null ? formatMxnFromCents(s.totalCents) : "—"}
+                  {s.totalCents !== null
+                    ? formatMxnFromCents(s.totalCents)
+                    : "—"}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">
                   {s.amsReserveCents !== null
@@ -332,7 +334,9 @@ export function SettlementsClient({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="s-comp">Competencia en sistema (opcional)</Label>
+                <Label htmlFor="s-comp">
+                  Competencia en sistema (opcional)
+                </Label>
                 <select
                   id="s-comp"
                   name="competitionId"
@@ -426,7 +430,9 @@ export function SettlementsClient({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="s-resp-name">Responsable (org. principal)</Label>
+                <Label htmlFor="s-resp-name">
+                  Responsable (org. principal)
+                </Label>
                 <Input
                   id="s-resp-name"
                   name="responsibleName"
@@ -517,6 +523,9 @@ export function SettlementsClient({
                 type="date"
                 defaultValue={editing?.remanenteExpiresOn ?? ""}
               />
+              <p className="text-xs text-black/55">
+                Si se deja vacío, vence 1 año después del fin de la competencia.
+              </p>
             </div>
 
             <div className="space-y-1">

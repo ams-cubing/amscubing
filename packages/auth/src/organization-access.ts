@@ -9,8 +9,6 @@ export type OrganizationAccess = {
   isDelegate: boolean;
   /** Delegates, or users who can grant blog/courses permissions (`/admin`). */
   canManageAssociation: boolean;
-  canManageBlog: boolean;
-  canManageCourses: boolean;
 };
 
 export type OrganizationAccessInput = {
@@ -19,21 +17,14 @@ export type OrganizationAccessInput = {
   courseRole?: string | null;
 };
 
-const BLOG_MANAGER_ROLES = ["administrator", "developer", "editor"];
-const COURSE_MANAGER_ROLES = ["administrator", "developer", "instructor"];
-
 const NO_ACCESS: OrganizationAccess = {
   isDelegate: false,
   canManageAssociation: false,
-  canManageBlog: false,
-  canManageCourses: false,
 };
 
 const FULL_ACCESS: OrganizationAccess = {
   isDelegate: true,
   canManageAssociation: true,
-  canManageBlog: true,
-  canManageCourses: true,
 };
 
 /** Pure mapping from a user's global role and scoped staff roles to tool access. */
@@ -49,8 +40,6 @@ export function resolveOrganizationAccess({
     canManageAssociation:
       canGrantPermission(role, blogRole) ||
       canGrantPermission(role, courseRole),
-    canManageBlog: BLOG_MANAGER_ROLES.includes(blogRole ?? ""),
-    canManageCourses: COURSE_MANAGER_ROLES.includes(courseRole ?? ""),
   };
 }
 
