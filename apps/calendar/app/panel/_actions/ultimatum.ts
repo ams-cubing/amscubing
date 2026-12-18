@@ -39,11 +39,14 @@ export async function sendUltimatum(
   const validatedData = createUltimatumSchema.parse(data);
 
   try {
+    let competitionName: string | null = null;
     await db.transaction(async (tx) => {
       const competition = await tx.query.competitions.findFirst({
         where: eq(competitions.id, validatedData.competitionId),
-        columns: { city: true },
+        columns: { name: true, city: true },
       });
+      competitionName =
+        competition?.name?.trim() || competition?.city?.trim() || null;
 
       await tx
         .update(competitions)
@@ -109,6 +112,7 @@ export async function sendUltimatum(
         to: email,
         deadline: validatedData.deadline,
         message: validatedData.message,
+        competitionName,
       });
     }
 

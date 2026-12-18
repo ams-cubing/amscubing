@@ -204,12 +204,20 @@ export function boardNotificationEmail(input: {
   bodyHtml: string;
   ctaLabel: string;
   ctaHref: string;
+  competitionName?: string | null;
 }) {
   const name = input.recipientName.trim() || "Hola";
+  const competitionName = input.competitionName?.trim() || null;
+  const competitionLine = competitionName
+    ? emailParagraph(`Competencia: <strong>${escapeHtml(competitionName)}</strong>`)
+    : "";
+  const previewText = competitionName
+    ? `${input.title} — ${competitionName}`
+    : input.title;
   return renderEmailLayout({
-    previewText: input.title,
+    previewText,
     title: input.title,
-    bodyHtml: `${emailParagraph(`Hola ${escapeHtml(name)},`)}${input.bodyHtml}`,
+    bodyHtml: `${emailParagraph(`Hola ${escapeHtml(name)},`)}${competitionLine}${input.bodyHtml}`,
     cta: { label: input.ctaLabel, href: input.ctaHref },
   });
 }
@@ -274,17 +282,23 @@ export function delegateRemovedSubject(input: {
   return `Remoción como delegado: ${input.city} (${input.startDate} - ${input.endDate})`;
 }
 
-export function ultimatumEmail(input: { deadline: Date; message?: string }) {
+export function ultimatumEmail(input: {
+  deadline: Date;
+  message?: string;
+  competitionName?: string | null;
+}) {
   const body =
     input.message?.trim() ||
     "Por favor, asegúrate de cumplir con los requisitos antes de la fecha límite.";
+  const competitionName = input.competitionName?.trim() || null;
+  const intro = competitionName
+    ? `Se ha enviado un ultimátum para <strong>${escapeHtml(competitionName)}</strong>.`
+    : "Se ha enviado un ultimátum para una de tus competencias.";
   return renderEmailLayout({
-    previewText: "Ultimátum enviado para tu competencia",
+    previewText: formatUltimatumSubject(competitionName),
     bodyHtml: [
       emailParagraph("Hola,"),
-      emailParagraph(
-        "Se ha enviado un ultimátum para una de tus competencias.",
-      ),
+      emailParagraph(intro),
       emailParagraph(
         `Fecha límite: ${escapeHtml(input.deadline.toLocaleDateString())}`,
       ),
@@ -294,6 +308,11 @@ export function ultimatumEmail(input: { deadline: Date; message?: string }) {
 }
 
 export const ultimatumSubject = "Ultimátum enviado para tu competencia";
+
+export function formatUltimatumSubject(competitionName?: string | null) {
+  const name = competitionName?.trim();
+  return name ? `Ultimátum enviado: ${name}` : ultimatumSubject;
+}
 
 export function dateRequestDelegateEmail(input: {
   delegateName: string;

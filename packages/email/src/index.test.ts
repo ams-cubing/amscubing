@@ -16,6 +16,7 @@ import {
   dateRequestDeclinedOrganizerEmail,
   delegateAssignedEmail,
   delegateRemovedEmail,
+  formatUltimatumSubject,
   isDeliverableEmail,
   markdownEmailBodyToHtml,
   organizerAssignedEmail,
@@ -69,18 +70,20 @@ describe("email brand layout", () => {
     expect(html).toContain("Revisa el panel de competencias para más detalles");
   });
 
-  it("wraps board notifications with title and CTA", () => {
+  it("wraps board notifications with title, competition, and CTA", () => {
     const html = boardNotificationEmail({
       recipientName: "Leo",
       title: "Nueva actividad",
       bodyHtml: "<p>Hay un comentario nuevo.</p>",
       ctaLabel: "Ver tablero",
       ctaHref: "https://example.com/board",
+      competitionName: "UPEN Open <2026>",
     });
 
     expect(html).toContain(AMS_EMAIL.navy);
     expect(html).toContain(AMS_EMAIL.logoUrl);
     expect(html).toContain("Nueva actividad");
+    expect(html).toContain("Competencia: <strong>UPEN Open &lt;2026&gt;</strong>");
     expect(html).toContain("Hay un comentario nuevo.");
     expect(html).toContain('href="https://example.com/board"');
     expect(html).toContain("Ver tablero");
@@ -115,14 +118,23 @@ describe("email templates escape HTML", () => {
     expect(html).toContain("A&lt;b&gt;");
   });
 
-  it("escapes ultimatum message", () => {
+  it("escapes ultimatum message and competition name", () => {
+    expect(formatUltimatumSubject("UPEN Open 2026")).toBe(
+      "Ultimátum enviado: UPEN Open 2026",
+    );
+    expect(formatUltimatumSubject(null)).toBe(
+      "Ultimátum enviado para tu competencia",
+    );
+
     const html = ultimatumEmail({
       deadline: new Date("2026-06-15"),
       message: 'Use "quotes" & symbols',
+      competitionName: "León & <Open>",
     });
 
     expect(html).toContain("&quot;quotes&quot;");
     expect(html).toContain("&amp; symbols");
+    expect(html).toContain("León &amp; &lt;Open&gt;");
   });
 
   it("escapes organizer assigned template", () => {

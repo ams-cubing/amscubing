@@ -174,6 +174,7 @@ export async function maybeNotifyReadinessSuggestion(
         suggestion.kindLabel === "announce_ready"
           ? `${calendarUrl}/panel/competencias/${readiness.competitionId}`
           : `${boardsUrl}/boards/${boardId}`,
+      competitionName: readiness.city,
     });
   }
 }
@@ -223,16 +224,21 @@ export async function notifyHechoReview(input: {
   });
 
   const boardHref = `${input.urls.boardsUrl.replace(/\/$/, "")}/boards/${input.boardId}?card=${input.cardId}`;
+  const competitionName = input.city.trim() || null;
+  const reviewSubject = competitionName
+    ? `Revisión pendiente: ${input.cardTitle} — ${competitionName}`
+    : `Revisión pendiente: ${input.cardTitle}`;
 
   for (const delegate of recipients) {
     await sendBoardNotificationEmail({
       to: delegate.email ?? "",
       recipientName: delegate.name,
-      subject: `Revisión pendiente: ${input.cardTitle}`,
+      subject: reviewSubject,
       title: `${input.actor.name ?? "Un organizador"} marcó «${input.cardTitle}» como hecho`,
       bodyHtml: `<p>Revisa la tarjeta en el tablero de ${input.city}.</p>`,
       ctaLabel: "Ver tarjeta",
       ctaHref: boardHref,
+      competitionName,
     });
   }
 }

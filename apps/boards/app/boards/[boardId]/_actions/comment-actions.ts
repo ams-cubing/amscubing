@@ -20,7 +20,10 @@ import { boards, cardComments, cardMembers, cards } from "@workspace/db/schema";
 import { escapeHtml } from "@workspace/email";
 import { log } from "@workspace/server/log";
 
-import { sendBoardNotificationEmail } from "@/lib/board-emails";
+import {
+  resolveBoardCompetitionLabel,
+  sendBoardNotificationEmail,
+} from "@/lib/board-emails";
 import { commentRecipients } from "@/lib/comment-recipients";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
 import {
@@ -64,6 +67,7 @@ export async function addCardCommentAction(input: {
   const mentionEmailRecipients: { email: string; name: string }[] = [];
   const commentEmailRecipients: { email: string; name: string }[] = [];
   let cardTitle = "una tarjeta";
+  let competitionName: string | null = null;
 
   await db.transaction(async (tx) => {
     await tx.insert(cardComments).values({
@@ -83,8 +87,14 @@ export async function addCardCommentAction(input: {
     const board = await tx.query.boards.findFirst({
       where: eq(boards.id, input.boardId),
       columns: { name: true },
+      with: {
+        competition: {
+          columns: { name: true, city: true },
+        },
+      },
     });
     cardTitle = card?.title?.trim() || "una tarjeta";
+    competitionName = resolveBoardCompetitionLabel(board);
     const urls = {
       calendarUrl: getCalendarUrl(),
       boardsUrl: getBoardsUrl(),
@@ -165,28 +175,33 @@ export async function addCardCommentAction(input: {
   });
 
   const boardHref = `${getBoardsUrl().replace(/\/$/, "")}/boards/${input.boardId}?card=${input.cardId}`;
-  const bodyHtml = `<p>${escapeHtml(body).replaceAll("\n", "<br/>")}</p>`;
+  const authorName = user.name?.trim() || "Alguien";
+  const bodyHtml = `<p><strong>${escapeHtml(authorName)}</strong> escribió:</p><p>${escapeHtml(body).replaceAll("\n", "<br/>")}</p>`;
+  const competitionSuffix = competitionName ? ` — ${competitionName}` : "";
   const emails = [
     ...mentionEmailRecipients.map((recipient) => ({
       recipient,
-      subject: `${user.name} te mencionó en un comentario`,
+      title: `${authorName} te mencionó en «${cardTitle}»`,
+      subject: `${authorName} te mencionó en «${cardTitle}»${competitionSuffix}`,
     })),
     ...commentEmailRecipients.map((recipient) => ({
       recipient,
-      subject: `Nuevo comentario en «${cardTitle}»`,
+      title: `${authorName} comentó en «${cardTitle}»`,
+      subject: `${authorName} comentó en «${cardTitle}»${competitionSuffix}`,
     })),
   ];
 
-  for (const { recipient, subject } of emails) {
+  for (const { recipient, title, subject } of emails) {
     try {
       await sendBoardNotificationEmail({
         to: recipient.email,
         recipientName: recipient.name,
         subject,
-        title: subject,
+        title,
         bodyHtml,
         ctaLabel: "Ver comentario",
         ctaHref: boardHref,
+        competitionName,
       });
     } catch (err) {
       log.error("boards.comment_email_failed", {
@@ -268,11 +283,19 @@ export async function editCardCommentAction(input: {
     const board = await db.query.boards.findFirst({
       where: eq(boards.id, validated.boardId),
       columns: { name: true },
+      with: {
+        competition: {
+          columns: { name: true, city: true },
+        },
+      },
     });
     const card = await db.query.cards.findFirst({
       where: eq(cards.id, comment.cardId),
       columns: { title: true },
     });
+    const cardTitle = card?.title?.trim() || "una tarjeta";
+    const competitionName = resolveBoardCompetitionLabel(board);
+    const authorName = user.name?.trim() || "Alguien";
     const urls = {
       calendarUrl: getCalendarUrl(),
       boardsUrl: getBoardsUrl(),
@@ -306,7 +329,11 @@ export async function editCardCommentAction(input: {
     );
 
     const boardHref = `${getBoardsUrl().replace(/\/$/, "")}/boards/${validated.boardId}?card=${comment.cardId}`;
-    const bodyHtml = `<p>${escapeHtml(body).replaceAll("\n", "<br/>")}</p>`;
+    const bodyHtml = `<p><strong>${escapeHtml(authorName)}</strong> escribió:</p><p>${escapeHtml(body).replaceAll("\n", "<br/>")}</p>`;
+    const mentionTitle = `${authorName} te mencionó en «${cardTitle}»`;
+    const mentionSubject = competitionName
+      ? `${mentionTitle} — ${competitionName}`
+      : mentionTitle;
     for (const member of newlyMentioned) {
       const profile = team.find((person) => person.id === member.userId);
       if (!profile?.email) continue;
@@ -314,11 +341,12 @@ export async function editCardCommentAction(input: {
         await sendBoardNotificationEmail({
           to: profile.email,
           recipientName: profile.name,
-          subject: `${user.name} te mencionó en un comentario`,
-          title: `${user.name} te mencionó en un comentario`,
+          subject: mentionSubject,
+          title: mentionTitle,
           bodyHtml,
           ctaLabel: "Ver comentario",
           ctaHref: boardHref,
+          competitionName,
         });
       } catch (err) {
         log.error("boards.comment_edit_email_failed", {

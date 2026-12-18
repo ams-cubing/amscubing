@@ -8,6 +8,26 @@ import {
 
 import { getCalendarUrl } from "@/lib/urls";
 
+export function resolveBoardCompetitionLabel(
+  board:
+    | {
+        name?: string | null;
+        competition?: {
+          name?: string | null;
+          city?: string | null;
+        } | null;
+      }
+    | null
+    | undefined,
+): string | null {
+  return (
+    board?.competition?.name?.trim() ||
+    board?.competition?.city?.trim() ||
+    board?.name?.trim() ||
+    null
+  );
+}
+
 export async function sendBoardNotificationEmail(input: {
   to: string;
   recipientName: string;
@@ -16,6 +36,7 @@ export async function sendBoardNotificationEmail(input: {
   bodyHtml: string;
   ctaLabel: string;
   ctaHref: string;
+  competitionName?: string | null;
 }) {
   if (!isDeliverableEmail(input.to)) return;
 
@@ -28,6 +49,7 @@ export async function sendBoardNotificationEmail(input: {
       bodyHtml: input.bodyHtml,
       ctaLabel: input.ctaLabel,
       ctaHref: input.ctaHref,
+      competitionName: input.competitionName,
     }),
   });
 }
