@@ -6,6 +6,7 @@ import { Analytics } from "@vercel/analytics/next";
 import "@workspace/ui/globals.css";
 
 import { canAccessBoardsApp } from "@workspace/auth/boards-access";
+import { getOrganizationAccess } from "@workspace/auth/organization-access";
 import { AmsAppNav } from "@workspace/ui/components/ams-app-nav";
 import { AmsAppSubnav } from "@workspace/ui/components/ams-app-subnav";
 import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
@@ -80,6 +81,7 @@ function navUrls() {
     webUrl: getWebUrl(),
     calendarUrl: getCalendarUrl(),
     boardsUrl: getBoardsUrl(),
+    blogUrl: getBlogUrl(),
     coursesUrl: getCoursesUrl(),
     signInHref: signInUrl(),
   };
@@ -89,9 +91,11 @@ const publicLinks = [{ label: "Explorar", href: "/" }];
 
 async function BlogNav() {
   const viewer = await getViewer();
-  const inbox = viewer
-    ? await getNotificationInbox().catch(() => null)
-    : null;
+  const [showBoardsLink, organizationAccess, inbox] = await Promise.all([
+    canAccessBoardsApp(viewer),
+    getOrganizationAccess(viewer),
+    viewer ? getNotificationInbox().catch(() => null) : Promise.resolve(null),
+  ]);
   return (
     <AmsAppNav
       active="Blog"
@@ -100,7 +104,8 @@ async function BlogNav() {
           ? { name: viewer.name, image: viewer.image, email: viewer.email }
           : null
       }
-      showBoardsLink={await canAccessBoardsApp(viewer)}
+      showBoardsLink={showBoardsLink}
+      organizationAccess={organizationAccess}
       unreadByApp={inbox?.unreadByApp}
       actions={
         viewer ? (

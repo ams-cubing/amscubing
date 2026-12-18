@@ -19,6 +19,7 @@
     "./types": "./src/types.ts",
     "./permissions": "./src/permissions.ts",
     "./notifications": "./src/notifications.ts",
+    "./organization-access": "./src/organization-access.ts",
     "./wca-scopes": "./src/wca-scopes.ts"
   },
   "peerDependencies": {

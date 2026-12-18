@@ -1,10 +1,13 @@
 import { headers } from "next/headers";
 import { Suspense } from "react";
+import type { AmsOrganizationAccess } from "@workspace/ui/components/ams-account-menu";
 import {
   AmsSiteNav,
   type AmsNavItemLabel,
 } from "@workspace/ui/components/ams-site-nav";
 import { canAccessBoardsApp } from "@workspace/auth/boards-access";
+import { getOrganizationAccess } from "@workspace/auth/organization-access";
+import { getBlogUrl } from "@workspace/auth/urls";
 import { toSessionUser, type RawSessionUser } from "@workspace/auth/types";
 
 import { HeaderNotifications } from "@/components/header-notifications";
@@ -21,6 +24,7 @@ export function SiteNav({ active = "Inicio" }: { active?: AmsNavItemLabel }) {
   const webUrl = getWebUrl();
   const calendarUrl = getCalendarUrl();
   const boardsUrl = getBoardsUrl();
+  const blogUrl = getBlogUrl();
   const signInHref = getCrossAppSignInUrl(webUrl);
 
   return (
@@ -46,6 +50,7 @@ export function SiteNav({ active = "Inicio" }: { active?: AmsNavItemLabel }) {
                 webUrl={webUrl}
                 calendarUrl={calendarUrl}
                 boardsUrl={boardsUrl}
+                blogUrl={blogUrl}
                 signInHref={signInHref}
               />
             }
@@ -54,6 +59,7 @@ export function SiteNav({ active = "Inicio" }: { active?: AmsNavItemLabel }) {
               webUrl={webUrl}
               calendarUrl={calendarUrl}
               boardsUrl={boardsUrl}
+              blogUrl={blogUrl}
               signInHref={signInHref}
             />
           </Suspense>
@@ -68,14 +74,17 @@ async function SiteNavAccountFromSession({
   webUrl,
   calendarUrl,
   boardsUrl,
+  blogUrl,
   signInHref,
 }: {
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
+  blogUrl: string;
   signInHref: string;
 }) {
   let showBoardsLink = false;
+  let organizationAccess: AmsOrganizationAccess | undefined;
   let initialUser: {
     name: string;
     image?: string | null;
@@ -99,13 +108,18 @@ async function SiteNavAccountFromSession({
       });
       if (session?.user) {
         const user = toSessionUser(session.user as RawSessionUser);
-        showBoardsLink = await canAccessBoardsApp(user);
+        const [boardsLink, access, inbox] = await Promise.all([
+          canAccessBoardsApp(user),
+          getOrganizationAccess(user),
+          getNotificationInbox().catch(() => null),
+        ]);
+        showBoardsLink = boardsLink;
+        organizationAccess = access;
         initialUser = {
           name: user.name,
           image: user.image,
           email: user.email,
         };
-        const inbox = await getNotificationInbox().catch(() => null);
         unreadByApp = inbox?.unreadByApp;
       }
     } catch {
@@ -117,10 +131,12 @@ async function SiteNavAccountFromSession({
     <SiteNavAccount
       showBoardsLink={showBoardsLink}
       initialUser={initialUser}
+      organizationAccess={organizationAccess}
       unreadByApp={unreadByApp}
       webUrl={webUrl}
       calendarUrl={calendarUrl}
       boardsUrl={boardsUrl}
+      blogUrl={blogUrl}
       signInHref={signInHref}
     />
   );

@@ -736,7 +736,6 @@ export async function getAvailableRemanentesForCompetition(
         isNotNull(competitionBudgetLines.sourceSettlementId),
         inArray(competitionBudgetLines.sourceSettlementId, allIds),
         ne(competitionBudgets.competitionId, competitionId),
-        ne(competitionBudgets.status, "closed"),
       ),
     );
 
@@ -789,4 +788,159 @@ export async function getAvailableRemanentesForCompetition(
   });
 
   return options;
+}
+
+export type ResponsibleRemanenteUsage = {
+  budgetCompetitionName: string;
+  spendStatus: (typeof competitionBudgetLines.$inferSelect)["spendStatus"];
+  amountCents: number;
+};
+
+export type ResponsibleRemanente = {
+  sourceCompetitionName: string;
+  sourceCompetitionDate: string | null;
+  holderName: string | null;
+  netRemanenteCents: number;
+  committedCents: number;
+  availableCents: number;
+  expiresOn: string | null;
+  expired: boolean;
+  usages: ResponsibleRemanenteUsage[];
+};
+
+/**
+ * Remanentes where the user is the responsible organizer (lead organizer of
+ * the source competition), with balance, expiry and where they were applied.
+ * Read-only view for the account page.
+ */
+export async function listResponsibleRemanentes(
+  dbx: DbOrTx,
+  input: { userId: string; wcaId: string | null; todayIso?: string },
+): Promise<ResponsibleRemanente[]> {
+  const todayIso = input.todayIso ?? getMexicoTodayIso();
+  const myWca = input.wcaId?.trim().toUpperCase() ?? null;
+
+  const rows = await dbx
+    .select({
+      id: amsCompetitionSettlements.id,
+      date: amsCompetitionSettlements.date,
+      competitionId: amsCompetitionSettlements.competitionId,
+      competitionName: amsCompetitionSettlements.competitionName,
+      responsibleUserId: amsCompetitionSettlements.responsibleUserId,
+      responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
+      holderName: user.name,
+      remanenteCents: amsCompetitionSettlements.remanenteCents,
+      remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
+    })
+    .from(amsCompetitionSettlements)
+    .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
+    .where(eq(amsCompetitionSettlements.status, "settled"));
+
+  type Group = {
+    ids: number[];
+    sourceCompetitionName: string;
+    sourceCompetitionDate: string | null;
+    holderName: string | null;
+    netCents: number;
+    expiresOn: string | null;
+    mine: boolean;
+  };
+  const groups = new Map<string, Group>();
+  for (const r of rows) {
+    const key = settlementGroupKey(r);
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        ids: [],
+        sourceCompetitionName: r.competitionName,
+        sourceCompetitionDate: r.date,
+        holderName: r.holderName,
+        netCents: 0,
+        expiresOn: r.remanenteExpiresOn,
+        mine: false,
+      };
+      groups.set(key, g);
+    }
+    g.ids.push(r.id);
+    g.netCents += r.remanenteCents ?? 0;
+    if ((r.remanenteCents ?? 0) > 0) {
+      g.sourceCompetitionName = r.competitionName;
+      if (r.holderName) g.holderName = r.holderName;
+    }
+    if (!g.sourceCompetitionDate && r.date) g.sourceCompetitionDate = r.date;
+    if (
+      r.remanenteExpiresOn &&
+      (!g.expiresOn || r.remanenteExpiresOn > g.expiresOn)
+    ) {
+      g.expiresOn = r.remanenteExpiresOn;
+    }
+    if (
+      r.responsibleUserId === input.userId ||
+      (myWca !== null && r.responsibleWcaId?.trim().toUpperCase() === myWca)
+    ) {
+      g.mine = true;
+    }
+  }
+
+  const mine = [...groups.values()].filter((g) => g.mine && g.netCents > 0);
+  if (mine.length === 0) return [];
+
+  const allIds = mine.flatMap((g) => g.ids);
+  const usageRows = await dbx
+    .select({
+      sourceSettlementId: competitionBudgetLines.sourceSettlementId,
+      expectedCents: competitionBudgetLines.expectedCents,
+      actualCents: competitionBudgetLines.actualCents,
+      spendStatus: competitionBudgetLines.spendStatus,
+      budgetCompetitionName: competitions.name,
+    })
+    .from(competitionBudgetLines)
+    .innerJoin(
+      competitionBudgets,
+      eq(competitionBudgets.id, competitionBudgetLines.budgetId),
+    )
+    .leftJoin(
+      competitions,
+      eq(competitions.id, competitionBudgets.competitionId),
+    )
+    .where(inArray(competitionBudgetLines.sourceSettlementId, allIds));
+
+  const usagesBySettlementId = new Map<number, typeof usageRows>();
+  for (const u of usageRows) {
+    if (!u.sourceSettlementId) continue;
+    const list = usagesBySettlementId.get(u.sourceSettlementId) ?? [];
+    list.push(u);
+    usagesBySettlementId.set(u.sourceSettlementId, list);
+  }
+
+  const result: ResponsibleRemanente[] = mine.map((g) => {
+    const usages = g.ids.flatMap((id) => usagesBySettlementId.get(id) ?? []);
+    const committedCents = usages
+      .filter((u) => u.spendStatus !== "rejected")
+      .reduce((sum, u) => sum + (u.actualCents ?? u.expectedCents), 0);
+    const expired = Boolean(g.expiresOn && g.expiresOn < todayIso);
+    const availableCents = expired
+      ? 0
+      : Math.max(0, g.netCents - committedCents);
+    return {
+      sourceCompetitionName: g.sourceCompetitionName,
+      sourceCompetitionDate: g.sourceCompetitionDate,
+      holderName: g.holderName,
+      netRemanenteCents: g.netCents,
+      committedCents,
+      availableCents,
+      expiresOn: g.expiresOn,
+      expired,
+      usages: usages.map((u) => ({
+        budgetCompetitionName: u.budgetCompetitionName ?? "Competencia",
+        spendStatus: u.spendStatus,
+        amountCents: u.actualCents ?? u.expectedCents,
+      })),
+    };
+  });
+
+  result.sort((a, b) =>
+    (a.expiresOn ?? "9999-12-31").localeCompare(b.expiresOn ?? "9999-12-31"),
+  );
+  return result;
 }
