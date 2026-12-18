@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "@workspace/db";
 import { isDelegatesBoard } from "@workspace/db/delegates-board";
@@ -87,6 +87,19 @@ export async function assertCardOnBoard(boardId: number, cardId: number) {
     throw new Error("Tarjeta no encontrada");
   }
   return card;
+}
+
+export async function assertCardsOnBoard(boardId: number, cardIds: number[]) {
+  const uniqueIds = [...new Set(cardIds)];
+  if (uniqueIds.length === 0) return;
+  const rows = await db
+    .select({ id: cards.id })
+    .from(cards)
+    .innerJoin(boardLists, eq(boardLists.id, cards.listId))
+    .where(and(inArray(cards.id, uniqueIds), eq(boardLists.boardId, boardId)));
+  if (rows.length !== uniqueIds.length) {
+    throw new Error("Tarjeta no encontrada");
+  }
 }
 
 export async function assertLabelOnBoard(boardId: number, labelId: number) {

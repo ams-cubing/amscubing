@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
@@ -44,6 +44,7 @@ import { createCardSchema } from "@/app/_lib/validations";
 
 import {
   assertCardOnBoard,
+  assertCardsOnBoard,
   assertListOnBoard,
   assertUserAssignableToBoard,
   requireBoardAccess,
@@ -63,10 +64,10 @@ export async function moveCardAction(input: {
   const card = await assertCardOnBoard(input.boardId, input.cardId);
   const list = await assertListOnBoard(input.boardId, input.toListId);
 
-  for (const orderedCardId of input.orderedCardIdsInTargetList) {
-    if (orderedCardId === input.cardId) continue;
-    await assertCardOnBoard(input.boardId, orderedCardId);
-  }
+  await assertCardsOnBoard(
+    input.boardId,
+    input.orderedCardIdsInTargetList.filter((id) => id !== input.cardId),
+  );
 
   const fromListTitle = card.list?.title ?? "";
   const toListTitle = list.title;
@@ -97,19 +98,23 @@ export async function moveCardAction(input: {
     !isListTitle(fromListTitle, APPROVED_LIST_TITLE) &&
     isListTitle(toListTitle, APPROVED_LIST_TITLE);
 
+  const positions = new Map<number, number>([[input.cardId, input.toPosition]]);
+  input.orderedCardIdsInTargetList.forEach((id, position) => {
+    positions.set(id, position);
+  });
+  const positionCases = sql.join(
+    [...positions].map(
+      ([id, position]) => sql`when ${id} then ${position}::int`,
+    ),
+    sql` `,
+  );
   await db
     .update(cards)
-    .set({ listId: input.toListId, position: input.toPosition })
-    .where(eq(cards.id, input.cardId));
-
-  await Promise.all(
-    input.orderedCardIdsInTargetList.map((id, position) =>
-      db
-        .update(cards)
-        .set({ listId: input.toListId, position })
-        .where(eq(cards.id, id)),
-    ),
-  );
+    .set({
+      listId: input.toListId,
+      position: sql`case ${cards.id} ${positionCases} end`,
+    })
+    .where(inArray(cards.id, [...positions.keys()]));
 
   if (fromListTitle !== toListTitle) {
     await recordCardActivity(db, {
