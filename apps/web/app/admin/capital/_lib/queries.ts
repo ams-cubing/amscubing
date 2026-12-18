@@ -1,8 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "@workspace/db";
 import {
   competitionBudgets,
+  competitionOrganizers,
   competitions,
   equipmentAcquisitions,
   user,
@@ -20,6 +21,8 @@ export type CapitalCompetitionOption = {
   name: string;
   startDate: string;
   budgetId: number | null;
+  leadOrganizerName: string | null;
+  leadOrganizerWcaId: string | null;
 };
 
 export type CapitalAcquisitionOption = {
@@ -55,12 +58,22 @@ export async function listCapitalCompetitionOptions(): Promise<
       name: competitions.name,
       startDate: competitions.startDate,
       budgetId: competitionBudgets.id,
+      leadOrganizerName: user.name,
+      leadOrganizerWcaId: user.wcaId,
     })
     .from(competitions)
     .leftJoin(
       competitionBudgets,
       eq(competitionBudgets.competitionId, competitions.id),
     )
+    .leftJoin(
+      competitionOrganizers,
+      and(
+        eq(competitionOrganizers.competitionId, competitions.id),
+        eq(competitionOrganizers.isPrimary, true),
+      ),
+    )
+    .leftJoin(user, eq(user.id, competitionOrganizers.organizerUserId))
     .orderBy(desc(competitions.startDate), desc(competitions.id));
 
   return rows.map((r) => ({
@@ -68,6 +81,8 @@ export async function listCapitalCompetitionOptions(): Promise<
     name: r.name ?? `Competencia #${r.id}`,
     startDate: r.startDate,
     budgetId: r.budgetId,
+    leadOrganizerName: r.leadOrganizerName ?? null,
+    leadOrganizerWcaId: r.leadOrganizerWcaId ?? null,
   }));
 }
 

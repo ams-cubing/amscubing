@@ -38,6 +38,7 @@ import {
   type CompetitionSponsor,
 } from "./schema/budget";
 import { competitions } from "./schema/competitions";
+import { amsCompetitionSettlements } from "./schema/capital";
 import { equipmentTypes } from "./schema/equipment";
 import {
   EquipmentError,
@@ -1859,6 +1860,7 @@ export async function applyRemanenteToBudget(
     competitionId: number;
     sourceSettlementId: number;
     amountCents: number;
+    actorUserId: string;
   },
 ): Promise<CompetitionBudgetSheet> {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
@@ -1878,9 +1880,7 @@ export async function applyRemanenteToBudget(
     (o) => o.sourceSettlementId === input.sourceSettlementId,
   );
   if (!option) {
-    throw new BudgetError(
-      "Ese remanente ya no está disponible para los organizadores de esta competencia",
-    );
+    throw new BudgetError("Ese remanente ya no está disponible");
   }
   if (input.amountCents > option.availableCents) {
     throw new BudgetError(
@@ -1891,12 +1891,24 @@ export async function applyRemanenteToBudget(
   const isActualsStage =
     sheet.budget.status !== "draft" && sheet.budget.status !== "plan_submitted";
   const label = `Remanente — ${option.competitionName}`;
+  const autoApproved =
+    option.ownedByCompetitionLead ||
+    option.responsibleUserId === input.actorUserId;
+  const spendStatus: BudgetSpendStatus = autoApproved ? "approved" : "proposed";
+  const now = new Date();
 
   const existing = sheet.lines.find(
     (l) =>
       l.category === "remanente" &&
       l.sourceSettlementId === input.sourceSettlementId,
   );
+
+  const noteParts = [
+    option.holderName ? `Resguardo con ${option.holderName}` : null,
+    !autoApproved && option.responsibleName
+      ? `Requiere aprobación de ${option.responsibleName}`
+      : null,
+  ].filter(Boolean);
 
   if (existing) {
     await dbx
@@ -1905,7 +1917,11 @@ export async function applyRemanenteToBudget(
         label,
         expectedCents: input.amountCents,
         actualCents: isActualsStage ? input.amountCents : existing.actualCents,
-        updatedAt: new Date(),
+        spendStatus,
+        spendApprovedByUserId: autoApproved ? input.actorUserId : null,
+        spendApprovedAt: autoApproved ? now : null,
+        notes: noteParts.join(" · ") || null,
+        updatedAt: now,
       })
       .where(eq(competitionBudgetLines.id, existing.id));
   } else {
@@ -1923,13 +1939,64 @@ export async function applyRemanenteToBudget(
       receiptStatus: "pending",
       isSystem: false,
       sourceSettlementId: option.sourceSettlementId,
-      spendStatus: "none",
+      spendStatus,
+      spendApprovedByUserId: autoApproved ? input.actorUserId : null,
+      spendApprovedAt: autoApproved ? now : null,
       sortOrder: maxSort + 1,
-      notes: option.holderName
-        ? `Resguardo con ${option.holderName}`
-        : null,
+      notes: noteParts.join(" · ") || null,
     });
   }
+
+  return ensureCompetitionBudget(dbx, input.competitionId);
+}
+
+export async function decideBudgetRemanenteLine(
+  dbx: DbOrTx,
+  input: {
+    competitionId: number;
+    lineId: number;
+    actorUserId: string;
+    actorIsDelegate: boolean;
+    decision: "approved" | "rejected";
+  },
+): Promise<CompetitionBudgetSheet> {
+  const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
+  if (sheet.budget.status === "closed") {
+    throw new BudgetError("El presupuesto ya está cerrado");
+  }
+  const line = sheet.lines.find(
+    (l) => l.id === input.lineId && l.category === "remanente",
+  );
+  if (!line || !line.sourceSettlementId) {
+    throw new BudgetError("No se encontró la solicitud de remanente");
+  }
+
+  const [settlement] = await dbx
+    .select({
+      responsibleUserId: amsCompetitionSettlements.responsibleUserId,
+    })
+    .from(amsCompetitionSettlements)
+    .where(eq(amsCompetitionSettlements.id, line.sourceSettlementId))
+    .limit(1);
+
+  const isResponsible =
+    settlement?.responsibleUserId !== null &&
+    settlement?.responsibleUserId === input.actorUserId;
+  if (!isResponsible && !input.actorIsDelegate) {
+    throw new BudgetError(
+      "Solo el organizador principal responsable del remanente (o un delegado) puede aprobar o rechazar su uso",
+    );
+  }
+
+  await dbx
+    .update(competitionBudgetLines)
+    .set({
+      spendStatus: input.decision,
+      spendApprovedByUserId: input.actorUserId,
+      spendApprovedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(competitionBudgetLines.id, line.id));
 
   return ensureCompetitionBudget(dbx, input.competitionId);
 }
