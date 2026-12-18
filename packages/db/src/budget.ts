@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { db } from "./index";
+import { getAvailableRemanentesForCompetition } from "./capital";
 import {
   ACTUALS_EDITABLE_STATUS_BY_STAGE,
   ALWAYS_SYSTEM_FEE_CATEGORIES,
@@ -1850,6 +1851,110 @@ export async function registerBudgetEquipmentPurchase(
 
   const next = await ensureCompetitionBudget(dbx, input.competitionId);
   return { ...next, createdSkus };
+}
+
+export async function applyRemanenteToBudget(
+  dbx: DbOrTx,
+  input: {
+    competitionId: number;
+    sourceSettlementId: number;
+    amountCents: number;
+  },
+): Promise<CompetitionBudgetSheet> {
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new BudgetError("El monto del remanente debe ser mayor a $0");
+  }
+
+  const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
+  if (sheet.budget.status === "closed") {
+    throw new BudgetError("El presupuesto ya está cerrado");
+  }
+
+  const available = await getAvailableRemanentesForCompetition(
+    dbx,
+    input.competitionId,
+  );
+  const option = available.find(
+    (o) => o.sourceSettlementId === input.sourceSettlementId,
+  );
+  if (!option) {
+    throw new BudgetError(
+      "Ese remanente ya no está disponible para los organizadores de esta competencia",
+    );
+  }
+  if (input.amountCents > option.availableCents) {
+    throw new BudgetError(
+      "El monto excede el saldo disponible de ese remanente",
+    );
+  }
+
+  const isActualsStage =
+    sheet.budget.status !== "draft" && sheet.budget.status !== "plan_submitted";
+  const label = `Remanente — ${option.competitionName}`;
+
+  const existing = sheet.lines.find(
+    (l) =>
+      l.category === "remanente" &&
+      l.sourceSettlementId === input.sourceSettlementId,
+  );
+
+  if (existing) {
+    await dbx
+      .update(competitionBudgetLines)
+      .set({
+        label,
+        expectedCents: input.amountCents,
+        actualCents: isActualsStage ? input.amountCents : existing.actualCents,
+        updatedAt: new Date(),
+      })
+      .where(eq(competitionBudgetLines.id, existing.id));
+  } else {
+    const maxSort = sheet.lines.reduce(
+      (max, l) => (l.sortOrder > max ? l.sortOrder : max),
+      0,
+    );
+    await dbx.insert(competitionBudgetLines).values({
+      budgetId: sheet.budget.id,
+      kind: "income",
+      category: "remanente",
+      label,
+      expectedCents: input.amountCents,
+      actualCents: isActualsStage ? input.amountCents : null,
+      receiptStatus: "pending",
+      isSystem: false,
+      sourceSettlementId: option.sourceSettlementId,
+      spendStatus: "none",
+      sortOrder: maxSort + 1,
+      notes: option.holderName
+        ? `Resguardo con ${option.holderName}`
+        : null,
+    });
+  }
+
+  return ensureCompetitionBudget(dbx, input.competitionId);
+}
+
+export async function removeBudgetRemanenteLine(
+  dbx: DbOrTx,
+  input: {
+    competitionId: number;
+    lineId: number;
+  },
+): Promise<CompetitionBudgetSheet> {
+  const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
+  if (sheet.budget.status === "closed") {
+    throw new BudgetError("El presupuesto ya está cerrado");
+  }
+  await dbx
+    .delete(competitionBudgetLines)
+    .where(
+      and(
+        eq(competitionBudgetLines.id, input.lineId),
+        eq(competitionBudgetLines.budgetId, sheet.budget.id),
+        eq(competitionBudgetLines.category, "remanente"),
+      ),
+    );
+  return ensureCompetitionBudget(dbx, input.competitionId);
 }
 
 export type { BudgetSpendStatus };

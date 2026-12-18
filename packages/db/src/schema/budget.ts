@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
+import { amsCompetitionSettlements } from "./capital";
 import { competitions } from "./competitions";
 import {
   equipmentAcquisitions,
@@ -50,6 +51,7 @@ export const budgetLineCategoryEnum = pgEnum(
     "comision_stripe",
     "inscripciones",
     "patrocinio_efectivo",
+    "remanente",
     "otros",
   ],
 );
@@ -238,6 +240,11 @@ export const competitionBudgetLines = pgTable(
     sponsorId: integer("sponsor_id").references(() => competitionSponsors.id, {
       onDelete: "cascade",
     }),
+    /** When set, this income line draws from a prior competition's remanente. */
+    sourceSettlementId: integer("source_settlement_id").references(
+      () => amsCompetitionSettlements.id,
+      { onDelete: "set null" },
+    ),
     /** Delegate-registered equipment purchase linked to Equipo. */
     equipmentTypeId: integer("equipment_type_id").references(
       () => equipmentTypes.id,

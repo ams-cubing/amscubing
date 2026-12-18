@@ -9,6 +9,9 @@ import {
   competitionHasBoardsToolsBeta,
 } from "@workspace/db/beta-features";
 import { ensureCompetitionBudget } from "@workspace/db/budget";
+import { getSettlementForCompetition } from "@workspace/db/capital";
+import { AMS_SETTLEMENT_STATUS_LABELS } from "@workspace/db/capital-labels";
+import { getWebUrl } from "@workspace/auth/urls";
 import {
   BUDGET_LINE_KIND_LABELS,
   BUDGET_RECEIPT_STATUS_LABELS,
@@ -73,7 +76,11 @@ export default async function CompetitionBudgetPage({
     );
   }
 
-  const sheet = await ensureCompetitionBudget(db, competitionId);
+  const [sheet, capitalSettlements] = await Promise.all([
+    ensureCompetitionBudget(db, competitionId),
+    getSettlementForCompetition(db, competitionId),
+  ]);
+  const webUrl = getWebUrl();
   const budgetSummaryHtml =
     sheet.lines.length > 0
       ? competitionBudgetSummaryTableHtml({
@@ -455,6 +462,64 @@ export default async function CompetitionBudgetPage({
             </p>
           ) : null}
         </section>
+
+        {capitalSettlements.length > 0 ? (
+          <section className="bg-card space-y-3 rounded-lg border p-4 shadow-sm md:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Liquidación Capital AMS</h2>
+              <a
+                href={`${webUrl}/admin/capital/competencias`}
+                className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
+              >
+                Ver en Capital AMS
+                <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+            <div className="space-y-2">
+              {capitalSettlements.map((s) => (
+                <div
+                  key={s.id}
+                  className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">
+                        {s.date ?? "Sin fecha"}
+                      </span>
+                      <Badge variant="outline">
+                        {AMS_SETTLEMENT_STATUS_LABELS[s.status]}
+                      </Badge>
+                      {s.isExpiredRemanente ? (
+                        <Badge variant="destructive">Remanente vencido</Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      Resguardo AMS:{" "}
+                      <span className="text-foreground font-medium">
+                        {s.amsReserveCents !== null
+                          ? formatMxnCents(s.amsReserveCents)
+                          : "—"}
+                      </span>
+                      {" · "}Remanente:{" "}
+                      <span className="text-foreground font-medium">
+                        {s.remanenteCents !== null
+                          ? formatMxnCents(s.remanenteCents)
+                          : "—"}
+                      </span>
+                      {s.holderName ? ` · Delegado: ${s.holderName}` : ""}
+                      {s.remanenteExpiresOn
+                        ? ` · Vence: ${s.remanenteExpiresOn}`
+                        : ""}
+                    </p>
+                    {s.notes ? (
+                      <p className="text-muted-foreground text-xs">{s.notes}</p>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </main>
   );

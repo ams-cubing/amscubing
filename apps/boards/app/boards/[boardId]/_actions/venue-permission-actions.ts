@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
 import { boards, competitions } from "@workspace/db/schema";
 import { log } from "@workspace/server/log";
@@ -180,6 +181,16 @@ export async function saveVenuePermissionFromCard(input: {
         updatedAt: new Date(),
       })
       .where(eq(competitions.id, competitionId));
+
+    await recordCardActivity(db, {
+      cardId: parsed.data.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "venue_permission",
+        summary: "guardó los datos de la sede",
+      },
+    });
 
     const data = await loadData(competitionId);
     if (!data) {

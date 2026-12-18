@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { boards, competitions } from "@workspace/db/schema";
 import {
   fetchWcaCompetition,
@@ -71,6 +72,20 @@ export async function saveCompetitionWcaUrl(input: {
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, board.competitionId));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "wca_url",
+      summary: !wcaCompetitionUrl
+        ? "eliminó la URL de la WCA"
+        : isPublic
+          ? "guardó la URL de la WCA"
+          : "guardó la URL de la WCA (aún sin publicar)",
+    },
+  });
 
   if (wcaCompetitionUrl && isPublic) {
     await autoMoveCardToHecho({

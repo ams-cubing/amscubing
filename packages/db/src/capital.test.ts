@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  computeCapitalSummary,
+  computeExpiredRemanenteKeys,
+  settlementGroupKey,
+} from "./capital-labels";
+
+describe("computeCapitalSummary", () => {
+  it("computes per-holder capital, remanentes, totals, and ignores pending rows", () => {
+    const summary = computeCapitalSummary(
+      [
+        {
+          status: "settled",
+          holderUserId: "u-aru",
+          holderName: "Aru",
+          holderWcaId: "2014MART08",
+          amsReserveCents: 382300,
+          remanenteCents: 526485,
+        },
+        {
+          status: "settled",
+          holderUserId: "u-chris",
+          holderName: "Chris",
+          holderWcaId: "2016ROBL05",
+          amsReserveCents: 5595100,
+          remanenteCents: 0,
+        },
+        {
+          status: "pending",
+          holderUserId: "u-chris",
+          holderName: "Chris",
+          holderWcaId: "2016ROBL05",
+          amsReserveCents: 999999,
+          remanenteCents: 999999,
+        },
+      ],
+      [
+        {
+          holderUserId: "u-aru",
+          holderName: "Aru",
+          holderWcaId: "2014MART08",
+          amountCents: 1380000,
+        },
+        {
+          holderUserId: "u-chris",
+          holderName: "Chris",
+          holderWcaId: "2016ROBL05",
+          amountCents: 1247310,
+        },
+      ],
+    );
+
+    expect(summary.totals.reserveInCents).toBe(5977400);
+    expect(summary.totals.expensesOutCents).toBe(2627310);
+    expect(summary.totals.capitalCents).toBe(3350090);
+    expect(summary.totals.remanentesCents).toBe(526485);
+    expect(summary.totals.totalCents).toBe(3876575);
+
+    const aru = summary.holders.find((h) => h.holderUserId === "u-aru");
+    expect(aru?.capitalCents).toBe(-997700);
+    expect(aru?.totalCents).toBe(-471215);
+  });
+});
+
+describe("computeExpiredRemanenteKeys", () => {
+  it("flags positive net remanentes past expiry and excludes zeroed-out ones", () => {
+    const expired = computeExpiredRemanenteKeys(
+      [
+        {
+          status: "settled",
+          competitionId: null,
+          competitionName: "444 Puebla 2025",
+          remanenteCents: 515885,
+          remanenteExpiresOn: "2026-04-26",
+        },
+        {
+          status: "settled",
+          competitionId: null,
+          competitionName: "Coralito 2024",
+          remanenteCents: 28000,
+          remanenteExpiresOn: "2025-11-09",
+        },
+        {
+          status: "settled",
+          competitionId: null,
+          competitionName: "Coralito 2024",
+          remanenteCents: -28000,
+          remanenteExpiresOn: null,
+        },
+        {
+          status: "settled",
+          competitionId: 96,
+          competitionName: "Enguasados en Nayarit 2026",
+          remanenteCents: 82485,
+          remanenteExpiresOn: "2027-12-12",
+        },
+      ],
+      "2026-12-18",
+    );
+
+    expect(
+      expired.has(
+        settlementGroupKey({
+          competitionId: null,
+          competitionName: "444 Puebla 2025",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      expired.has(
+        settlementGroupKey({
+          competitionId: null,
+          competitionName: "Coralito 2024",
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      expired.has(
+        settlementGroupKey({
+          competitionId: 96,
+          competitionName: "Enguasados en Nayarit 2026",
+        }),
+      ),
+    ).toBe(false);
+  });
+});

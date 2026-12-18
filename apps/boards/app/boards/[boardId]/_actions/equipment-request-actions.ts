@@ -9,6 +9,7 @@ import {
   HECHO_LIST_TITLE,
   moveBoardCardToList,
 } from "@workspace/db/board-card-move";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { EQUIPMENT_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import {
   EquipmentError,
@@ -188,6 +189,17 @@ export async function saveEquipmentRequestFromCard(
         notes: input.notes,
         submit: input.submit,
       });
+      await recordCardActivity(tx, {
+        cardId: input.cardId,
+        actorId: actor.id,
+        action: "card_updated",
+        details: {
+          tool: "equipment_request",
+          summary: input.submit
+            ? "envió la solicitud de equipo al delegado"
+            : "guardó el borrador de la solicitud de equipo",
+        },
+      });
       if (input.submit) {
         await moveBoardCardToList(tx, {
           boardId: input.boardId,
@@ -227,10 +239,8 @@ export async function saveEquipmentRequestFromCard(
       actorId: actor.id,
     });
 
-    if (input.submit) {
-      await touchBoardUpdatedAt(input.boardId);
-      revalidatePath(`/boards/${input.boardId}`);
-    }
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
 
     return {
       ok: true,

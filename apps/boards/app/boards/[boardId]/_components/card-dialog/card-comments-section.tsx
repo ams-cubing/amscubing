@@ -73,6 +73,9 @@ function activityCopy(
     case "card_created":
       return `${actorName} creó esta tarjeta`;
     case "card_updated": {
+      if (typeof details.summary === "string" && details.summary.trim()) {
+        return `${actorName} ${details.summary.trim()}`;
+      }
       const fields = Array.isArray(details.fields)
         ? details.fields.filter((f): f is string => typeof f === "string")
         : [];

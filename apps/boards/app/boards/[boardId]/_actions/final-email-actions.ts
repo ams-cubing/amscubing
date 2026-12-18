@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { FINAL_EMAIL_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import { CHAMPIONSHIP_FINAL_EMAIL_CARD_TITLE } from "@workspace/db/data/ams-championship-template";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
@@ -442,6 +443,16 @@ export async function saveFinalEmailDraft(
     })
     .where(eq(competitions.id, competition.id));
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "final_email",
+      summary: "guardó el borrador del correo final",
+    },
+  });
+
   await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return { ok: true, message: "Borrador guardado" };
@@ -661,6 +672,16 @@ export async function sendFinalEmail(
     })
     .where(eq(competitions.id, competition.id));
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "final_email",
+      summary: `envió el correo final a ${sent.sent} competidores`,
+    },
+  });
+
   await autoMoveCardToHecho({
     boardId: input.boardId,
     cardId: input.cardId,
@@ -830,6 +851,16 @@ export async function markFinalEmailSentManually(
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, competition.id));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "final_email",
+      summary: `marcó el correo final como enviado manualmente (${loaded.recipients.length} destinatarios)`,
+    },
+  });
 
   log.info("boards.final_email_marked_manual", {
     competitionId: competition.id,

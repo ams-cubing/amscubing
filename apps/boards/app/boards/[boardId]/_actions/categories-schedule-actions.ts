@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import {
   serializeScaleTiers,
   type AmsCompetitionTierStored,
@@ -228,6 +229,16 @@ export async function saveCategoriesScheduleFromCard(input: {
       stationCount: parsed.data.stationCount,
       zoneCount: parsed.data.zoneCount,
       eventsPlan: parsed.data.eventsPlan,
+    });
+
+    await recordCardActivity(db, {
+      cardId: parsed.data.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "categories_schedule",
+        summary: `guardó el formato de competencia (${parsed.data.eventsPlan.length} categorías)`,
+      },
     });
 
     if (

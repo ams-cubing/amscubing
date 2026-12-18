@@ -9,10 +9,13 @@ import {
   HECHO_LIST_TITLE,
   moveBoardCardToList,
 } from "@workspace/db/board-card-move";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import {
+  applyRemanenteToBudget,
   BudgetError,
   ensureCompetitionBudget,
   registerBudgetEquipmentPurchase,
+  removeBudgetRemanenteLine,
   removeCompetitionSponsor,
   setBudgetPayingCompetitorCount,
   setBudgetUsesStripe,
@@ -24,6 +27,10 @@ import {
   upsertCompetitionSponsor,
   type CompetitionBudgetSheet,
 } from "@workspace/db/budget";
+import {
+  getAvailableRemanentesForCompetition,
+  type AvailableRemanenteOption,
+} from "@workspace/db/capital";
 import {
   listEquipmentGuardians,
   listEquipmentTypes,
@@ -143,6 +150,7 @@ const lineCategory = z.enum([
   "comision_stripe",
   "inscripciones",
   "patrocinio_efectivo",
+  "remanente",
   "otros",
 ]);
 
@@ -211,6 +219,17 @@ export async function saveBudgetPlanFromCard(
         expectedCompetitorCount: input.expectedCompetitorCount,
         lines: input.lines,
       });
+      await recordCardActivity(tx, {
+        cardId: input.cardId,
+        actorId: actor.id,
+        action: "card_updated",
+        details: {
+          tool: "budget",
+          summary: input.submit
+            ? "envió el presupuesto al delegado"
+            : "guardó el presupuesto",
+        },
+      });
       if (input.submit) {
         sheet = await submitBudgetStage(tx, {
           competitionId,
@@ -241,10 +260,8 @@ export async function saveBudgetPlanFromCard(
       }
       return sheet;
     });
-    if (input.submit) {
-      await touchBoardUpdatedAt(input.boardId);
-      revalidatePath(`/boards/${input.boardId}`);
-    }
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     return {
       ok: true,
       message: input.submit
@@ -388,6 +405,19 @@ export async function saveBudgetActualsFromCard(
         lines: input.lines,
         newLines: input.newLines,
       });
+      await recordCardActivity(tx, {
+        cardId: input.cardId,
+        actorId: actor.id,
+        action: "card_updated",
+        details: {
+          tool: "budget",
+          summary: input.submit
+            ? input.stage === "mid"
+              ? "envió el primer avance de costos al delegado"
+              : "envió el informe final de costos al delegado"
+            : "guardó los costos reales",
+        },
+      });
       if (input.submit) {
         sheet = await submitBudgetStage(tx, {
           competitionId,
@@ -421,10 +451,8 @@ export async function saveBudgetActualsFromCard(
       }
       return sheet;
     });
-    if (input.submit) {
-      await touchBoardUpdatedAt(input.boardId);
-      revalidatePath(`/boards/${input.boardId}`);
-    }
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     return {
       ok: true,
       message: input.submit
@@ -567,6 +595,19 @@ export async function setBudgetUsesStripeFromCard(
       };
     }
     await setBudgetUsesStripe(db, competitionId, input.usesStripe);
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary: input.usesStripe
+          ? "incluyó la comisión de Stripe en el presupuesto"
+          : "quitó la comisión de Stripe del presupuesto",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     const data = await ensureCompetitionBudget(db, competitionId);
     return {
       ok: true,
@@ -683,6 +724,19 @@ export async function registerBudgetEquipmentFromCard(
       }),
     );
     const { createdSkus, ...data } = result;
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: delegate.session.user.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary: createdSkus.length
+          ? `registró compra de equipo (${createdSkus.length} SKU)`
+          : "registró compra de equipo en inventario y presupuesto",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     log.info("boards.budget.equipment_registered", {
       competitionId,
       acquisitionLineCount: 1,
@@ -753,6 +807,17 @@ export async function setBudgetWaiveDuesFromCard(
       waiveWcaDues: input.waiveWcaDues,
       waiveAmsDues: input.waiveAmsDues,
     });
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: delegate.session.user.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary: "actualizó la condonación de cuotas",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     const data = await ensureCompetitionBudget(db, competitionId);
     return {
       ok: true,
@@ -822,6 +887,20 @@ export async function setBudgetWcaDuesOverrideFromCard(
       competitionId,
       input.wcaDuesOverrideActualCents,
     );
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: delegate.session.user.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary:
+          input.wcaDuesOverrideActualCents == null
+            ? "restauró la estimación de cuota WCA"
+            : "actualizó la cuota WCA real",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     const data = await ensureCompetitionBudget(db, competitionId);
     return {
       ok: true,
@@ -894,6 +973,17 @@ export async function saveSponsorFromCard(
       logoUrl: input.logoUrl,
       actorUserId: actor.id,
     });
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "sponsors",
+        summary: input.sponsorId
+          ? `actualizó al patrocinador ${input.name.trim()}`
+          : `agregó al patrocinador ${input.name.trim()}`,
+      },
+    });
     if (data.sponsors.length > 0) {
       await autoMoveCardToHecho({
         boardId: input.boardId,
@@ -901,9 +991,9 @@ export async function saveSponsorFromCard(
         actor: { id: actor.id, name: actor.name },
         notifyReview: true,
       });
-      await touchBoardUpdatedAt(input.boardId);
-      revalidatePath(`/boards/${input.boardId}`);
     }
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     return {
       ok: true,
       message: input.sponsorId ? "Patrocinador actualizado" : "Patrocinador agregado",
@@ -958,6 +1048,17 @@ export async function removeSponsorFromCard(
       competitionId,
       sponsorId: input.sponsorId,
     });
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "sponsors",
+        summary: "eliminó un patrocinador",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
     return { ok: true, message: "Patrocinador eliminado", data };
   } catch (error) {
     if (error instanceof BudgetError) {
@@ -965,5 +1066,148 @@ export async function removeSponsorFromCard(
     }
     log.error("boards.budget.sponsor_remove_failed", { error, competitionId });
     return { ok: false, message: "No se pudo eliminar el patrocinador" };
+  }
+}
+
+export async function loadAvailableRemanentesForCard(input: {
+  boardId: number;
+  cardId: number;
+}): Promise<
+  | { ok: true; options: AvailableRemanenteOption[] }
+  | { ok: false; message: string }
+> {
+  const session = await requireSessionOrUnauthorized();
+  if (!(await canAccessBoard(session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  if (!(await boardHasToolsBeta(input.boardId))) {
+    return { ok: false, message: BOARDS_TOOLS_DENIED_MESSAGE };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["plan", "mid", "final"],
+  );
+  if (!competitionId) return { ok: true, options: [] };
+  const options = await getAvailableRemanentesForCompetition(db, competitionId);
+  return { ok: true, options };
+}
+
+const applyRemanenteSchema = cardSchema.extend({
+  sourceSettlementId: z.number().int().positive(),
+  amountCents: z.number().int().positive().max(50_000_000_00),
+});
+
+export async function applyRemanenteFromCard(
+  raw: z.infer<typeof applyRemanenteSchema>,
+): Promise<BudgetCardResult> {
+  const session = await requireSessionOrUnauthorized();
+  const parsed = applyRemanenteSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Revisa el monto del remanente" };
+  }
+  const input = parsed.data;
+  if (!(await canAccessBoard(session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  if (!(await boardHasToolsBeta(input.boardId))) {
+    return { ok: false, message: BOARDS_TOOLS_DENIED_MESSAGE };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["plan", "mid", "final"],
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    const data = await applyRemanenteToBudget(db, {
+      competitionId,
+      sourceSettlementId: input.sourceSettlementId,
+      amountCents: input.amountCents,
+    });
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: session.user.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary: "aplicó un remanente disponible al presupuesto",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.remanente_apply_failed", { error, competitionId });
+    return { ok: false, message: "No se pudo aplicar el remanente" };
+  }
+}
+
+const removeRemanenteSchema = cardSchema.extend({
+  lineId: z.number().int().positive(),
+});
+
+export async function removeRemanenteFromCard(
+  raw: z.infer<typeof removeRemanenteSchema>,
+): Promise<BudgetCardResult> {
+  const session = await requireSessionOrUnauthorized();
+  const parsed = removeRemanenteSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Línea inválida" };
+  }
+  const input = parsed.data;
+  if (!(await canAccessBoard(session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  if (!(await boardHasToolsBeta(input.boardId))) {
+    return { ok: false, message: BOARDS_TOOLS_DENIED_MESSAGE };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["plan", "mid", "final"],
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    const data = await removeBudgetRemanenteLine(db, {
+      competitionId,
+      lineId: input.lineId,
+    });
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: session.user.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary: "quitó un remanente del presupuesto",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.remanente_remove_failed", {
+      error,
+      competitionId,
+    });
+    return { ok: false, message: "No se pudo quitar el remanente" };
   }
 }
