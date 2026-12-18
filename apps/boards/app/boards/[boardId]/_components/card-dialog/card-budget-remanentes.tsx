@@ -119,7 +119,7 @@ export function CardBudgetRemanentes({
     <div className="border-border bg-muted/30 space-y-2.5 rounded-lg border p-3">
       <div>
         <p className="text-xs font-semibold">
-          Remanentes disponibles de organizadores
+          Remanentes disponibles del organizador principal
         </p>
         <p className="text-muted-foreground text-xs">
           Puedes incluir remanentes vigentes de competencias anteriores como

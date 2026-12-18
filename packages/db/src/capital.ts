@@ -304,6 +304,33 @@ export type SettlementMutationInput = {
   notes?: string | null;
 };
 
+async function resolveLeadOrganizerForCompetition(
+  dbx: DbOrTx,
+  competitionId: number | null,
+): Promise<{
+  userId: string;
+  name: string;
+  wcaId: string | null;
+} | null> {
+  if (!competitionId) return null;
+  const [lead] = await dbx
+    .select({
+      userId: competitionOrganizers.organizerUserId,
+      name: user.name,
+      wcaId: user.wcaId,
+    })
+    .from(competitionOrganizers)
+    .innerJoin(user, eq(user.id, competitionOrganizers.organizerUserId))
+    .where(
+      and(
+        eq(competitionOrganizers.competitionId, competitionId),
+        eq(competitionOrganizers.isPrimary, true),
+      ),
+    )
+    .limit(1);
+  return lead ?? null;
+}
+
 async function resolveResponsibleUserId(
   dbx: DbOrTx,
   explicitUserId: string | null | undefined,
@@ -357,10 +384,15 @@ export async function createSettlement(
     competitionId,
     input.budgetId,
   );
-  const responsibleWcaId = input.responsibleWcaId?.trim().toUpperCase() || null;
+  const lead = await resolveLeadOrganizerForCompetition(dbx, competitionId);
+  const responsibleName = input.responsibleName?.trim() || lead?.name || null;
+  const responsibleWcaId =
+    input.responsibleWcaId?.trim().toUpperCase() ||
+    lead?.wcaId?.trim().toUpperCase() ||
+    null;
   const responsibleUserId = await resolveResponsibleUserId(
     dbx,
-    input.responsibleUserId,
+    input.responsibleUserId ?? (!input.responsibleWcaId ? lead?.userId : null),
     responsibleWcaId,
   );
 
@@ -372,7 +404,7 @@ export async function createSettlement(
       budgetId,
       competitionName,
       stateName: input.stateName?.trim() || null,
-      responsibleName: input.responsibleName?.trim() || null,
+      responsibleName,
       responsibleWcaId,
       responsibleUserId,
       status,
@@ -584,7 +616,12 @@ export async function getAvailableRemanentesForCompetition(
     })
     .from(competitionOrganizers)
     .innerJoin(user, eq(user.id, competitionOrganizers.organizerUserId))
-    .where(eq(competitionOrganizers.competitionId, competitionId));
+    .where(
+      and(
+        eq(competitionOrganizers.competitionId, competitionId),
+        eq(competitionOrganizers.isPrimary, true),
+      ),
+    );
 
   if (organizers.length === 0) return [];
 

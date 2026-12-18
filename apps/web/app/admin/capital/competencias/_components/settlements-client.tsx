@@ -55,6 +55,8 @@ export function SettlementsClient({
   const [editing, setEditing] = useState<SettlementListRow | null>(null);
   const [selectedCompId, setSelectedCompId] = useState<string>("");
   const [compName, setCompName] = useState<string>("");
+  const [respName, setRespName] = useState<string>("");
+  const [respWcaId, setRespWcaId] = useState<string>("");
 
   const years = useMemo(() => {
     const set = new Set<string>();
@@ -101,6 +103,8 @@ export function SettlementsClient({
     setEditing(null);
     setSelectedCompId("");
     setCompName("");
+    setRespName("");
+    setRespWcaId("");
     setDialogOpen(true);
   }
 
@@ -108,6 +112,8 @@ export function SettlementsClient({
     setEditing(row);
     setSelectedCompId(row.competitionId ? String(row.competitionId) : "");
     setCompName(row.competitionName);
+    setRespName(row.responsibleName ?? "");
+    setRespWcaId(row.responsibleWcaId ?? "");
     setDialogOpen(true);
   }
 
@@ -337,7 +343,15 @@ export function SettlementsClient({
                     const found = competitions.find(
                       (c) => String(c.id) === val,
                     );
-                    if (found && !compName) setCompName(found.name);
+                    if (found) {
+                      if (!compName) setCompName(found.name);
+                      if (!respName && found.leadOrganizerName) {
+                        setRespName(found.leadOrganizerName);
+                      }
+                      if (!respWcaId && found.leadOrganizerWcaId) {
+                        setRespWcaId(found.leadOrganizerWcaId);
+                      }
+                    }
                   }}
                   className="h-9 w-full rounded-md border border-black/15 bg-white px-2.5 text-sm"
                 >
@@ -412,11 +426,12 @@ export function SettlementsClient({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="s-resp-name">Responsable</Label>
+                <Label htmlFor="s-resp-name">Responsable (org. principal)</Label>
                 <Input
                   id="s-resp-name"
                   name="responsibleName"
-                  defaultValue={editing?.responsibleName ?? ""}
+                  value={respName}
+                  onChange={(e) => setRespName(e.target.value)}
                 />
               </div>
 
@@ -425,7 +440,8 @@ export function SettlementsClient({
                 <Input
                   id="s-resp-wca"
                   name="responsibleWcaId"
-                  defaultValue={editing?.responsibleWcaId ?? ""}
+                  value={respWcaId}
+                  onChange={(e) => setRespWcaId(e.target.value)}
                 />
               </div>
             </div>
