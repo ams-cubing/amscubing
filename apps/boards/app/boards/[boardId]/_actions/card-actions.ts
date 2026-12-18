@@ -35,7 +35,10 @@ import {
   maybeNotifyReadinessSuggestion,
   notifyHechoReview,
 } from "@/lib/board-notifications";
-import { sendBoardNotificationEmail } from "@/lib/board-emails";
+import {
+  resolveBoardCompetitionLabel,
+  sendBoardNotificationEmail,
+} from "@/lib/board-emails";
 import { getBoardsUrl, getCalendarUrl } from "@/lib/urls";
 import { createCardSchema } from "@/app/_lib/validations";
 
@@ -226,6 +229,7 @@ export async function toggleCardMemberAction(input: {
   if (input.checked) {
     await assertUserAssignableToBoard(input.boardId, input.userId);
     let assignedCardTitle: string | undefined;
+    let competitionName: string | null = null;
     let didAssign = false;
 
     await db.transaction(async (tx) => {
@@ -245,8 +249,14 @@ export async function toggleCardMemberAction(input: {
       const board = await tx.query.boards.findFirst({
         where: eq(boards.id, input.boardId),
         columns: { name: true },
+        with: {
+          competition: {
+            columns: { name: true, city: true },
+          },
+        },
       });
       assignedCardTitle = card?.title;
+      competitionName = resolveBoardCompetitionLabel(board);
 
       const assignee = await tx.query.user.findFirst({
         where: eq(user.id, input.userId),
@@ -298,15 +308,20 @@ export async function toggleCardMemberAction(input: {
       if (assignee?.email && assignee.name) {
         const cardTitle = assignedCardTitle?.trim() || "una tarjeta";
         const boardHref = `${getBoardsUrl().replace(/\/$/, "")}/boards/${input.boardId}?card=${input.cardId}`;
+        const assignTitle = `Te asignaron a «${cardTitle}»`;
+        const assignSubject = competitionName
+          ? `${assignTitle} — ${competitionName}`
+          : assignTitle;
         try {
           await sendBoardNotificationEmail({
             to: assignee.email,
             recipientName: assignee.name,
-            subject: `Te asignaron a «${cardTitle}»`,
-            title: `Te asignaron a «${cardTitle}»`,
+            subject: assignSubject,
+            title: assignTitle,
             bodyHtml: `<p>${actor.name ?? "Alguien"} te asignó a esta tarjeta.</p>`,
             ctaLabel: "Ver tarjeta",
             ctaHref: boardHref,
+            competitionName,
           });
         } catch (err) {
           log.error("boards.card_assignment_email_failed", { error: err });

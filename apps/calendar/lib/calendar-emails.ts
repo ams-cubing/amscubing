@@ -13,6 +13,7 @@ import {
   delegateAssignedSubject,
   delegateRemovedEmail,
   delegateRemovedSubject,
+  formatUltimatumSubject,
   isDeliverableEmail,
   organizerAssignedEmail,
   organizerAssignedSubject,
@@ -20,7 +21,6 @@ import {
   organizerRemovedSubject,
   sendEmail,
   ultimatumEmail,
-  ultimatumSubject,
 } from "@workspace/email";
 
 import { getCalendarUrl } from "@/lib/urls";
@@ -89,15 +89,17 @@ export async function sendUltimatumEmail(input: {
   to: string;
   deadline: Date;
   message?: string;
+  competitionName?: string | null;
 }) {
   if (!isDeliverableEmail(input.to)) return;
 
   await sendEmail({
     to: input.to,
-    subject: ultimatumSubject,
+    subject: formatUltimatumSubject(input.competitionName),
     html: ultimatumEmail({
       deadline: input.deadline,
       message: input.message,
+      competitionName: input.competitionName,
     }),
   });
 }
