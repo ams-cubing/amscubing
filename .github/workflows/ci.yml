@@ -85,11 +85,18 @@ jobs:
   migrate:
     name: Apply Drizzle migrations
     needs: quality
-    if: github.event_name == 'push'
+    # PRs into main migrate production before merge, so Vercel never deploys
+    # code ahead of its schema. Migrations must stay compatible with the code
+    # currently in production.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
-      group: migrate-${{ github.ref }}
+      group: migrate-${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && 'production' || github.ref }}
       cancel-in-progress: false
 
     steps:
@@ -110,10 +117,11 @@ jobs:
 
       - name: Run migrations
         env:
-          DATABASE_URL: ${{ github.ref == 'refs/heads/main' && secrets.DATABASE_URL_PRODUCTION || secrets.DATABASE_URL_STAGING }}
+          DATABASE_URL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && secrets.DATABASE_URL_PRODUCTION || secrets.DATABASE_URL_STAGING }}
         run: pnpm db:migrate
 
       - name: Sync AMS board template
+        if: github.event_name == 'push'
         env:
           DATABASE_URL: ${{ github.ref == 'refs/heads/main' && secrets.DATABASE_URL_PRODUCTION || secrets.DATABASE_URL_STAGING }}
         run: pnpm db:sync-template
