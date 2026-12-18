@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addOneYearIso,
   computeCapitalSummary,
   computeExpiredRemanenteKeys,
+  resolveRemanenteExpiresOn,
   settlementGroupKey,
 } from "./capital-labels";
 
@@ -123,5 +125,47 @@ describe("computeExpiredRemanenteKeys", () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("addOneYearIso & resolveRemanenteExpiresOn", () => {
+  it("adds one calendar year and clamps Feb 29 to Feb 28 in non-leap years", () => {
+    expect(addOneYearIso("2025-04-26")).toBe("2026-04-26");
+    expect(addOneYearIso("2024-02-29")).toBe("2025-02-28");
+    expect(addOneYearIso("2023-02-28")).toBe("2024-02-28");
+  });
+
+  it("prefers explicit expiry, then competition end date + 1y, then settlement date + 1y", () => {
+    expect(
+      resolveRemanenteExpiresOn({
+        remanenteExpiresOn: "2027-01-15",
+        competitionEndDate: "2025-06-01",
+        settlementDate: "2025-06-05",
+      }),
+    ).toBe("2027-01-15");
+
+    expect(
+      resolveRemanenteExpiresOn({
+        remanenteExpiresOn: null,
+        competitionEndDate: "2025-06-01",
+        settlementDate: "2025-06-05",
+      }),
+    ).toBe("2026-06-01");
+
+    expect(
+      resolveRemanenteExpiresOn({
+        remanenteExpiresOn: null,
+        competitionEndDate: null,
+        settlementDate: "2025-06-05",
+      }),
+    ).toBe("2026-06-05");
+
+    expect(
+      resolveRemanenteExpiresOn({
+        remanenteExpiresOn: null,
+        competitionEndDate: null,
+        settlementDate: null,
+      }),
+    ).toBeNull();
   });
 });

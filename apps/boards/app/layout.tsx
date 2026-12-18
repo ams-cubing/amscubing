@@ -9,7 +9,7 @@ import "@workspace/ui/globals.css";
 
 import { AmsAppNav } from "@workspace/ui/components/ams-app-nav";
 import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
-import { getBlogUrl, getCoursesUrl } from "@workspace/auth/urls";
+import { getCoursesUrl } from "@workspace/auth/urls";
 import { getOrganizationAccess } from "@workspace/auth/organization-access";
 import { signOutAction } from "@/app/_actions/auth";
 
@@ -73,7 +73,6 @@ function boardsNavUrls() {
     webUrl: getWebUrl(),
     calendarUrl: getCalendarUrl(),
     boardsUrl: getBoardsUrl(),
-    blogUrl: getBlogUrl(),
     coursesUrl: getCoursesUrl(),
     signInHref: getCrossAppSignInUrl(getBoardsUrl()),
   };

@@ -16,8 +16,6 @@ describe("resolveOrganizationAccess", () => {
     expect(resolveOrganizationAccess({ role: "delegate" })).toEqual({
       isDelegate: true,
       canManageAssociation: true,
-      canManageBlog: true,
-      canManageCourses: true,
     });
   });
 
@@ -25,45 +23,30 @@ describe("resolveOrganizationAccess", () => {
     expect(resolveOrganizationAccess({ role: "user" })).toEqual({
       isDelegate: false,
       canManageAssociation: false,
-      canManageBlog: false,
-      canManageCourses: false,
     });
   });
 
-  it("gives blog editors only the blog tool", () => {
+  it("does not open the panel to blog editors or course instructors", () => {
     expect(
-      resolveOrganizationAccess({ role: "user", blogRole: "editor" }),
-    ).toEqual({
-      isDelegate: false,
-      canManageAssociation: false,
-      canManageBlog: true,
-      canManageCourses: false,
-    });
+      resolveOrganizationAccess({
+        role: "user",
+        blogRole: "editor",
+        courseRole: "instructor",
+      }).canManageAssociation,
+    ).toBe(false);
   });
 
-  it("gives course instructors only the courses tool", () => {
-    expect(
-      resolveOrganizationAccess({ role: "user", courseRole: "instructor" }),
-    ).toEqual({
-      isDelegate: false,
-      canManageAssociation: false,
-      canManageBlog: false,
-      canManageCourses: true,
-    });
-  });
-
-  it("gives permission managers the association tool", () => {
+  it("opens the panel to permission managers", () => {
     expect(
       resolveOrganizationAccess({ role: "user", blogRole: "administrator" }),
-    ).toEqual({
-      isDelegate: false,
-      canManageAssociation: true,
-      canManageBlog: true,
-      canManageCourses: false,
-    });
+    ).toEqual({ isDelegate: false, canManageAssociation: true });
+    expect(
+      resolveOrganizationAccess({ role: "user", courseRole: "developer" })
+        .canManageAssociation,
+    ).toBe(true);
   });
 
-  it("does not treat editor-role users as association managers", () => {
+  it("does not treat editor-role users as panel managers", () => {
     expect(
       resolveOrganizationAccess({ role: "editor" }).canManageAssociation,
     ).toBe(false);
@@ -72,9 +55,8 @@ describe("resolveOrganizationAccess", () => {
 
 describe("getOrganizationAccess", () => {
   it("returns no access for anonymous users", async () => {
-    await expect(getOrganizationAccess(null)).resolves.toMatchObject({
-      canManageBlog: false,
-      canManageCourses: false,
+    await expect(getOrganizationAccess(null)).resolves.toEqual({
+      isDelegate: false,
       canManageAssociation: false,
     });
   });
