@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { INCIDENT_ATTEMPTS } from "@workspace/db/competition-incident-labels";
 import {
   addCompetitionIncident,
@@ -275,6 +276,18 @@ export async function saveIncidentFromCard(
     throw error;
   }
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "incidents",
+      summary: input.incidentId
+        ? `actualizó la incidencia de ${input.competitorName.trim()}`
+        : `registró una incidencia de ${input.competitorName.trim()}`,
+    },
+  });
+
   log.info(
     input.incidentId ? "boards.incident.updated" : "boards.incident.added",
     {
@@ -284,6 +297,9 @@ export async function saveIncidentFromCard(
       actorId: actor.id,
     },
   );
+
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
 
   return {
     ok: true,
@@ -318,12 +334,25 @@ export async function removeIncidentFromCard(
     throw error;
   }
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "incidents",
+      summary: "eliminó una incidencia",
+    },
+  });
+
   log.info("boards.incident.removed", {
     boardId: input.boardId,
     competitionId,
     incidentId: input.incidentId,
     actorId: actor.id,
   });
+
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
 
   return {
     ok: true,
@@ -356,6 +385,18 @@ export async function saveIncidentsSheetUrl(
     .update(competitions)
     .set({ incidentsSheetUrl: input.url, updatedAt: new Date() })
     .where(eq(competitions.id, competitionId));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "incidents",
+      summary: input.url
+        ? "guardó el enlace de la hoja de incidencias"
+        : "eliminó el enlace de la hoja de incidencias",
+    },
+  });
 
   log.info("boards.incident.sheet_url_saved", {
     boardId: input.boardId,

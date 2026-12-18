@@ -8,8 +8,15 @@ import {
   APPROVED_LIST_TITLE,
   moveCompetitionCardToList,
 } from "@workspace/db/board-card-move";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { SOCIAL_PUBLISH_CARD_TITLE } from "@workspace/db/data/ams-board-template";
-import { boards, cardAttachments, competitions } from "@workspace/db/schema";
+import {
+  boardLists,
+  boards,
+  cardAttachments,
+  cards,
+  competitions,
+} from "@workspace/db/schema";
 import {
   completeCompetitionInstagramPublish,
   markCompetitionSocialPublishedManually,
@@ -40,6 +47,28 @@ export type SaveCompetitionSocialFieldsResult =
   | { ok: true; message: string }
   | { ok: false; message: string };
 
+async function recordSocialCardActivity(
+  boardId: number,
+  actorId: string,
+  summary: string,
+) {
+  const boardCards = await db
+    .select({ id: cards.id, title: cards.title })
+    .from(cards)
+    .innerJoin(boardLists, eq(cards.listId, boardLists.id))
+    .where(eq(boardLists.boardId, boardId));
+  const match = boardCards.find(
+    (card) => card.title.trim() === SOCIAL_PUBLISH_CARD_TITLE,
+  );
+  if (!match) return;
+  await recordCardActivity(db, {
+    cardId: match.id,
+    actorId,
+    action: "card_updated",
+    details: { tool: "social_publish", summary },
+  });
+}
+
 export async function saveCompetitionSocialFields(input: {
   boardId: number;
   cardId: number;
@@ -47,7 +76,7 @@ export async function saveCompetitionSocialFields(input: {
   tags: string;
   flyerUrl: string | null;
 }): Promise<SaveCompetitionSocialFieldsResult> {
-  await requireBoardAccess(input.boardId);
+  const actor = await requireBoardAccess(input.boardId);
   await assertCardOnBoard(input.boardId, input.cardId);
 
   const board = await db.query.boards.findFirst({
@@ -97,6 +126,16 @@ export async function saveCompetitionSocialFields(input: {
     }
   }
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "social_publish",
+      summary: "guardó los datos de publicación en redes",
+    },
+  });
+
   await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return { ok: true, message: "Datos de publicación guardados" };
@@ -142,6 +181,11 @@ export async function retryBoardCompetitionSocialPublish(
 
   const result = await retryCompetitionSocialPublish(gate.competitionId);
   if (result.ok) {
+    await recordSocialCardActivity(
+      boardId,
+      gate.actorId,
+      "publicó el anuncio en redes",
+    );
     await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
     await revalidateBoardSocial(boardId);
   }
@@ -158,6 +202,11 @@ export async function completeBoardCompetitionInstagramPublish(
 
   const result = await completeCompetitionInstagramPublish(gate.competitionId);
   if (result.ok) {
+    await recordSocialCardActivity(
+      boardId,
+      gate.actorId,
+      "completó la publicación en Instagram",
+    );
     await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
     await revalidateBoardSocial(boardId);
   }
@@ -176,6 +225,11 @@ export async function markBoardCompetitionSocialManual(
     gate.competitionId,
   );
   if (result.ok) {
+    await recordSocialCardActivity(
+      boardId,
+      gate.actorId,
+      "marcó la publicación en redes como hecha manualmente",
+    );
     await moveSocialCardToAprobado(gate.competitionId, gate.actorId);
     await revalidateBoardSocial(boardId);
   }

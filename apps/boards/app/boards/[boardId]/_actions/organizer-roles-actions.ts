@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { ORGANIZER_DUTIES_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import {
   listCompetitionOrganizerRoles,
@@ -124,6 +125,15 @@ export async function saveOrganizerRolesFromCard(
       competitionId,
       input.roles,
     );
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "organizer_roles",
+        summary: "actualizó los roles de organizadores",
+      },
+    });
     log.info("boards.organizer_roles_saved", {
       boardId: input.boardId,
       competitionId,

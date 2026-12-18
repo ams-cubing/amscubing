@@ -52,6 +52,9 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
                 <Link href={"/admin/equipo" as Route} className={TAB_CLASS}>
                   Equipo
                 </Link>
+                <Link href={"/admin/capital" as Route} className={TAB_CLASS}>
+                  Capital
+                </Link>
                 <Link
                   href={"/admin/varias-competencias" as Route}
                   className={TAB_CLASS}

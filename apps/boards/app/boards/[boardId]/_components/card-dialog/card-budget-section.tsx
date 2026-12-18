@@ -51,6 +51,7 @@ import {
 } from "../../_actions/budget-actions";
 import type { BudgetCardMode } from "../../_lib/budget-cards";
 import type { BoardDetail } from "../../_lib/types";
+import { CardBudgetRemanentes } from "./card-budget-remanentes";
 import { CardFallbackLinks } from "./card-fallback-links";
 import { MoneyInput } from "./money-input";
 
@@ -750,6 +751,14 @@ export function CardBudgetSection({
           />
         ) : null}
       </div>
+
+      <CardBudgetRemanentes
+        boardId={board.id}
+        cardId={cardId}
+        sheet={data}
+        editable={editRowShown && data.budget.status !== "closed"}
+        onSheetUpdated={apply}
+      />
 
       {mode === "plan" ? (
         <div className="space-y-3">

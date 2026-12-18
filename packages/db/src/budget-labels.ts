@@ -45,6 +45,7 @@ export const BUDGET_LINE_CATEGORY_LABELS: Record<BudgetLineCategory, string> = {
   comision_stripe: "Comisión Stripe (3.6% + $3)",
   inscripciones: "Inscripciones",
   patrocinio_efectivo: "Patrocinio en efectivo",
+  remanente: "Remanente de competencia anterior",
   otros: "Otros",
 };
 

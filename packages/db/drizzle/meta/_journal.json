@@ -554,6 +554,13 @@
       "when": 1797609422513,
       "tag": "0078_premium_patch",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797616093509,
+      "tag": "0079_ams_capital",
+      "breakpoints": true
     }
   ]
 }

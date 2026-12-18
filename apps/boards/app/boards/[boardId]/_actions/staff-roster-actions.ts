@@ -1,9 +1,11 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import {
   addCompetitionStaff,
   CompetitionStaffError,
@@ -211,6 +213,18 @@ export async function saveStaffMemberFromCard(
     throw error;
   }
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "staff_roster",
+      summary: input.memberId
+        ? `actualizó a ${input.name.trim()} en la lista de staff`
+        : `agregó a ${input.name.trim()} a la lista de staff`,
+    },
+  });
+
   log.info(
     input.memberId
       ? "boards.staff_roster.updated"
@@ -232,6 +246,7 @@ export async function saveStaffMemberFromCard(
     members: data.members,
   });
   await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
 
   return {
     ok: true,
@@ -264,6 +279,16 @@ export async function removeStaffMemberFromCard(
     throw error;
   }
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "staff_roster",
+      summary: "quitó a una persona de la lista de staff",
+    },
+  });
+
   log.info("boards.staff_roster.removed", {
     boardId: input.boardId,
     competitionId,
@@ -280,6 +305,7 @@ export async function removeStaffMemberFromCard(
     members: data.members,
   });
   await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
 
   return {
     ok: true,

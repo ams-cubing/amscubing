@@ -10,6 +10,7 @@ import {
   HECHO_LIST_TITLE,
   moveBoardCardToList,
 } from "@workspace/db/board-card-move";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import { INFORMATIVE_EMAIL_CARD_TITLE } from "@workspace/db/data/ams-board-template";
 import { CHAMPIONSHIP_INFORMATIVE_EMAIL_CARD_TITLE } from "@workspace/db/data/ams-championship-template";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
@@ -522,6 +523,16 @@ export async function saveInformativeEmailDraft(
     })
     .where(eq(competitions.id, competition.id));
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "informative_email",
+      summary: "guardó el borrador del correo informativo",
+    },
+  });
+
   await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return { ok: true, message: "Borrador guardado" };
@@ -801,6 +812,16 @@ export async function sendInformativeEmail(
     })
     .where(eq(competitions.id, competition.id));
 
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "informative_email",
+      summary: `envió el correo informativo a ${sent.sent} competidores`,
+    },
+  });
+
   // El delegado aprobó y envió: la tarjeta queda terminada (Aprobado).
   const moved = await moveBoardCardToList(db, {
     boardId: input.boardId,
@@ -910,6 +931,16 @@ export async function markInformativeEmailSentManually(
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, competition.id));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "informative_email",
+      summary: `marcó el correo informativo como enviado manualmente (${loaded.recipients.length} destinatarios)`,
+    },
+  });
 
   log.info("boards.informative_email_marked_manual", {
     competitionId: competition.id,

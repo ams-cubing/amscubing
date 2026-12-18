@@ -45,7 +45,9 @@
     "./organizer-duties-checklist": "./src/organizer-duties-checklist.ts",
     "./organizer-roles": "./src/organizer-roles.ts",
     "./forms": "./src/forms.ts",
-    "./delegates-board": "./src/delegates-board.ts"
+    "./delegates-board": "./src/delegates-board.ts",
+    "./capital": "./src/capital.ts",
+    "./capital-labels": "./src/capital-labels.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
@@ -55,6 +57,7 @@
     "db:sync-template": "tsx src/sync-template.ts",
     "analyze:horario": "tsx src/analyze-horario.ts",
     "db:import-equipment": "tsx src/import-equipment.ts",
+    "db:import-capital": "tsx src/import-capital.ts",
     "db:import-mx": "tsx src/import-mx-competitions.ts",
     "db:import-trello": "tsx src/import-trello-board.ts",
     "db:backfill-board-member-organizers": "tsx src/backfill-board-member-organizers.ts",

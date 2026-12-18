@@ -1,0 +1,750 @@
+import { and, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+
+import type { db as rootDb } from "./index";
+import {
+  computeCapitalSummary,
+  computeExpiredRemanenteKeys,
+  getMexicoTodayIso,
+  settlementGroupKey,
+  type AmsSettlementStatus,
+  type CapitalSummary,
+} from "./capital-labels";
+import { user } from "./schema/auth";
+import {
+  competitionBudgetLines,
+  competitionBudgets,
+} from "./schema/budget";
+import {
+  amsCompetitionSettlements,
+  amsExpenses,
+} from "./schema/capital";
+import { competitionOrganizers, competitions } from "./schema/competitions";
+import { equipmentAcquisitions } from "./schema/equipment";
+
+type DbOrTx = Pick<typeof rootDb, "select" | "insert" | "update" | "delete">;
+
+export class CapitalError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CapitalError";
+  }
+}
+
+export type SettlementListRow = {
+  id: number;
+  date: string | null;
+  competitionId: number | null;
+  linkedCompetitionName: string | null;
+  budgetId: number | null;
+  budgetStatus: string | null;
+  competitionName: string;
+  stateName: string | null;
+  responsibleName: string | null;
+  responsibleWcaId: string | null;
+  responsibleUserId: string | null;
+  status: AmsSettlementStatus;
+  totalCents: number | null;
+  delegateExpensesCents: number | null;
+  wcaDuesCents: number | null;
+  amsReserveCents: number | null;
+  otherExpensesCents: number | null;
+  remanenteCents: number | null;
+  remanenteExpiresOn: string | null;
+  holderUserId: string | null;
+  holderName: string | null;
+  holderWcaId: string | null;
+  notes: string | null;
+  isExpiredRemanente: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type ExpenseListRow = {
+  id: number;
+  date: string | null;
+  concept: string;
+  amountCents: number;
+  holderUserId: string | null;
+  holderName: string | null;
+  holderWcaId: string | null;
+  receiptLabel: string | null;
+  receiptUrl: string | null;
+  notes: string | null;
+  equipmentAcquisitionId: number | null;
+  acquisitionDescription: string | null;
+  acquisitionDate: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type AvailableRemanenteOption = {
+  sourceSettlementId: number;
+  competitionId: number | null;
+  competitionName: string;
+  responsibleName: string | null;
+  responsibleWcaId: string | null;
+  holderUserId: string | null;
+  holderName: string | null;
+  netRemanenteCents: number;
+  committedInOtherBudgetsCents: number;
+  availableCents: number;
+  remanenteExpiresOn: string | null;
+};
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function assertIsoDateOrNull(
+  value: string | null | undefined,
+  label: string,
+): string | null {
+  const trimmed = value?.trim() || "";
+  if (!trimmed) return null;
+  if (!ISO_DATE_RE.test(trimmed)) {
+    throw new CapitalError(`${label} inválida (usa AAAA-MM-DD)`);
+  }
+  return trimmed;
+}
+
+function assertIntOrNull(
+  value: number | null | undefined,
+  label: string,
+): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isInteger(value)) {
+    throw new CapitalError(`${label} debe ser un monto entero en centavos`);
+  }
+  return value;
+}
+
+export async function listSettlements(
+  dbx: DbOrTx,
+): Promise<SettlementListRow[]> {
+  const rows = await dbx
+    .select({
+      id: amsCompetitionSettlements.id,
+      date: amsCompetitionSettlements.date,
+      competitionId: amsCompetitionSettlements.competitionId,
+      linkedCompetitionName: competitions.name,
+      budgetId: amsCompetitionSettlements.budgetId,
+      budgetStatus: competitionBudgets.status,
+      competitionName: amsCompetitionSettlements.competitionName,
+      stateName: amsCompetitionSettlements.stateName,
+      responsibleName: amsCompetitionSettlements.responsibleName,
+      responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
+      responsibleUserId: amsCompetitionSettlements.responsibleUserId,
+      status: amsCompetitionSettlements.status,
+      totalCents: amsCompetitionSettlements.totalCents,
+      delegateExpensesCents: amsCompetitionSettlements.delegateExpensesCents,
+      wcaDuesCents: amsCompetitionSettlements.wcaDuesCents,
+      amsReserveCents: amsCompetitionSettlements.amsReserveCents,
+      otherExpensesCents: amsCompetitionSettlements.otherExpensesCents,
+      remanenteCents: amsCompetitionSettlements.remanenteCents,
+      remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
+      holderUserId: amsCompetitionSettlements.holderUserId,
+      holderName: user.name,
+      holderWcaId: user.wcaId,
+      notes: amsCompetitionSettlements.notes,
+      createdAt: amsCompetitionSettlements.createdAt,
+      updatedAt: amsCompetitionSettlements.updatedAt,
+    })
+    .from(amsCompetitionSettlements)
+    .leftJoin(
+      competitions,
+      eq(competitions.id, amsCompetitionSettlements.competitionId),
+    )
+    .leftJoin(
+      competitionBudgets,
+      eq(competitionBudgets.id, amsCompetitionSettlements.budgetId),
+    )
+    .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
+    .orderBy(
+      desc(amsCompetitionSettlements.date),
+      desc(amsCompetitionSettlements.id),
+    );
+
+  const expiredKeys = computeExpiredRemanenteKeys(rows);
+
+  return rows.map((row) => ({
+    ...row,
+    isExpiredRemanente:
+      row.status === "settled" &&
+      (row.remanenteCents ?? 0) > 0 &&
+      expiredKeys.has(settlementGroupKey(row)),
+  }));
+}
+
+export async function listExpenses(dbx: DbOrTx): Promise<ExpenseListRow[]> {
+  return dbx
+    .select({
+      id: amsExpenses.id,
+      date: amsExpenses.date,
+      concept: amsExpenses.concept,
+      amountCents: amsExpenses.amountCents,
+      holderUserId: amsExpenses.holderUserId,
+      holderName: user.name,
+      holderWcaId: user.wcaId,
+      receiptLabel: amsExpenses.receiptLabel,
+      receiptUrl: amsExpenses.receiptUrl,
+      notes: amsExpenses.notes,
+      equipmentAcquisitionId: amsExpenses.equipmentAcquisitionId,
+      acquisitionDescription: equipmentAcquisitions.description,
+      acquisitionDate: equipmentAcquisitions.date,
+      createdAt: amsExpenses.createdAt,
+      updatedAt: amsExpenses.updatedAt,
+    })
+    .from(amsExpenses)
+    .leftJoin(user, eq(user.id, amsExpenses.holderUserId))
+    .leftJoin(
+      equipmentAcquisitions,
+      eq(equipmentAcquisitions.id, amsExpenses.equipmentAcquisitionId),
+    )
+    .orderBy(desc(amsExpenses.date), desc(amsExpenses.id));
+}
+
+export async function getCapitalSummary(dbx: DbOrTx): Promise<CapitalSummary> {
+  const [settlements, expenses] = await Promise.all([
+    dbx
+      .select({
+        status: amsCompetitionSettlements.status,
+        holderUserId: amsCompetitionSettlements.holderUserId,
+        holderName: user.name,
+        holderWcaId: user.wcaId,
+        amsReserveCents: amsCompetitionSettlements.amsReserveCents,
+        remanenteCents: amsCompetitionSettlements.remanenteCents,
+      })
+      .from(amsCompetitionSettlements)
+      .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId)),
+    dbx
+      .select({
+        holderUserId: amsExpenses.holderUserId,
+        holderName: user.name,
+        holderWcaId: user.wcaId,
+        amountCents: amsExpenses.amountCents,
+      })
+      .from(amsExpenses)
+      .leftJoin(user, eq(user.id, amsExpenses.holderUserId)),
+  ]);
+
+  return computeCapitalSummary(settlements, expenses);
+}
+
+export async function getSettlementForCompetition(
+  dbx: DbOrTx,
+  competitionId: number,
+): Promise<SettlementListRow[]> {
+  const rows = await dbx
+    .select({
+      id: amsCompetitionSettlements.id,
+      date: amsCompetitionSettlements.date,
+      competitionId: amsCompetitionSettlements.competitionId,
+      linkedCompetitionName: competitions.name,
+      budgetId: amsCompetitionSettlements.budgetId,
+      budgetStatus: competitionBudgets.status,
+      competitionName: amsCompetitionSettlements.competitionName,
+      stateName: amsCompetitionSettlements.stateName,
+      responsibleName: amsCompetitionSettlements.responsibleName,
+      responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
+      responsibleUserId: amsCompetitionSettlements.responsibleUserId,
+      status: amsCompetitionSettlements.status,
+      totalCents: amsCompetitionSettlements.totalCents,
+      delegateExpensesCents: amsCompetitionSettlements.delegateExpensesCents,
+      wcaDuesCents: amsCompetitionSettlements.wcaDuesCents,
+      amsReserveCents: amsCompetitionSettlements.amsReserveCents,
+      otherExpensesCents: amsCompetitionSettlements.otherExpensesCents,
+      remanenteCents: amsCompetitionSettlements.remanenteCents,
+      remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
+      holderUserId: amsCompetitionSettlements.holderUserId,
+      holderName: user.name,
+      holderWcaId: user.wcaId,
+      notes: amsCompetitionSettlements.notes,
+      createdAt: amsCompetitionSettlements.createdAt,
+      updatedAt: amsCompetitionSettlements.updatedAt,
+    })
+    .from(amsCompetitionSettlements)
+    .leftJoin(
+      competitions,
+      eq(competitions.id, amsCompetitionSettlements.competitionId),
+    )
+    .leftJoin(
+      competitionBudgets,
+      eq(competitionBudgets.id, amsCompetitionSettlements.budgetId),
+    )
+    .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
+    .where(eq(amsCompetitionSettlements.competitionId, competitionId))
+    .orderBy(desc(amsCompetitionSettlements.date), desc(amsCompetitionSettlements.id));
+
+  const expiredKeys = computeExpiredRemanenteKeys(rows);
+  return rows.map((row) => ({
+    ...row,
+    isExpiredRemanente:
+      row.status === "settled" &&
+      (row.remanenteCents ?? 0) > 0 &&
+      expiredKeys.has(settlementGroupKey(row)),
+  }));
+}
+
+export type SettlementMutationInput = {
+  date?: string | null;
+  competitionId?: number | null;
+  budgetId?: number | null;
+  competitionName: string;
+  stateName?: string | null;
+  responsibleName?: string | null;
+  responsibleWcaId?: string | null;
+  responsibleUserId?: string | null;
+  status?: AmsSettlementStatus;
+  totalCents?: number | null;
+  delegateExpensesCents?: number | null;
+  wcaDuesCents?: number | null;
+  amsReserveCents?: number | null;
+  otherExpensesCents?: number | null;
+  remanenteCents?: number | null;
+  remanenteExpiresOn?: string | null;
+  holderUserId?: string | null;
+  notes?: string | null;
+};
+
+async function resolveResponsibleUserId(
+  dbx: DbOrTx,
+  explicitUserId: string | null | undefined,
+  wcaId: string | null | undefined,
+): Promise<string | null> {
+  if (explicitUserId) return explicitUserId;
+  const cleanWca = wcaId?.trim().toUpperCase();
+  if (!cleanWca) return null;
+  const [found] = await dbx
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.wcaId, cleanWca))
+    .limit(1);
+  return found?.id ?? null;
+}
+
+async function resolveBudgetIdForCompetition(
+  dbx: DbOrTx,
+  competitionId: number | null,
+  explicitBudgetId: number | null | undefined,
+): Promise<number | null> {
+  if (explicitBudgetId !== undefined) return explicitBudgetId;
+  if (!competitionId) return null;
+  const [found] = await dbx
+    .select({ id: competitionBudgets.id })
+    .from(competitionBudgets)
+    .where(eq(competitionBudgets.competitionId, competitionId))
+    .limit(1);
+  return found?.id ?? null;
+}
+
+export async function createSettlement(
+  dbx: DbOrTx,
+  input: SettlementMutationInput,
+  actorUserId: string,
+): Promise<{ id: number }> {
+  const competitionName = input.competitionName.trim();
+  if (!competitionName) {
+    throw new CapitalError("El nombre de la competencia es obligatorio");
+  }
+
+  const date = assertIsoDateOrNull(input.date, "Fecha");
+  const remanenteExpiresOn = assertIsoDateOrNull(
+    input.remanenteExpiresOn,
+    "Fecha de vencimiento",
+  );
+  const status: AmsSettlementStatus = input.status ?? "settled";
+  const competitionId = input.competitionId ?? null;
+  const budgetId = await resolveBudgetIdForCompetition(
+    dbx,
+    competitionId,
+    input.budgetId,
+  );
+  const responsibleWcaId = input.responsibleWcaId?.trim().toUpperCase() || null;
+  const responsibleUserId = await resolveResponsibleUserId(
+    dbx,
+    input.responsibleUserId,
+    responsibleWcaId,
+  );
+
+  const [inserted] = await dbx
+    .insert(amsCompetitionSettlements)
+    .values({
+      date,
+      competitionId,
+      budgetId,
+      competitionName,
+      stateName: input.stateName?.trim() || null,
+      responsibleName: input.responsibleName?.trim() || null,
+      responsibleWcaId,
+      responsibleUserId,
+      status,
+      totalCents: assertIntOrNull(input.totalCents, "Total"),
+      delegateExpensesCents: assertIntOrNull(
+        input.delegateExpensesCents,
+        "Gastos de delegatura",
+      ),
+      wcaDuesCents: assertIntOrNull(input.wcaDuesCents, "Dues WCA"),
+      amsReserveCents: assertIntOrNull(input.amsReserveCents, "Resguardo AMS"),
+      otherExpensesCents: assertIntOrNull(
+        input.otherExpensesCents,
+        "Otros gastos",
+      ),
+      remanenteCents: assertIntOrNull(input.remanenteCents, "Remanente"),
+      remanenteExpiresOn,
+      holderUserId: input.holderUserId || null,
+      notes: input.notes?.trim() || null,
+      createdByUserId: actorUserId,
+    })
+    .returning({ id: amsCompetitionSettlements.id });
+
+  if (!inserted) {
+    throw new CapitalError("No se pudo guardar la liquidación");
+  }
+  return inserted;
+}
+
+export async function updateSettlement(
+  dbx: DbOrTx,
+  id: number,
+  input: SettlementMutationInput,
+): Promise<void> {
+  const competitionName = input.competitionName.trim();
+  if (!competitionName) {
+    throw new CapitalError("El nombre de la competencia es obligatorio");
+  }
+
+  const date = assertIsoDateOrNull(input.date, "Fecha");
+  const remanenteExpiresOn = assertIsoDateOrNull(
+    input.remanenteExpiresOn,
+    "Fecha de vencimiento",
+  );
+  const status: AmsSettlementStatus = input.status ?? "settled";
+  const competitionId = input.competitionId ?? null;
+  const budgetId = await resolveBudgetIdForCompetition(
+    dbx,
+    competitionId,
+    input.budgetId,
+  );
+  const responsibleWcaId = input.responsibleWcaId?.trim().toUpperCase() || null;
+  const responsibleUserId = await resolveResponsibleUserId(
+    dbx,
+    input.responsibleUserId,
+    responsibleWcaId,
+  );
+
+  const [updated] = await dbx
+    .update(amsCompetitionSettlements)
+    .set({
+      date,
+      competitionId,
+      budgetId,
+      competitionName,
+      stateName: input.stateName?.trim() || null,
+      responsibleName: input.responsibleName?.trim() || null,
+      responsibleWcaId,
+      responsibleUserId,
+      status,
+      totalCents: assertIntOrNull(input.totalCents, "Total"),
+      delegateExpensesCents: assertIntOrNull(
+        input.delegateExpensesCents,
+        "Gastos de delegatura",
+      ),
+      wcaDuesCents: assertIntOrNull(input.wcaDuesCents, "Dues WCA"),
+      amsReserveCents: assertIntOrNull(input.amsReserveCents, "Resguardo AMS"),
+      otherExpensesCents: assertIntOrNull(
+        input.otherExpensesCents,
+        "Otros gastos",
+      ),
+      remanenteCents: assertIntOrNull(input.remanenteCents, "Remanente"),
+      remanenteExpiresOn,
+      holderUserId: input.holderUserId || null,
+      notes: input.notes?.trim() || null,
+      updatedAt: new Date(),
+    })
+    .where(eq(amsCompetitionSettlements.id, id))
+    .returning({ id: amsCompetitionSettlements.id });
+
+  if (!updated) {
+    throw new CapitalError("No se encontró la liquidación");
+  }
+}
+
+export async function deleteSettlement(dbx: DbOrTx, id: number): Promise<void> {
+  const [deleted] = await dbx
+    .delete(amsCompetitionSettlements)
+    .where(eq(amsCompetitionSettlements.id, id))
+    .returning({ id: amsCompetitionSettlements.id });
+  if (!deleted) {
+    throw new CapitalError("No se encontró la liquidación");
+  }
+}
+
+export type ExpenseMutationInput = {
+  date?: string | null;
+  concept: string;
+  amountCents: number;
+  holderUserId?: string | null;
+  receiptLabel?: string | null;
+  receiptUrl?: string | null;
+  notes?: string | null;
+  equipmentAcquisitionId?: number | null;
+};
+
+export async function createExpense(
+  dbx: DbOrTx,
+  input: ExpenseMutationInput,
+  actorUserId: string,
+): Promise<{ id: number }> {
+  const concept = input.concept.trim();
+  if (!concept) {
+    throw new CapitalError("El concepto del egreso es obligatorio");
+  }
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new CapitalError("El monto del egreso debe ser mayor a $0");
+  }
+  const date = assertIsoDateOrNull(input.date, "Fecha");
+
+  const [inserted] = await dbx
+    .insert(amsExpenses)
+    .values({
+      date,
+      concept,
+      amountCents: input.amountCents,
+      holderUserId: input.holderUserId || null,
+      receiptLabel: input.receiptLabel?.trim() || null,
+      receiptUrl: input.receiptUrl?.trim() || null,
+      notes: input.notes?.trim() || null,
+      equipmentAcquisitionId: input.equipmentAcquisitionId ?? null,
+      createdByUserId: actorUserId,
+    })
+    .returning({ id: amsExpenses.id });
+
+  if (!inserted) {
+    throw new CapitalError("No se pudo guardar el egreso");
+  }
+  return inserted;
+}
+
+export async function updateExpense(
+  dbx: DbOrTx,
+  id: number,
+  input: ExpenseMutationInput,
+): Promise<void> {
+  const concept = input.concept.trim();
+  if (!concept) {
+    throw new CapitalError("El concepto del egreso es obligatorio");
+  }
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new CapitalError("El monto del egreso debe ser mayor a $0");
+  }
+  const date = assertIsoDateOrNull(input.date, "Fecha");
+
+  const [updated] = await dbx
+    .update(amsExpenses)
+    .set({
+      date,
+      concept,
+      amountCents: input.amountCents,
+      holderUserId: input.holderUserId || null,
+      receiptLabel: input.receiptLabel?.trim() || null,
+      receiptUrl: input.receiptUrl?.trim() || null,
+      notes: input.notes?.trim() || null,
+      equipmentAcquisitionId: input.equipmentAcquisitionId ?? null,
+      updatedAt: new Date(),
+    })
+    .where(eq(amsExpenses.id, id))
+    .returning({ id: amsExpenses.id });
+
+  if (!updated) {
+    throw new CapitalError("No se encontró el egreso");
+  }
+}
+
+export async function deleteExpense(dbx: DbOrTx, id: number): Promise<void> {
+  const [deleted] = await dbx
+    .delete(amsExpenses)
+    .where(eq(amsExpenses.id, id))
+    .returning({ id: amsExpenses.id });
+  if (!deleted) {
+    throw new CapitalError("No se encontró el egreso");
+  }
+}
+
+/**
+ * Finds non-expired positive remanentes belonging to any organizer of
+ * `competitionId`, minus amounts already committed in other non-closed budgets.
+ */
+export async function getAvailableRemanentesForCompetition(
+  dbx: DbOrTx,
+  competitionId: number,
+  todayIso: string = getMexicoTodayIso(),
+): Promise<AvailableRemanenteOption[]> {
+  const organizers = await dbx
+    .select({
+      userId: competitionOrganizers.organizerUserId,
+      wcaId: user.wcaId,
+    })
+    .from(competitionOrganizers)
+    .innerJoin(user, eq(user.id, competitionOrganizers.organizerUserId))
+    .where(eq(competitionOrganizers.competitionId, competitionId));
+
+  if (organizers.length === 0) return [];
+
+  const userIds = organizers.map((o) => o.userId);
+  const wcaIds = organizers
+    .map((o) => o.wcaId?.trim().toUpperCase())
+    .filter((w): w is string => Boolean(w));
+
+  const matchConds = [
+    inArray(amsCompetitionSettlements.responsibleUserId, userIds),
+  ];
+  if (wcaIds.length > 0) {
+    matchConds.push(
+      inArray(amsCompetitionSettlements.responsibleWcaId, wcaIds),
+    );
+  }
+
+  const rows = await dbx
+    .select({
+      id: amsCompetitionSettlements.id,
+      competitionId: amsCompetitionSettlements.competitionId,
+      competitionName: amsCompetitionSettlements.competitionName,
+      responsibleName: amsCompetitionSettlements.responsibleName,
+      responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
+      holderUserId: amsCompetitionSettlements.holderUserId,
+      holderName: user.name,
+      status: amsCompetitionSettlements.status,
+      remanenteCents: amsCompetitionSettlements.remanenteCents,
+      remanenteExpiresOn: amsCompetitionSettlements.remanenteExpiresOn,
+    })
+    .from(amsCompetitionSettlements)
+    .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
+    .where(
+      and(
+        eq(amsCompetitionSettlements.status, "settled"),
+        or(...matchConds),
+      ),
+    );
+
+  if (rows.length === 0) return [];
+
+  // Group by source competition so negative adjustments offset the original row.
+  type Group = {
+    sourceSettlementId: number;
+    competitionId: number | null;
+    competitionName: string;
+    responsibleName: string | null;
+    responsibleWcaId: string | null;
+    holderUserId: string | null;
+    holderName: string | null;
+    netRemanenteCents: number;
+    remanenteExpiresOn: string | null;
+    allSettlementIds: number[];
+  };
+
+  const groups = new Map<string, Group>();
+  for (const r of rows) {
+    const key = settlementGroupKey(r);
+    const amount = r.remanenteCents ?? 0;
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        sourceSettlementId: r.id,
+        competitionId: r.competitionId,
+        competitionName: r.competitionName,
+        responsibleName: r.responsibleName,
+        responsibleWcaId: r.responsibleWcaId,
+        holderUserId: r.holderUserId,
+        holderName: r.holderName,
+        netRemanenteCents: 0,
+        remanenteExpiresOn: r.remanenteExpiresOn,
+        allSettlementIds: [],
+      };
+      groups.set(key, g);
+    }
+    g.netRemanenteCents += amount;
+    g.allSettlementIds.push(r.id);
+    if (amount > 0) {
+      g.sourceSettlementId = r.id;
+      if (r.holderUserId) {
+        g.holderUserId = r.holderUserId;
+        g.holderName = r.holderName;
+      }
+    }
+    if (
+      r.remanenteExpiresOn &&
+      (!g.remanenteExpiresOn || r.remanenteExpiresOn > g.remanenteExpiresOn)
+    ) {
+      g.remanenteExpiresOn = r.remanenteExpiresOn;
+    }
+  }
+
+  // Filter to positive, non-expired groups (and not this same competition).
+  const eligible = [...groups.values()].filter(
+    (g) =>
+      g.netRemanenteCents > 0 &&
+      g.competitionId !== competitionId &&
+      (!g.remanenteExpiresOn || g.remanenteExpiresOn >= todayIso),
+  );
+  if (eligible.length === 0) return [];
+
+  const allIds = eligible.flatMap((g) => g.allSettlementIds);
+  const committedRows = await dbx
+    .select({
+      sourceSettlementId: competitionBudgetLines.sourceSettlementId,
+      expectedCents: competitionBudgetLines.expectedCents,
+      actualCents: competitionBudgetLines.actualCents,
+    })
+    .from(competitionBudgetLines)
+    .innerJoin(
+      competitionBudgets,
+      eq(competitionBudgets.id, competitionBudgetLines.budgetId),
+    )
+    .where(
+      and(
+        isNotNull(competitionBudgetLines.sourceSettlementId),
+        inArray(competitionBudgetLines.sourceSettlementId, allIds),
+        ne(competitionBudgets.competitionId, competitionId),
+        ne(competitionBudgets.status, "closed"),
+      ),
+    );
+
+  const committedBySettlementId = new Map<number, number>();
+  for (const row of committedRows) {
+    if (!row.sourceSettlementId) continue;
+    const used = row.actualCents ?? row.expectedCents;
+    committedBySettlementId.set(
+      row.sourceSettlementId,
+      (committedBySettlementId.get(row.sourceSettlementId) ?? 0) + used,
+    );
+  }
+
+  const options: AvailableRemanenteOption[] = [];
+  for (const g of eligible) {
+    const committed = g.allSettlementIds.reduce(
+      (sum, id) => sum + (committedBySettlementId.get(id) ?? 0),
+      0,
+    );
+    const availableCents = Math.max(0, g.netRemanenteCents - committed);
+    if (availableCents <= 0) continue;
+    options.push({
+      sourceSettlementId: g.sourceSettlementId,
+      competitionId: g.competitionId,
+      competitionName: g.competitionName,
+      responsibleName: g.responsibleName,
+      responsibleWcaId: g.responsibleWcaId,
+      holderUserId: g.holderUserId,
+      holderName: g.holderName,
+      netRemanenteCents: g.netRemanenteCents,
+      committedInOtherBudgetsCents: committed,
+      availableCents,
+      remanenteExpiresOn: g.remanenteExpiresOn,
+    });
+  }
+
+  options.sort((a, b) => {
+    const ea = a.remanenteExpiresOn ?? "9999-12-31";
+    const eb = b.remanenteExpiresOn ?? "9999-12-31";
+    return ea.localeCompare(eb);
+  });
+
+  return options;
+}

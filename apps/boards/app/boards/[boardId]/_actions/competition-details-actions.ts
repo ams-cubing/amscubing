@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@workspace/db";
+import { recordCardActivity } from "@workspace/db/card-activity";
 import {
   formatDelegatesLabel,
   resolveCompetitionScale,
@@ -332,6 +333,16 @@ export async function saveCompetitionDetailsFromCard(input: {
         updatedAt: new Date(),
       })
       .where(eq(competitions.id, competitionId));
+
+    await recordCardActivity(db, {
+      cardId: parsed.data.cardId,
+      actorId: actor.id,
+      action: "card_updated",
+      details: {
+        tool: "competition_details",
+        summary: "guardó los detalles de la competencia",
+      },
+    });
 
     const detailsComplete =
       Boolean(name) &&
