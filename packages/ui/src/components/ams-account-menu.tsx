@@ -2,10 +2,14 @@
 
 import { useTransition, type ReactNode } from "react";
 import {
+  Building2,
   CalendarDays,
   GraduationCap,
   LayoutDashboard,
   LogOut,
+  Newspaper,
+  Package,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
 
@@ -35,8 +39,17 @@ export type AmsAccountMenuUrls = {
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
+  blogUrl: string;
   coursesUrl: string;
   signInHref: string;
+};
+
+/** Which AMS organization tools the signed-in user can open. */
+export type AmsOrganizationAccess = {
+  isDelegate: boolean;
+  canManageAssociation: boolean;
+  canManageBlog: boolean;
+  canManageCourses: boolean;
 };
 
 export type AmsUnreadByApp = Partial<{
@@ -73,6 +86,73 @@ function joinUrl(base: string, path = "") {
   return `${normalized}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+function hasAnyOrganizationAccess(access?: AmsOrganizationAccess) {
+  return Boolean(
+    access &&
+    (access.isDelegate ||
+      access.canManageAssociation ||
+      access.canManageBlog ||
+      access.canManageCourses),
+  );
+}
+
+function OrganizationMenuItems({
+  access,
+  urls,
+}: {
+  access: AmsOrganizationAccess;
+  urls: AmsAccountMenuUrls;
+}) {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+        Organización
+      </DropdownMenuLabel>
+      {access.canManageAssociation ? (
+        <DropdownMenuItem asChild>
+          <a href={joinUrl(urls.webUrl, "/admin")}>
+            <Building2 />
+            Asociación
+          </a>
+        </DropdownMenuItem>
+      ) : null}
+      {access.isDelegate ? (
+        <DropdownMenuItem asChild>
+          <a href={joinUrl(urls.calendarUrl, "/panel")}>
+            <ShieldCheck />
+            Competencias
+          </a>
+        </DropdownMenuItem>
+      ) : null}
+      {access.isDelegate ? (
+        <DropdownMenuItem asChild>
+          <a href={joinUrl(urls.webUrl, "/admin/equipo")}>
+            <Package />
+            Equipo
+          </a>
+        </DropdownMenuItem>
+      ) : null}
+      {access.canManageBlog ? (
+        <DropdownMenuItem asChild>
+          <a href={joinUrl(urls.blogUrl, "/admin")}>
+            <Newspaper />
+            Administrar Blog
+          </a>
+        </DropdownMenuItem>
+      ) : null}
+      {access.canManageCourses ? (
+        <DropdownMenuItem asChild>
+          <a href={joinUrl(urls.coursesUrl, "/admin")}>
+            <GraduationCap />
+            Administrar Cursos
+          </a>
+        </DropdownMenuItem>
+      ) : null}
+    </>
+  );
+}
+
 function HeaderSignInButton({ href }: { href: string }) {
   const resolved = useSignInHref(href);
 
@@ -97,6 +177,7 @@ export function AmsAccountMenu({
   showBoardsLink = false,
   unreadByApp,
   onSignOut,
+  organizationAccess,
   extraItems,
 }: {
   user: AmsAccountUser | null | undefined;
@@ -105,6 +186,7 @@ export function AmsAccountMenu({
   showBoardsLink?: boolean;
   unreadByApp?: AmsUnreadByApp;
   onSignOut?: () => void | Promise<void>;
+  organizationAccess?: AmsOrganizationAccess;
   extraItems?: ReactNode;
 }) {
   const [signingOut, startTransition] = useTransition();
@@ -180,6 +262,9 @@ export function AmsAccountMenu({
           </a>
         </DropdownMenuItem>
         {extraItems}
+        {organizationAccess && hasAnyOrganizationAccess(organizationAccess) ? (
+          <OrganizationMenuItems access={organizationAccess} urls={urls} />
+        ) : null}
         {onSignOut ? (
           <>
             <DropdownMenuSeparator />

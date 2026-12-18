@@ -3,6 +3,7 @@
 import {
   AmsAccountMenu,
   type AmsAccountUser,
+  type AmsOrganizationAccess,
 } from "@workspace/ui/components/ams-account-menu";
 
 import { authClient } from "@/lib/auth-client";
@@ -11,14 +12,17 @@ import { COURSES_URL } from "@/lib/content";
 export function SiteNavAccount({
   showBoardsLink = false,
   initialUser,
+  organizationAccess,
   unreadByApp,
   webUrl,
   calendarUrl,
   boardsUrl,
+  blogUrl,
   signInHref,
 }: {
   showBoardsLink?: boolean;
   initialUser?: AmsAccountUser | null;
+  organizationAccess?: AmsOrganizationAccess;
   unreadByApp?: Partial<{
     boards: number;
     calendar: number;
@@ -29,6 +33,7 @@ export function SiteNavAccount({
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
+  blogUrl: string;
   signInHref: string;
 }) {
   const { data: session, isPending } = authClient.useSession();
@@ -48,11 +53,13 @@ export function SiteNavAccount({
       user={user}
       isPending={isPending && !initialUser}
       showBoardsLink={showBoardsLink}
+      organizationAccess={organizationAccess}
       unreadByApp={unreadByApp}
       urls={{
         webUrl,
         calendarUrl,
         boardsUrl,
+        blogUrl,
         coursesUrl: COURSES_URL,
         signInHref,
       }}

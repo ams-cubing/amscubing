@@ -11,6 +11,7 @@ import { AmsAppNav } from "@workspace/ui/components/ams-app-nav";
 import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
 import { AmsSiteFooter } from "@workspace/ui/components/ams-site-footer";
 import { getBlogUrl, getCoursesUrl } from "@workspace/auth/urls";
+import { getOrganizationAccess } from "@workspace/auth/organization-access";
 import { signOutAction } from "@/app/_actions/auth";
 import {
   getNotificationInbox,
@@ -98,6 +99,7 @@ function calendarNavUrls() {
     webUrl: getWebUrl(),
     calendarUrl,
     boardsUrl: getBoardsUrl(),
+    blogUrl: getBlogUrl(),
     coursesUrl: getCoursesUrl(),
     signInHref: getCrossAppSignInUrl(calendarUrl),
   };
@@ -113,10 +115,12 @@ async function CalendarAmsNavWrapper() {
     ? toSessionUser(session.user as RawSessionUser)
     : null;
 
-  const inbox =
+  const [inbox, organizationAccess] = await Promise.all([
     normalizedUser != null
-      ? await getNotificationInbox().catch(() => null)
-      : null;
+      ? getNotificationInbox().catch(() => null)
+      : Promise.resolve(null),
+    getOrganizationAccess(normalizedUser),
+  ]);
 
   return (
     <AmsAppNav
@@ -130,6 +134,7 @@ async function CalendarAmsNavWrapper() {
           : null
       }
       showBoardsLink={await canSeeBoardsNav(normalizedUser)}
+      organizationAccess={organizationAccess}
       unreadByApp={inbox?.unreadByApp}
       actions={
         normalizedUser != null ? (

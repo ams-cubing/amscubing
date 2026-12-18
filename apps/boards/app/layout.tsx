@@ -9,7 +9,8 @@ import "@workspace/ui/globals.css";
 
 import { AmsAppNav } from "@workspace/ui/components/ams-app-nav";
 import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
-import { getCoursesUrl } from "@workspace/auth/urls";
+import { getBlogUrl, getCoursesUrl } from "@workspace/auth/urls";
+import { getOrganizationAccess } from "@workspace/auth/organization-access";
 import { signOutAction } from "@/app/_actions/auth";
 
 import { toSessionUser, type RawSessionUser } from "@workspace/auth/types";
@@ -72,6 +73,7 @@ function boardsNavUrls() {
     webUrl: getWebUrl(),
     calendarUrl: getCalendarUrl(),
     boardsUrl: getBoardsUrl(),
+    blogUrl: getBlogUrl(),
     coursesUrl: getCoursesUrl(),
     signInHref: getCrossAppSignInUrl(getBoardsUrl()),
   };
@@ -86,12 +88,14 @@ async function BoardsAmsNavWrapper() {
     ? toSessionUser(session.user as RawSessionUser)
     : null;
 
-  const showBoardsLink = await canAccessBoardsApp(user);
   const urls = boardsNavUrls();
-  const inbox =
+  const [showBoardsLink, organizationAccess, inbox] = await Promise.all([
+    canAccessBoardsApp(user),
+    getOrganizationAccess(user),
     user != null
-      ? await getNotificationInbox().catch(() => null)
-      : null;
+      ? getNotificationInbox().catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   return (
     <AmsAppNav
@@ -105,6 +109,7 @@ async function BoardsAmsNavWrapper() {
           : null
       }
       showBoardsLink={showBoardsLink}
+      organizationAccess={organizationAccess}
       unreadByApp={inbox?.unreadByApp}
       actions={
         user != null ? (
