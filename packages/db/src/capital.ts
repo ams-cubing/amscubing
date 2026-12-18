@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 
 import type { db as rootDb } from "./index";
 import {
@@ -83,6 +83,8 @@ export type AvailableRemanenteOption = {
   competitionName: string;
   responsibleName: string | null;
   responsibleWcaId: string | null;
+  responsibleUserId: string | null;
+  ownedByCompetitionLead: boolean;
   holderUserId: string | null;
   holderName: string | null;
   netRemanenteCents: number;
@@ -601,15 +603,16 @@ export async function deleteExpense(dbx: DbOrTx, id: number): Promise<void> {
 }
 
 /**
- * Finds non-expired positive remanentes belonging to any organizer of
- * `competitionId`, minus amounts already committed in other non-closed budgets.
+ * Lists all non-expired positive remanentes available to apply to
+ * `competitionId`, flagging whether each belongs to the competition's lead
+ * organizer (auto-approved) or to another organizer (requires their approval).
  */
 export async function getAvailableRemanentesForCompetition(
   dbx: DbOrTx,
   competitionId: number,
   todayIso: string = getMexicoTodayIso(),
 ): Promise<AvailableRemanenteOption[]> {
-  const organizers = await dbx
+  const leadOrganizers = await dbx
     .select({
       userId: competitionOrganizers.organizerUserId,
       wcaId: user.wcaId,
@@ -623,21 +626,12 @@ export async function getAvailableRemanentesForCompetition(
       ),
     );
 
-  if (organizers.length === 0) return [];
-
-  const userIds = organizers.map((o) => o.userId);
-  const wcaIds = organizers
-    .map((o) => o.wcaId?.trim().toUpperCase())
-    .filter((w): w is string => Boolean(w));
-
-  const matchConds = [
-    inArray(amsCompetitionSettlements.responsibleUserId, userIds),
-  ];
-  if (wcaIds.length > 0) {
-    matchConds.push(
-      inArray(amsCompetitionSettlements.responsibleWcaId, wcaIds),
-    );
-  }
+  const leadUserIds = new Set(leadOrganizers.map((o) => o.userId));
+  const leadWcaIds = new Set(
+    leadOrganizers
+      .map((o) => o.wcaId?.trim().toUpperCase())
+      .filter((w): w is string => Boolean(w)),
+  );
 
   const rows = await dbx
     .select({
@@ -646,6 +640,7 @@ export async function getAvailableRemanentesForCompetition(
       competitionName: amsCompetitionSettlements.competitionName,
       responsibleName: amsCompetitionSettlements.responsibleName,
       responsibleWcaId: amsCompetitionSettlements.responsibleWcaId,
+      responsibleUserId: amsCompetitionSettlements.responsibleUserId,
       holderUserId: amsCompetitionSettlements.holderUserId,
       holderName: user.name,
       status: amsCompetitionSettlements.status,
@@ -654,12 +649,7 @@ export async function getAvailableRemanentesForCompetition(
     })
     .from(amsCompetitionSettlements)
     .leftJoin(user, eq(user.id, amsCompetitionSettlements.holderUserId))
-    .where(
-      and(
-        eq(amsCompetitionSettlements.status, "settled"),
-        or(...matchConds),
-      ),
-    );
+    .where(eq(amsCompetitionSettlements.status, "settled"));
 
   if (rows.length === 0) return [];
 
@@ -670,6 +660,7 @@ export async function getAvailableRemanentesForCompetition(
     competitionName: string;
     responsibleName: string | null;
     responsibleWcaId: string | null;
+    responsibleUserId: string | null;
     holderUserId: string | null;
     holderName: string | null;
     netRemanenteCents: number;
@@ -689,6 +680,7 @@ export async function getAvailableRemanentesForCompetition(
         competitionName: r.competitionName,
         responsibleName: r.responsibleName,
         responsibleWcaId: r.responsibleWcaId,
+        responsibleUserId: r.responsibleUserId,
         holderUserId: r.holderUserId,
         holderName: r.holderName,
         netRemanenteCents: 0,
@@ -701,6 +693,9 @@ export async function getAvailableRemanentesForCompetition(
     g.allSettlementIds.push(r.id);
     if (amount > 0) {
       g.sourceSettlementId = r.id;
+      if (r.responsibleUserId) g.responsibleUserId = r.responsibleUserId;
+      if (r.responsibleWcaId) g.responsibleWcaId = r.responsibleWcaId;
+      if (r.responsibleName) g.responsibleName = r.responsibleName;
       if (r.holderUserId) {
         g.holderUserId = r.holderUserId;
         g.holderName = r.holderName;
@@ -729,6 +724,7 @@ export async function getAvailableRemanentesForCompetition(
       sourceSettlementId: competitionBudgetLines.sourceSettlementId,
       expectedCents: competitionBudgetLines.expectedCents,
       actualCents: competitionBudgetLines.actualCents,
+      spendStatus: competitionBudgetLines.spendStatus,
     })
     .from(competitionBudgetLines)
     .innerJoin(
@@ -746,7 +742,7 @@ export async function getAvailableRemanentesForCompetition(
 
   const committedBySettlementId = new Map<number, number>();
   for (const row of committedRows) {
-    if (!row.sourceSettlementId) continue;
+    if (!row.sourceSettlementId || row.spendStatus === "rejected") continue;
     const used = row.actualCents ?? row.expectedCents;
     committedBySettlementId.set(
       row.sourceSettlementId,
@@ -762,12 +758,18 @@ export async function getAvailableRemanentesForCompetition(
     );
     const availableCents = Math.max(0, g.netRemanenteCents - committed);
     if (availableCents <= 0) continue;
+    const ownedByCompetitionLead =
+      (g.responsibleUserId !== null && leadUserIds.has(g.responsibleUserId)) ||
+      (g.responsibleWcaId !== null &&
+        leadWcaIds.has(g.responsibleWcaId.trim().toUpperCase()));
     options.push({
       sourceSettlementId: g.sourceSettlementId,
       competitionId: g.competitionId,
       competitionName: g.competitionName,
       responsibleName: g.responsibleName,
       responsibleWcaId: g.responsibleWcaId,
+      responsibleUserId: g.responsibleUserId,
+      ownedByCompetitionLead,
       holderUserId: g.holderUserId,
       holderName: g.holderName,
       netRemanenteCents: g.netRemanenteCents,
@@ -778,6 +780,9 @@ export async function getAvailableRemanentesForCompetition(
   }
 
   options.sort((a, b) => {
+    if (a.ownedByCompetitionLead !== b.ownedByCompetitionLead) {
+      return a.ownedByCompetitionLead ? -1 : 1;
+    }
     const ea = a.remanenteExpiresOn ?? "9999-12-31";
     const eb = b.remanenteExpiresOn ?? "9999-12-31";
     return ea.localeCompare(eb);

@@ -13,6 +13,7 @@ import { recordCardActivity } from "@workspace/db/card-activity";
 import {
   applyRemanenteToBudget,
   BudgetError,
+  decideBudgetRemanenteLine,
   ensureCompetitionBudget,
   registerBudgetEquipmentPurchase,
   removeBudgetRemanenteLine,
@@ -1073,7 +1074,12 @@ export async function loadAvailableRemanentesForCard(input: {
   boardId: number;
   cardId: number;
 }): Promise<
-  | { ok: true; options: AvailableRemanenteOption[] }
+  | {
+      ok: true;
+      options: AvailableRemanenteOption[];
+      currentUserId: string;
+      isDelegate: boolean;
+    }
   | { ok: false; message: string }
 > {
   const session = await requireSessionOrUnauthorized();
@@ -1088,9 +1094,13 @@ export async function loadAvailableRemanentesForCard(input: {
     input.cardId,
     ["plan", "mid", "final"],
   );
-  if (!competitionId) return { ok: true, options: [] };
+  const currentUserId = session.user.id;
+  const isDelegate = session.user.role === "delegate";
+  if (!competitionId) {
+    return { ok: true, options: [], currentUserId, isDelegate };
+  }
   const options = await getAvailableRemanentesForCompetition(db, competitionId);
-  return { ok: true, options };
+  return { ok: true, options, currentUserId, isDelegate };
 }
 
 const applyRemanenteSchema = cardSchema.extend({
@@ -1130,6 +1140,7 @@ export async function applyRemanenteFromCard(
       competitionId,
       sourceSettlementId: input.sourceSettlementId,
       amountCents: input.amountCents,
+      actorUserId: session.user.id,
     });
     await recordCardActivity(db, {
       cardId: input.cardId,
@@ -1209,5 +1220,72 @@ export async function removeRemanenteFromCard(
       competitionId,
     });
     return { ok: false, message: "No se pudo quitar el remanente" };
+  }
+}
+
+const decideRemanenteSchema = cardSchema.extend({
+  lineId: z.number().int().positive(),
+  decision: z.enum(["approved", "rejected"]),
+});
+
+export async function decideRemanenteFromCard(
+  raw: z.infer<typeof decideRemanenteSchema>,
+): Promise<BudgetCardResult> {
+  const session = await requireSessionOrUnauthorized();
+  const parsed = decideRemanenteSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Decisión inválida" };
+  }
+  const input = parsed.data;
+  if (!(await canAccessBoard(session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  if (!(await boardHasToolsBeta(input.boardId))) {
+    return { ok: false, message: BOARDS_TOOLS_DENIED_MESSAGE };
+  }
+  const { competitionId } = await budgetCardCompetition(
+    input.boardId,
+    input.cardId,
+    ["plan", "mid", "final"],
+  );
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  try {
+    const data = await decideBudgetRemanenteLine(db, {
+      competitionId,
+      lineId: input.lineId,
+      actorUserId: session.user.id,
+      actorIsDelegate: session.user.role === "delegate",
+      decision: input.decision,
+    });
+    await recordCardActivity(db, {
+      cardId: input.cardId,
+      actorId: session.user.id,
+      action: "card_updated",
+      details: {
+        tool: "budget",
+        summary:
+          input.decision === "approved"
+            ? "aprobó el uso de un remanente en el presupuesto"
+            : "rechazó el uso de un remanente en el presupuesto",
+      },
+    });
+    await touchBoardUpdatedAt(input.boardId);
+    revalidatePath(`/boards/${input.boardId}`);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof BudgetError) {
+      return { ok: false, message: error.message };
+    }
+    log.error("boards.budget.remanente_decide_failed", {
+      error,
+      competitionId,
+    });
+    return { ok: false, message: "No se pudo registrar la decisión" };
   }
 }

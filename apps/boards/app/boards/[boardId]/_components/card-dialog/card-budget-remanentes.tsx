@@ -4,13 +4,18 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import type { CompetitionBudgetSheet } from "@workspace/db/budget";
-import { formatMxnCents } from "@workspace/db/budget-labels";
+import {
+  BUDGET_SPEND_STATUS_LABELS,
+  formatMxnCents,
+} from "@workspace/db/budget-labels";
 import type { AvailableRemanenteOption } from "@workspace/db/capital";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 
 import {
   applyRemanenteFromCard,
+  decideRemanenteFromCard,
   loadAvailableRemanentesForCard,
   removeRemanenteFromCard,
 } from "../../_actions/budget-actions";
@@ -29,6 +34,8 @@ export function CardBudgetRemanentes({
   onSheetUpdated: (next: CompetitionBudgetSheet) => void;
 }) {
   const [options, setOptions] = useState<AvailableRemanenteOption[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isDelegate, setIsDelegate] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [pending, startTransition] = useTransition();
@@ -40,6 +47,8 @@ export function CardBudgetRemanentes({
         if (!active) return;
         if (res.ok) {
           setOptions(res.options);
+          setCurrentUserId(res.currentUserId);
+          setIsDelegate(res.isDelegate);
           setAmounts((prev) => {
             const next = { ...prev };
             for (const o of res.options) {
@@ -63,6 +72,9 @@ export function CardBudgetRemanentes({
   }, [boardId, cardId]);
 
   const appliedLines = sheet.lines.filter((l) => l.category === "remanente");
+  const optionBySettlementId = new Map(
+    options.map((o) => [o.sourceSettlementId, o]),
+  );
 
   if (!loaded || (options.length === 0 && appliedLines.length === 0)) {
     return null;
@@ -95,7 +107,12 @@ export function CardBudgetRemanentes({
         return;
       }
       if (res.data) onSheetUpdated(res.data);
-      toast.success("Remanente aplicado al presupuesto");
+      toast.success(
+        option.ownedByCompetitionLead ||
+          option.responsibleUserId === currentUserId
+          ? "Remanente aplicado al presupuesto"
+          : "Solicitud de remanente enviada (requiere aprobación del organizador responsable)",
+      );
     });
   }
 
@@ -115,45 +132,123 @@ export function CardBudgetRemanentes({
     });
   }
 
+  function handleDecide(lineId: number, decision: "approved" | "rejected") {
+    startTransition(async () => {
+      const res = await decideRemanenteFromCard({
+        boardId,
+        cardId,
+        lineId,
+        decision,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      if (res.data) onSheetUpdated(res.data);
+      toast.success(
+        decision === "approved"
+          ? "Uso de remanente aprobado"
+          : "Uso de remanente rechazado",
+      );
+    });
+  }
+
   return (
     <div className="border-border bg-muted/30 space-y-2.5 rounded-lg border p-3">
       <div>
-        <p className="text-xs font-semibold">
-          Remanentes disponibles del organizador principal
-        </p>
+        <p className="text-xs font-semibold">Remanentes disponibles</p>
         <p className="text-muted-foreground text-xs">
-          Puedes incluir remanentes vigentes de competencias anteriores como
-          ingreso de este presupuesto (total o parcial).
+          Puedes incluir remanentes vigentes como ingreso (total o parcial). Si
+          el remanente pertenece a otro organizador principal, requiere su
+          aprobación.
         </p>
       </div>
 
       {appliedLines.length > 0 ? (
         <div className="space-y-1.5">
-          {appliedLines.map((line) => (
-            <div
-              key={line.id}
-              className="bg-background flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs"
-            >
-              <div>
-                <span className="font-medium">{line.label}</span>
-                <span className="text-muted-foreground ml-2">
-                  {formatMxnCents(line.actualCents ?? line.expectedCents)}
-                </span>
+          {appliedLines.map((line) => {
+            const sourceOpt = line.sourceSettlementId
+              ? optionBySettlementId.get(line.sourceSettlementId)
+              : undefined;
+            const canDecide =
+              line.spendStatus === "proposed" &&
+              (isDelegate ||
+                (sourceOpt?.responsibleUserId !== null &&
+                  sourceOpt?.responsibleUserId === currentUserId));
+
+            return (
+              <div
+                key={line.id}
+                className="bg-background flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">{line.label}</span>
+                    <span className="text-muted-foreground">
+                      {formatMxnCents(line.actualCents ?? line.expectedCents)}
+                    </span>
+                    {line.spendStatus !== "none" ? (
+                      <Badge
+                        variant={
+                          line.spendStatus === "approved"
+                            ? "secondary"
+                            : line.spendStatus === "rejected"
+                              ? "destructive"
+                              : "outline"
+                        }
+                        className="text-[10px]"
+                      >
+                        {BUDGET_SPEND_STATUS_LABELS[line.spendStatus]}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  {line.notes ? (
+                    <p className="text-muted-foreground text-[11px]">
+                      {line.notes}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-1">
+                  {canDecide ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        disabled={pending}
+                        onClick={() => handleDecide(line.id, "approved")}
+                      >
+                        Aprobar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-red-700"
+                        disabled={pending}
+                        onClick={() => handleDecide(line.id, "rejected")}
+                      >
+                        Rechazar
+                      </Button>
+                    </>
+                  ) : null}
+                  {editable ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
+                      disabled={pending}
+                      onClick={() => handleRemove(line.id)}
+                    >
+                      Quitar
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-              {editable ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 px-2 text-xs"
-                  disabled={pending}
-                  onClick={() => handleRemove(line.id)}
-                >
-                  Quitar
-                </Button>
-              ) : null}
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
 
@@ -163,13 +258,28 @@ export function CardBudgetRemanentes({
             const alreadyApplied = appliedLines.some(
               (l) => l.sourceSettlementId === opt.sourceSettlementId,
             );
+            const needsApproval =
+              !opt.ownedByCompetitionLead &&
+              opt.responsibleUserId !== currentUserId;
             return (
               <div
                 key={opt.sourceSettlementId}
                 className="bg-background flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{opt.competitionName}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate font-medium">
+                      {opt.competitionName}
+                    </p>
+                    {needsApproval ? (
+                      <Badge variant="outline" className="text-[10px]">
+                        Requiere aprobación
+                        {opt.responsibleName
+                          ? ` de ${opt.responsibleName}`
+                          : ""}
+                      </Badge>
+                    ) : null}
+                  </div>
                   <p className="text-muted-foreground">
                     Disponible:{" "}
                     <span className="text-foreground font-medium">
@@ -206,7 +316,11 @@ export function CardBudgetRemanentes({
                     disabled={pending}
                     onClick={() => handleApply(opt)}
                   >
-                    {alreadyApplied ? "Actualizar" : "Aplicar"}
+                    {alreadyApplied
+                      ? "Actualizar"
+                      : needsApproval
+                        ? "Solicitar"
+                        : "Aplicar"}
                   </Button>
                 </div>
               </div>
