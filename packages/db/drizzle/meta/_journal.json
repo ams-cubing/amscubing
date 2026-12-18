@@ -547,6 +547,13 @@
       "when": 1795576000000,
       "tag": "0077_course_versioning",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797609422513,
+      "tag": "0078_premium_patch",
+      "breakpoints": true
     }
   ]
 }

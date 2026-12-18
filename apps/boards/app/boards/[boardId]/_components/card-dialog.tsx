@@ -106,6 +106,7 @@ import {
 } from "./card-dialog/card-members-section";
 import { CardCategoriesSection } from "./card-dialog/card-categories-schedule-section";
 import { CardCompetitionDetailsSection } from "./card-dialog/card-competition-details-section";
+import { CardVenuePermissionSection } from "./card-dialog/card-venue-permission-section";
 import { CardScheduleSection } from "./card-dialog/card-schedule-section";
 import { CardBudgetSection } from "./card-dialog/card-budget-section";
 import { CardSponsorsSection } from "./card-dialog/card-sponsors-section";
@@ -121,6 +122,7 @@ import {
   isScheduleCard,
 } from "../_lib/categories-schedule-card";
 import { isCompetitionDetailsCard } from "../_lib/competition-details-card";
+import { isVenuePermissionCard } from "../_lib/venue-permission-card";
 import { isDelegateOnlyCard } from "../_lib/delegate-only-card";
 import { isResultsEntryCard } from "../_lib/results-entry-card";
 import { staffCardMode } from "../_lib/staff-cards";
@@ -854,6 +856,16 @@ export function CardDialog({
             {boardsToolsEnabled && isCompetitionDetailsCard(card.title) ? (
               <CardSpecialSectionBoundary title="Detalles">
                 <CardCompetitionDetailsSection
+                  board={board}
+                  cardId={card.id}
+                  readOnly={readOnly}
+                />
+              </CardSpecialSectionBoundary>
+            ) : null}
+
+            {boardsToolsEnabled && isVenuePermissionCard(card.title) ? (
+              <CardSpecialSectionBoundary title="Datos de la sede">
+                <CardVenuePermissionSection
                   board={board}
                   cardId={card.id}
                   readOnly={readOnly}

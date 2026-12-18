@@ -152,7 +152,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["pre_announce", "logistics"],
     description:
-      "**Objetivo:** Encontrar una sede que cumpla los requisitos de la WCA y la capacidad del campeonato.\n\n**Pasos:**\n\n1. Busca un lugar adecuado para el número de competidores, zonas y espectadores esperados (referencia: al menos **4 m² por competidor**).\n2. **Consulta a tu delegado antes** de pedir permiso o firmar. El oficio debe firmarlo un adulto.\n3. Ten contacto oficial con la sede y deja constancia escrita del acuerdo (costo, depósito, seguro si aplica, cancelación, montaje/desmontaje).\n4. Comenta en esta tarjeta el nombre de la sede, dirección, link de Google Maps, encargado y mobiliario con el que cuenta.\n5. Adjunta el oficio firmado de la sede.",
+      "**Objetivo:** Encontrar una sede que cumpla los requisitos de la WCA y la capacidad del campeonato.\n\n**Pasos:**\n\n1. Busca un lugar adecuado para el número de competidores, zonas y espectadores esperados (referencia: al menos **4 m² por competidor**).\n2. **Consulta a tu delegado antes** de pedir permiso o firmar. El oficio debe firmarlo un adulto.\n3. Ten contacto oficial con la sede y deja constancia escrita del acuerdo (costo, depósito, seguro si aplica, cancelación, montaje/desmontaje).\n4. Completa la sección **Datos de la sede** de esta tarjeta con el nombre de la sede, dirección, link de Google Maps, encargado, mobiliario y condiciones del acuerdo.\n5. Adjunta el oficio firmado de la sede.",
     checklist: {
       title: "Requisitos de la sede",
       items: [
