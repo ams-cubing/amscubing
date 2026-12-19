@@ -164,6 +164,9 @@ export function formatNotificationTitle(
       return ctx.roleLabel
         ? `Acceso beta: ${ctx.roleLabel}`
         : "Se revocó un acceso beta de tu cuenta";
+    case "staff_course_reminder":
+      // Callers pass their own title (course + competition); this is a fallback.
+      return `Completa tu curso de staff — ${city}`;
   }
 }
 
