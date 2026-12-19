@@ -1099,7 +1099,11 @@ export async function loadAvailableRemanentesForCard(input: {
   if (!competitionId) {
     return { ok: true, options: [], currentUserId, isDelegate };
   }
-  const options = await getAvailableRemanentesForCompetition(db, competitionId);
+  const options = await getAvailableRemanentesForCompetition(
+    db,
+    competitionId,
+    { viewerUserId: currentUserId },
+  );
   return { ok: true, options, currentUserId, isDelegate };
 }
 
