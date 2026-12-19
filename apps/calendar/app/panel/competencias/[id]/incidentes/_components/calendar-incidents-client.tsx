@@ -162,7 +162,7 @@ export function CalendarIncidentsClient({
         ...current,
         competitorName: nextName,
         registrantId: match ? match.registrantId : null,
-        wcaId: match ? (match.wcaId ?? "") : current.wcaId,
+        wcaId: match?.wcaId ?? "",
       };
     });
   }
@@ -341,16 +341,12 @@ export function CalendarIncidentsClient({
             />
           )}
         </td>
-        <td className="px-2 py-2">
-          <Input
-            aria-label="WCA ID"
-            className="font-mono text-xs"
-            value={draft.wcaId}
-            placeholder="Opcional"
-            onChange={(event) =>
-              setDraft({ ...draft, wcaId: event.target.value.toUpperCase() })
-            }
-          />
+        <td className="px-2 py-2 font-mono text-xs">
+          {draft.wcaId || (
+            <span className="text-muted-foreground">
+              {draft.registrantId != null ? "Nuevo" : "—"}
+            </span>
+          )}
         </td>
         <td className="space-y-1.5 px-2 py-2">
           <Select

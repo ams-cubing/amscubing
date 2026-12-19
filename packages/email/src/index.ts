@@ -8,6 +8,8 @@ import {
   escapeHtml,
   renderEmailLayout,
 } from "./layout";
+import { db } from "@workspace/db";
+import { recordEmailFailures } from "@workspace/db/email-failures";
 import { isLiveExternalSideEffectsEnabled } from "@workspace/server/external-side-effects";
 import { log } from "@workspace/server/log";
 
@@ -67,7 +69,68 @@ export type SendEmailInput = {
   subject: string;
   html: string;
   replyTo?: string | string[];
+  /** Optional context label stored if delivery fails (e.g. "staff_course_reminder"). */
+  context?: string;
+  /** Set true when retrying an existing email_delivery_failure row so we don't duplicate it. */
+  skipFailureRecord?: boolean;
 };
+
+function extractResendError(error: unknown): {
+  errorMessage: string | null;
+  errorCode: string | null;
+} {
+  if (!error) return { errorMessage: null, errorCode: null };
+  if (error instanceof Error) {
+    return {
+      errorMessage: error.message || String(error),
+      errorCode: error.name || null,
+    };
+  }
+  if (typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    const message =
+      typeof record.message === "string"
+        ? record.message
+        : JSON.stringify(record);
+    const code =
+      typeof record.name === "string"
+        ? record.name
+        : typeof record.statusCode === "number"
+          ? String(record.statusCode)
+          : null;
+    return { errorMessage: message, errorCode: code };
+  }
+  return { errorMessage: String(error), errorCode: null };
+}
+
+async function persistFailedEmails(
+  emails: SendEmailInput[],
+  error: unknown,
+): Promise<number> {
+  const toRecord = emails.filter((email) => !email.skipFailureRecord);
+  if (toRecord.length === 0) return 0;
+  const { errorMessage, errorCode } = extractResendError(error);
+  try {
+    return await recordEmailFailures(
+      db,
+      toRecord.map((email) => ({
+        toEmail: email.to,
+        subject: email.subject,
+        html: email.html,
+        replyTo: email.replyTo ?? null,
+        context: email.context ?? null,
+        errorMessage,
+        errorCode,
+      })),
+    );
+  } catch (dbErr) {
+    log.error("email.failure_record_failed", {
+      error: dbErr,
+      count: toRecord.length,
+    });
+    return 0;
+  }
+}
 
 export async function sendEmail(input: SendEmailInput) {
   if (!isDeliverableEmail(input.to)) {
@@ -97,12 +160,28 @@ export async function sendEmail(input: SendEmailInput) {
       html: input.html,
       ...(input.replyTo ? { replyTo: input.replyTo } : {}),
     });
-    if (result.error)
-      return { ok: false as const, reason: "send_failed" as const };
+    if (result.error) {
+      log.error("email.send_failed", { error: result.error, to: input.to });
+      await persistFailedEmails([input], result.error);
+      const { errorMessage, errorCode } = extractResendError(result.error);
+      return {
+        ok: false as const,
+        reason: "send_failed" as const,
+        errorMessage,
+        errorCode,
+      };
+    }
     return { ok: true as const };
   } catch (err) {
     log.error("email.send_failed", { error: err });
-    return { ok: false as const, reason: "send_failed" as const };
+    await persistFailedEmails([input], err);
+    const { errorMessage, errorCode } = extractResendError(err);
+    return {
+      ok: false as const,
+      reason: "send_failed" as const,
+      errorMessage,
+      errorCode,
+    };
   }
 }
 
@@ -123,7 +202,7 @@ export async function sendEmails(inputs: SendEmailInput[]) {
   }
 
   if (inputs.length === 0) {
-    return { ok: true as const, sent: 0, skippedInvalid: 0 };
+    return { ok: true as const, sent: 0, skippedInvalid: 0, failedCount: 0 };
   }
 
   if (deliverable.length === 0) {
@@ -132,6 +211,7 @@ export async function sendEmails(inputs: SendEmailInput[]) {
       reason: "invalid_to" as const,
       sent: 0,
       skippedInvalid,
+      failedCount: 0,
     };
   }
 
@@ -145,6 +225,7 @@ export async function sendEmails(inputs: SendEmailInput[]) {
       ok: true as const,
       sent: deliverable.length,
       skippedInvalid,
+      failedCount: 0,
       reason: "simulated" as const,
     };
   }
@@ -157,13 +238,17 @@ export async function sendEmails(inputs: SendEmailInput[]) {
       reason: "missing_api_key" as const,
       sent: 0,
       skippedInvalid,
+      failedCount: 0,
     };
   }
 
   let sent = 0;
+  let offset = 0;
   try {
     for (let i = 0; i < deliverable.length; i += RESEND_BATCH_SIZE) {
-      const chunk = deliverable.slice(i, i + RESEND_BATCH_SIZE).map((email) => ({
+      offset = i;
+      const slice = deliverable.slice(i, i + RESEND_BATCH_SIZE);
+      const chunk = slice.map((email) => ({
         from: FROM,
         to: email.to,
         subject: email.subject,
@@ -177,23 +262,35 @@ export async function sendEmails(inputs: SendEmailInput[]) {
           offset: i,
           chunkSize: chunk.length,
         });
+        const remaining = deliverable.slice(i);
+        await persistFailedEmails(remaining, result.error);
+        const { errorMessage, errorCode } = extractResendError(result.error);
         return {
           ok: false as const,
           reason: "send_failed" as const,
           sent,
           skippedInvalid,
+          failedCount: remaining.length,
+          errorMessage,
+          errorCode,
         };
       }
       sent += chunk.length;
     }
-    return { ok: true as const, sent, skippedInvalid };
+    return { ok: true as const, sent, skippedInvalid, failedCount: 0 };
   } catch (err) {
     log.error("email.batch_send_failed", { error: err, sent });
+    const remaining = deliverable.slice(offset);
+    await persistFailedEmails(remaining, err);
+    const { errorMessage, errorCode } = extractResendError(err);
     return {
       ok: false as const,
       reason: "send_failed" as const,
       sent,
       skippedInvalid,
+      failedCount: remaining.length,
+      errorMessage,
+      errorCode,
     };
   }
 }
@@ -1128,4 +1225,36 @@ export function competitionTeamEmailFooterHtml(input: {
     </td>
   </tr>
 </table>`;
+}
+
+export function staffCourseReminderSubject(input: {
+  competitionName: string;
+}) {
+  return `Recordatorio: completa el curso de staff para ${input.competitionName}`;
+}
+
+export function staffCourseReminderEmail(input: {
+  recipientName: string;
+  competitionName: string;
+  courseTitle: string;
+  courseUrl: string;
+}) {
+  const name = input.recipientName.trim() || "Hola";
+  return renderEmailLayout({
+    previewText: `Completa ${input.courseTitle} para ${input.competitionName}`,
+    title: "Recordatorio de capacitación de staff",
+    bodyHtml: [
+      emailParagraph(`Hola ${escapeHtml(name)},`),
+      emailParagraph(
+        `Estás registrado como parte del equipo de staff para <strong>${escapeHtml(input.competitionName)}</strong>. Para participar como staff, te pedimos completar el curso <strong>${escapeHtml(input.courseTitle)}</strong> antes de la competencia.`,
+      ),
+      emailParagraph(
+        "Inicia sesión con tu cuenta WCA en la plataforma de cursos de la AMS para que tu avance se refleje automáticamente en el tablero de organización.",
+      ),
+    ].join(""),
+    cta: {
+      label: "Ir al curso de staff",
+      href: input.courseUrl,
+    },
+  });
 }

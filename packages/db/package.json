@@ -16,6 +16,7 @@
     "./card-activity": "./src/card-activity.ts",
     "./competition-transitions": "./src/competition-transitions.ts",
     "./sync-competition-from-wca": "./src/sync-competition-from-wca.ts",
+    "./wca-stub-user": "./src/wca-stub-user.ts",
     "./utils": "./src/utils.ts",
     "./rate-limit": "./src/rate-limit.ts",
     "./uploads": "./src/uploads.ts",
@@ -47,7 +48,8 @@
     "./forms": "./src/forms.ts",
     "./delegates-board": "./src/delegates-board.ts",
     "./capital": "./src/capital.ts",
-    "./capital-labels": "./src/capital-labels.ts"
+    "./capital-labels": "./src/capital-labels.ts",
+    "./email-failures": "./src/email-failures.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",

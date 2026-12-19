@@ -45,6 +45,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "budget_final_submitted",
   "budget_stage_approved",
   "beta_feature_changed",
+  "staff_course_reminder",
 ]);
 
 export type NotificationType = (typeof notificationTypeEnum.enumValues)[number];

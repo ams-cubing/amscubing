@@ -926,6 +926,7 @@ export const NOTIFICATION_APP_BY_TYPE: Record<
   course_staff_changed: "courses",
   course_completed: "courses",
   course_published: "courses",
+  staff_course_reminder: "courses",
   equipment_loaned: "web",
   equipment_returned: "web",
   equipment_transferred: "web",

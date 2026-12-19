@@ -91,6 +91,7 @@ export type StaffPriorCompletion = {
 };
 
 export type StaffAccountCourse = {
+  userId?: string;
   email: string;
   enrolled: boolean;
   completedAt: Date | null;
@@ -320,6 +321,7 @@ async function loadCourseLookups(
 
   for (const account of accounts) {
     const value: StaffAccountCourse = {
+      userId: account.userId,
       email: account.email,
       enrolled: account.enrollmentId !== null,
       completedAt: account.completedAt,
@@ -406,6 +408,58 @@ export async function listCompetitionStaff(
       course: lookups ? resolveStaffCourseStatus(row, lookups) : null,
     })),
   };
+}
+
+export type IncompleteStaffRecipient = {
+  memberId: number;
+  name: string;
+  userId: string | null;
+  email: string | null;
+  status: Exclude<StaffCourseProgress["status"], "completed">;
+};
+
+export async function listIncompleteStaffRecipients(
+  dbOrTx: DbOrTx,
+  competitionId: number,
+): Promise<{ course: StaffCourse | null; recipients: IncompleteStaffRecipient[] }> {
+  const [course, rows] = await Promise.all([
+    getStaffCourse(dbOrTx),
+    dbOrTx
+      .select({
+        id: competitionStaffMembers.id,
+        name: competitionStaffMembers.name,
+        wcaId: competitionStaffMembers.wcaId,
+        email: competitionStaffMembers.email,
+      })
+      .from(competitionStaffMembers)
+      .where(eq(competitionStaffMembers.competitionId, competitionId))
+      .orderBy(
+        asc(competitionStaffMembers.createdAt),
+        asc(competitionStaffMembers.id),
+      ),
+  ]);
+
+  if (!course) return { course: null, recipients: [] };
+
+  const lookups = await loadCourseLookups(dbOrTx, course, rows);
+  const recipients: IncompleteStaffRecipient[] = [];
+
+  for (const row of rows) {
+    const progress = resolveStaffCourseStatus(row, lookups);
+    if (progress.status === "completed") continue;
+    const account =
+      (row.wcaId ? lookups.accountsByWcaId.get(row.wcaId) : undefined) ??
+      (row.email ? lookups.accountsByEmail.get(row.email) : undefined);
+    recipients.push({
+      memberId: row.id,
+      name: row.name,
+      userId: account?.userId ?? null,
+      email: row.email ?? account?.email ?? null,
+      status: progress.status,
+    });
+  }
+
+  return { course, recipients };
 }
 
 async function assertNoDuplicate(

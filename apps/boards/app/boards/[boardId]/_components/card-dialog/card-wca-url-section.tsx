@@ -9,7 +9,10 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 
-import { saveCompetitionWcaUrl } from "../../_actions/wca-url-actions";
+import {
+  saveCompetitionWcaUrl,
+  syncCompetitionFromWcaFromCard,
+} from "../../_actions/wca-url-actions";
 import type { BoardDetail } from "../../_lib/types";
 
 export function isWcaWebsiteCard(title: string) {
@@ -29,6 +32,7 @@ export function CardWcaUrlSection({
   const competition = board.competition;
   const [url, setUrl] = React.useState(competition?.wcaCompetitionUrl ?? "");
   const [pending, startTransition] = React.useTransition();
+  const [syncing, startSyncTransition] = React.useTransition();
 
   React.useEffect(() => {
     setUrl(competition?.wcaCompetitionUrl ?? "");
@@ -66,6 +70,21 @@ export function CardWcaUrlSection({
         if (result.wcaCompetitionUrl && result.isPublic) {
           router.refresh();
         }
+      } else {
+        toast.error(result.message);
+      }
+    });
+  };
+
+  const handleSync = () => {
+    startSyncTransition(async () => {
+      const result = await syncCompetitionFromWcaFromCard({
+        boardId: board.id,
+        cardId,
+      });
+      if (result.ok) {
+        toast.success(result.message);
+        router.refresh();
       } else {
         toast.error(result.message);
       }
@@ -118,11 +137,29 @@ export function CardWcaUrlSection({
         />
       </div>
 
-      {!readOnly ? (
-        <Button type="button" size="sm" disabled={pending} onClick={handleSave}>
-          {pending ? "Guardando…" : "Guardar"}
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {!readOnly ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={pending || syncing}
+            onClick={handleSave}
+          >
+            {pending ? "Guardando…" : "Guardar"}
+          </Button>
+        ) : null}
+        {!readOnly && savedUrl && announced ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={pending || syncing}
+            onClick={handleSync}
+          >
+            {syncing ? "Sincronizando…" : "Sincronizar con la WCA"}
+          </Button>
+        ) : null}
+      </div>
     </section>
   );
 }

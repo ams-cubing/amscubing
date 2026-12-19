@@ -313,6 +313,9 @@ importers:
 
   apps/calendar:
     dependencies:
+      '@cubing/icons':
+        specifier: ^3.0.5
+        version: 3.0.5
       '@hookform/resolvers':
         specifier: 'catalog:'
         version: 5.2.2(react-hook-form@7.71.1(react@19.2.4))
@@ -552,6 +555,9 @@ importers:
       '@workspace/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@workspace/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@workspace/server':
         specifier: workspace:*
         version: link:../../packages/server
@@ -708,6 +714,9 @@ importers:
 
   packages/email:
     dependencies:
+      '@workspace/db':
+        specifier: workspace:*
+        version: link:../db
       '@workspace/server':
         specifier: workspace:*
         version: link:../server

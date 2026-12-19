@@ -369,7 +369,7 @@ export function CardIncidentsSection({
         ...current,
         competitorName: name,
         registrantId: match?.registrantId ?? null,
-        wcaId: match ? (match.wcaId ?? "") : current.wcaId,
+        wcaId: match?.wcaId ?? "",
       };
     });
   };
@@ -478,19 +478,12 @@ export function CardIncidentsSection({
             />
           )}
         </td>
-        <td className="px-2 py-2">
-          <Input
-            aria-label="WCA ID"
-            className="h-9 font-mono"
-            value={draft.wcaId}
-            maxLength={10}
-            placeholder={draft.registrantId != null ? "Nuevo" : "2025ABCD01"}
-            readOnly={draft.registrantId != null}
-            disabled={pending}
-            onChange={(event) =>
-              setDraft({ ...draft, wcaId: event.target.value.toUpperCase() })
-            }
-          />
+        <td className="px-2 py-2 font-mono text-xs">
+          {draft.wcaId || (
+            <span className="text-muted-foreground">
+              {draft.registrantId != null ? "Nuevo" : "—"}
+            </span>
+          )}
         </td>
         <td className="space-y-1.5 px-2 py-2">
           <Select
