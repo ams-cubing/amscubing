@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 
 import {
   addDelegate,
@@ -97,11 +98,10 @@ export function DelegateEditForm({
       </div>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor={`region-${delegate.wcaId}`}>Región</Label>
-        <select
+        <NativeSelect
           id={`region-${delegate.wcaId}`}
           name="regionId"
           defaultValue={delegate.regionId}
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           required
         >
           {regions.map((region) => (
@@ -109,7 +109,7 @@ export function DelegateEditForm({
               {region.displayName}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
         <Button type="submit" disabled={pending}>
@@ -203,11 +203,10 @@ export function AddDelegateForm({ regions }: { regions: RegionOption[] }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="add-region">Región</Label>
-        <select
+        <NativeSelect
           id="add-region"
           name="regionId"
           defaultValue={regions[0]?.id}
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           required
         >
           {regions.map((region) => (
@@ -215,7 +214,7 @@ export function AddDelegateForm({ regions }: { regions: RegionOption[] }) {
               {region.displayName}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
         <Button type="submit" disabled={pending}>

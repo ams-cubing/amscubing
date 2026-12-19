@@ -83,7 +83,7 @@ async function PageContent({ params }: { params: Params }) {
               </Link>
             </Button>
             <h1 className="text-2xl font-bold">
-              Incidencias — {competition.name || "Competencia sin nombre"}
+              Incidentes — {competition.name || "Competencia sin nombre"}
             </h1>
           </div>
         </div>
@@ -108,7 +108,7 @@ export default function Page({ params }: { params: Params }) {
       fallback={
         <main className="p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-6xl text-sm text-muted-foreground">
-            Cargando incidencias…
+            Cargando incidentes…
           </div>
         </main>
       }

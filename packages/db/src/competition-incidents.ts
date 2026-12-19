@@ -139,7 +139,7 @@ export async function addCompetitionIncident(
     .where(eq(competitionScorecardIncidents.competitionId, input.competitionId));
   if (stats.count >= MAX_COMPETITION_INCIDENTS) {
     throw new CompetitionIncidentError(
-      `Se admiten hasta ${MAX_COMPETITION_INCIDENTS} incidencias`,
+      `Se admiten hasta ${MAX_COMPETITION_INCIDENTS} incidentes`,
     );
   }
 
@@ -153,7 +153,7 @@ export async function addCompetitionIncident(
     })
     .returning({ id: competitionScorecardIncidents.id });
   if (!row) {
-    throw new CompetitionIncidentError("No se pudo guardar la incidencia");
+    throw new CompetitionIncidentError("No se pudo guardar la incidente");
   }
   return row.id;
 }
@@ -174,7 +174,7 @@ export async function updateCompetitionIncident(
     )
     .returning({ id: competitionScorecardIncidents.id });
   if (updated.length === 0) {
-    throw new CompetitionIncidentError("No se encontró esa incidencia");
+    throw new CompetitionIncidentError("No se encontró esa incidente");
   }
 }
 
@@ -192,6 +192,6 @@ export async function removeCompetitionIncident(
     )
     .returning({ id: competitionScorecardIncidents.id });
   if (removed.length === 0) {
-    throw new CompetitionIncidentError("No se encontró esa incidencia");
+    throw new CompetitionIncidentError("No se encontró esa incidente");
   }
 }

@@ -5,6 +5,13 @@ import { useState } from "react";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
+import {
+  Combobox,
+  ComboboxAnchor,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+} from "@workspace/ui/components/combobox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { NativeSelect } from "@workspace/ui/components/native-select";
@@ -31,6 +38,7 @@ type Line = {
 };
 
 const SOURCE_SUGGESTIONS = ["AMS", "WCA", "Brick Cubes", "GearTeam"];
+const DEFAULT_SOURCE = "AMS";
 
 export function AcquisitionForm({
   types,
@@ -47,6 +55,7 @@ export function AcquisitionForm({
 }) {
   const [kind, setKind] = useState<EquipmentAcquisitionKind>("purchase");
   const [nextKey, setNextKey] = useState(1);
+  const [source, setSource] = useState(DEFAULT_SOURCE);
   const emptyLine = (key: number): Line => ({
     key,
     typeId: null,
@@ -83,10 +92,12 @@ export function AcquisitionForm({
       onSuccess={() => {
         setLines([emptyLine(nextKey)]);
         setNextKey((k) => k + 1);
+        setSource(DEFAULT_SOURCE);
       }}
       className="space-y-6"
     >
       <input type="hidden" name="lines" value={JSON.stringify(payload)} />
+      <input type="hidden" name="source" value={source} />
 
       <div className="grid gap-4 md:grid-cols-4">
         <div className="space-y-2">
@@ -125,18 +136,25 @@ export function AcquisitionForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="acq-source">Procedencia</Label>
-          <Input
-            id="acq-source"
-            name="source"
-            list="acq-sources"
-            defaultValue="AMS"
-            required
-          />
-          <datalist id="acq-sources">
-            {SOURCE_SUGGESTIONS.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          <Combobox
+            value={SOURCE_SUGGESTIONS.includes(source) ? source : ""}
+            onValueChange={setSource}
+            inputValue={source}
+            onInputValueChange={setSource}
+            preserveInputOnBlur
+            openOnFocus
+          >
+            <ComboboxAnchor className="h-10 rounded-full px-4">
+              <ComboboxInput id="acq-source" required />
+            </ComboboxAnchor>
+            <ComboboxContent>
+              {SOURCE_SUGGESTIONS.map((suggestion) => (
+                <ComboboxItem key={suggestion} value={suggestion} outset>
+                  {suggestion}
+                </ComboboxItem>
+              ))}
+            </ComboboxContent>
+          </Combobox>
         </div>
         <div className="space-y-2">
           <Label htmlFor="acq-description">Descripción</Label>

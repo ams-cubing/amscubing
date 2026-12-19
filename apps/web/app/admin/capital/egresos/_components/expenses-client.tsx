@@ -19,6 +19,7 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 
 import {
   createExpenseAction,
@@ -92,11 +93,11 @@ export function ExpensesClient({
             onChange={(e) => setSearch(e.target.value)}
             className="w-64 bg-white"
           />
-          <select
+          <NativeSelect
             aria-label="Filtrar por delegado"
             value={holderFilter}
             onChange={(e) => setHolderFilter(e.target.value)}
-            className="h-9 rounded-md border border-black/15 bg-white px-2.5 text-sm"
+            className="w-auto"
           >
             <option value="all">Todos los delegados</option>
             {delegates.map((d) => (
@@ -104,7 +105,7 @@ export function ExpensesClient({
                 {d.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
 
         <Button type="button" size="sm" onClick={openCreate}>
@@ -278,11 +279,10 @@ export function ExpensesClient({
 
             <div className="space-y-1">
               <Label htmlFor="e-holder">Delegado</Label>
-              <select
+              <NativeSelect
                 id="e-holder"
                 name="holderUserId"
                 defaultValue={editing?.holderUserId ?? ""}
-                className="h-9 w-full rounded-md border border-black/15 bg-white px-2.5 text-sm"
               >
                 <option value="">Sin delegado</option>
                 {delegates.map((d) => (
@@ -290,12 +290,12 @@ export function ExpensesClient({
                     {d.name} ({d.wcaId})
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="e-acq">Adquisición de equipo (opcional)</Label>
-              <select
+              <NativeSelect
                 id="e-acq"
                 name="equipmentAcquisitionId"
                 defaultValue={
@@ -303,7 +303,6 @@ export function ExpensesClient({
                     ? String(editing.equipmentAcquisitionId)
                     : ""
                 }
-                className="h-9 w-full rounded-md border border-black/15 bg-white px-2.5 text-sm"
               >
                 <option value="">Sin ligar</option>
                 {acquisitions.map((a) => (
@@ -311,7 +310,7 @@ export function ExpensesClient({
                     #{a.id} · {a.date} · {a.description}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

@@ -952,12 +952,12 @@ export function CardDialog({
 
             {isResultsEntryCard(card.title) ? (
               <CardSpecialSectionBoundary
-                title="Incidencias"
+                title="Incidentes"
                 fallbackLinks={
                   board.competition?.incidentsSheetUrl
                     ? [
                         {
-                          name: "Excel de incidencias",
+                          name: "Excel de incidentes",
                           url: board.competition.incidentsSheetUrl,
                         },
                       ]

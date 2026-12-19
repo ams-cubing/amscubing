@@ -6,6 +6,7 @@ import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
+  COMMON_INCIDENT_NOTES,
   INCIDENT_ATTEMPTS,
   incidentAttemptLabel,
   incidentRoundLabel,
@@ -19,8 +20,16 @@ import type {
   IncidentEventOption,
 } from "@workspace/server/wca-incident-options";
 import { Button } from "@workspace/ui/components/button";
+import { CompetitorCombobox } from "@workspace/ui/components/competitor-combobox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   removeIncidentFromCalendar,
@@ -41,8 +50,7 @@ type Draft = {
   delegateUserId: string;
 };
 
-const SELECT_CLASS =
-  "border-input bg-background h-9 w-full rounded-md border px-2 text-sm";
+const NO_DELEGATE = "none";
 
 function eventName(eventId: string) {
   return WCA_EVENTS.find((event) => event.id === eventId)?.name ?? eventId;
@@ -104,7 +112,6 @@ export function CalendarIncidentsClient({
   );
   const [pending, startTransition] = React.useTransition();
   const router = useRouter();
-  const listId = React.useId();
 
   const eventOptions: IncidentEventOption[] = React.useMemo(() => {
     const base =
@@ -146,16 +153,31 @@ export function CalendarIncidentsClient({
   }, [delegates, draft, incidents]);
 
   function handleCompetitorChange(nextName: string) {
-    if (!draft) return;
-    const match = competitors.find(
-      (c) => c.name.toLowerCase() === nextName.trim().toLowerCase(),
-    );
-    setDraft({
-      ...draft,
-      competitorName: nextName,
-      registrantId: match ? match.registrantId : null,
-      wcaId: match ? (match.wcaId ?? "") : draft.wcaId,
+    setDraft((current) => {
+      if (!current) return current;
+      const match = competitors.find(
+        (c) => c.name.toLowerCase() === nextName.trim().toLowerCase(),
+      );
+      return {
+        ...current,
+        competitorName: nextName,
+        registrantId: match ? match.registrantId : null,
+        wcaId: match ? (match.wcaId ?? "") : current.wcaId,
+      };
     });
+  }
+
+  function handleCompetitorSelect(competitor: IncidentCompetitorOption) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            competitorName: competitor.name,
+            registrantId: competitor.registrantId,
+            wcaId: competitor.wcaId ?? "",
+          }
+        : current,
+    );
   }
 
   function saveSheetUrl() {
@@ -210,7 +232,7 @@ export function CalendarIncidentsClient({
         toast.success(result.message);
         router.refresh();
       } catch {
-        toast.error("No se pudo guardar la incidencia");
+        toast.error("No se pudo guardar la incidente");
       }
     });
   }
@@ -233,7 +255,7 @@ export function CalendarIncidentsClient({
         toast.success(result.message);
         router.refresh();
       } catch {
-        toast.error("No se pudo eliminar la incidencia");
+        toast.error("No se pudo eliminar la incidente");
       }
     });
   }
@@ -243,73 +265,81 @@ export function CalendarIncidentsClient({
       <tr key={draft.incidentId ?? "new"} className="bg-muted/30 align-top">
         <td className="px-2 py-2 text-muted-foreground">{rowNumber}</td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Categoría"
-            className={SELECT_CLASS}
+          <Select
             value={draft.eventId}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                eventId: event.target.value,
-                roundNumber: 1,
-              })
+            onValueChange={(eventId) =>
+              setDraft({ ...draft, eventId, roundNumber: 1 })
             }
           >
-            {eventOptions.map((event) => (
-              <option key={event.eventId} value={event.eventId}>
-                {eventName(event.eventId)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Categoría" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {eventOptions.map((event) => (
+                <SelectItem key={event.eventId} value={event.eventId}>
+                  {eventName(event.eventId)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Ronda"
-            className={SELECT_CLASS}
-            value={draft.roundNumber}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                roundNumber: Number(event.target.value),
-              })
+          <Select
+            value={String(draft.roundNumber)}
+            onValueChange={(round) =>
+              setDraft({ ...draft, roundNumber: Number(round) })
             }
           >
-            {Array.from({ length: maxRoundsForDraft }, (_, i) => i + 1).map(
-              (round) => (
-                <option key={round} value={round}>
-                  {incidentRoundLabel(round)}
-                </option>
-              ),
-            )}
-          </select>
+            <SelectTrigger aria-label="Ronda" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Array.from({ length: maxRoundsForDraft }, (_, i) => i + 1).map(
+                (round) => (
+                  <SelectItem key={round} value={String(round)}>
+                    {incidentRoundLabel(round)}
+                  </SelectItem>
+                ),
+              )}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Intento"
-            className={SELECT_CLASS}
+          <Select
             value={draft.attempt}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                attempt: event.target.value as IncidentAttempt,
-              })
+            onValueChange={(attempt) =>
+              setDraft({ ...draft, attempt: attempt as IncidentAttempt })
             }
           >
-            {INCIDENT_ATTEMPTS.map((attempt) => (
-              <option key={attempt} value={attempt}>
-                {incidentAttemptLabel(attempt)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Intento" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {INCIDENT_ATTEMPTS.map((attempt) => (
+                <SelectItem key={attempt} value={attempt}>
+                  {incidentAttemptLabel(attempt)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
-          <Input
-            aria-label="Competidor"
-            list={competitors.length > 0 ? listId : undefined}
-            value={draft.competitorName}
-            placeholder="Nombre del competidor"
-            onChange={(event) => handleCompetitorChange(event.target.value)}
-          />
+          {competitors.length > 0 ? (
+            <CompetitorCombobox
+              competitors={competitors}
+              name={draft.competitorName}
+              placeholder="Nombre del competidor"
+              onNameChange={handleCompetitorChange}
+              onSelect={handleCompetitorSelect}
+            />
+          ) : (
+            <Input
+              aria-label="Competidor"
+              value={draft.competitorName}
+              placeholder="Nombre del competidor"
+              onChange={(event) => handleCompetitorChange(event.target.value)}
+            />
+          )}
         </td>
         <td className="px-2 py-2">
           <Input
@@ -322,32 +352,66 @@ export function CalendarIncidentsClient({
             }
           />
         </td>
-        <td className="px-2 py-2">
+        <td className="space-y-1.5 px-2 py-2">
+          <Select
+            value=""
+            onValueChange={(incident) =>
+              setDraft({
+                ...draft,
+                notes: incident,
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label="Plantilla de incidente común"
+              size="sm"
+              className="w-full"
+            >
+              <SelectValue placeholder="Plantilla de incidente común…" />
+            </SelectTrigger>
+            <SelectContent className="max-w-md">
+              {COMMON_INCIDENT_NOTES.map((incident) => (
+                <SelectItem
+                  key={incident}
+                  value={incident}
+                  className="whitespace-normal"
+                >
+                  {incident}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Input
             aria-label="Notas"
             value={draft.notes}
-            placeholder="Detalle de la incidencia"
+            placeholder="Detalle de la incidente"
             onChange={(event) =>
               setDraft({ ...draft, notes: event.target.value })
             }
           />
         </td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Delegado"
-            className={SELECT_CLASS}
-            value={draft.delegateUserId}
-            onChange={(event) =>
-              setDraft({ ...draft, delegateUserId: event.target.value })
+          <Select
+            value={draft.delegateUserId || NO_DELEGATE}
+            onValueChange={(userId) =>
+              setDraft({
+                ...draft,
+                delegateUserId: userId === NO_DELEGATE ? "" : userId,
+              })
             }
           >
-            <option value="">—</option>
-            {delegateOptions.map((delegate) => (
-              <option key={delegate.userId} value={delegate.userId}>
-                {delegate.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Delegado" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_DELEGATE}>—</SelectItem>
+              {delegateOptions.map((delegate) => (
+                <SelectItem key={delegate.userId} value={delegate.userId}>
+                  {delegate.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
           <div className="flex gap-1">
@@ -419,7 +483,7 @@ export function CalendarIncidentsClient({
       <div className="bg-card space-y-4 rounded-lg border p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Incidencias registradas</h2>
+            <h2 className="font-semibold">Incidentes registradas</h2>
             <p className="text-muted-foreground text-xs">
               {wcifLoaded
                 ? "Los competidores y categorías salen del WCIF público de la competencia."
@@ -434,27 +498,15 @@ export function CalendarIncidentsClient({
               onClick={() => setDraft(emptyDraft(eventOptions, delegates))}
             >
               <Plus className="size-4" />
-              Nueva incidencia
+              Nueva incidente
             </Button>
           ) : null}
         </div>
 
-        {competitors.length > 0 ? (
-          <datalist id={listId}>
-            {competitors.map((competitor) => (
-              <option
-                key={competitor.registrantId ?? competitor.name}
-                value={competitor.name}
-              >
-                {competitor.wcaId ?? "Nuevo"}
-              </option>
-            ))}
-          </datalist>
-        ) : null}
 
         {incidents.length === 0 && !draft ? (
           <p className="text-muted-foreground text-sm">
-            Aún no hay incidencias registradas.
+            Aún no hay incidentes registradas.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
@@ -511,7 +563,7 @@ export function CalendarIncidentsClient({
                             size="icon"
                             variant="ghost"
                             className="size-8"
-                            aria-label={`Editar incidencia ${index + 1}`}
+                            aria-label={`Editar incidente ${index + 1}`}
                             disabled={pending}
                             onClick={() =>
                               setDraft(draftFromIncident(incident))
@@ -524,7 +576,7 @@ export function CalendarIncidentsClient({
                             size="icon"
                             variant="ghost"
                             className="size-8"
-                            aria-label={`Eliminar incidencia ${index + 1}`}
+                            aria-label={`Eliminar incidente ${index + 1}`}
                             disabled={pending}
                             onClick={() => removeIncident(incident)}
                           >

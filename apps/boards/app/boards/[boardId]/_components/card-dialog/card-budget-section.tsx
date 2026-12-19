@@ -32,6 +32,13 @@ import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { cn } from "@workspace/ui/lib/utils";
 
 import { getCalendarUrl } from "@/lib/urls";
@@ -1423,34 +1430,37 @@ export function CardBudgetSection({
                     aria-label="Monto real"
                   />
                   {line.kind === "expense" && !line.isSystem ? (
-                    <select
-                      className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                    <Select
                       value={line.receiptStatus}
                       disabled={!canEditActuals || pending}
-                      onChange={(e) =>
+                      onValueChange={(value) =>
                         setActualLines((rows) =>
                           rows.map((row) =>
                             row.id === line.id
                               ? {
                                   ...row,
-                                  receiptStatus: e.target
-                                    .value as BudgetReceiptStatus,
+                                  receiptStatus: value as BudgetReceiptStatus,
                                 }
                               : row,
                           ),
                         )
                       }
                     >
-                      {(
-                        Object.keys(
-                          BUDGET_RECEIPT_STATUS_LABELS,
-                        ) as BudgetReceiptStatus[]
-                      ).map((status) => (
-                        <option key={status} value={status}>
-                          {BUDGET_RECEIPT_STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger aria-label="Comprobante">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(
+                          Object.keys(
+                            BUDGET_RECEIPT_STATUS_LABELS,
+                          ) as BudgetReceiptStatus[]
+                        ).map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {BUDGET_RECEIPT_STATUS_LABELS[status]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   ) : (
                     <p className="text-muted-foreground self-center text-xs">
                       {stripeEditable
@@ -1722,34 +1732,37 @@ export function CardBudgetSection({
                     aria-label="Monto real"
                   />
                   {line.kind === "expense" ? (
-                    <select
-                      className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                    <Select
                       value={line.receiptStatus}
                       disabled={pending}
-                      onChange={(e) =>
+                      onValueChange={(value) =>
                         setNewLines((rows) =>
                           rows.map((row) =>
                             row.key === line.key
                               ? {
                                   ...row,
-                                  receiptStatus: e.target
-                                    .value as BudgetReceiptStatus,
+                                  receiptStatus: value as BudgetReceiptStatus,
                                 }
                               : row,
                           ),
                         )
                       }
                     >
-                      {(
-                        Object.keys(
-                          BUDGET_RECEIPT_STATUS_LABELS,
-                        ) as BudgetReceiptStatus[]
-                      ).map((status) => (
-                        <option key={status} value={status}>
-                          {BUDGET_RECEIPT_STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger aria-label="Comprobante">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(
+                          Object.keys(
+                            BUDGET_RECEIPT_STATUS_LABELS,
+                          ) as BudgetReceiptStatus[]
+                        ).map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {BUDGET_RECEIPT_STATUS_LABELS[status]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   ) : null}
                 </div>
                 {line.kind === "expense" &&
@@ -1982,38 +1995,42 @@ function BudgetEquipmentPurchase({
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="budget-equip-type">Tipo</Label>
-          <select
-            id="budget-equip-type"
-            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+          <Select
             value={typeId}
             disabled={pending || !options}
-            onChange={(e) => setTypeId(e.target.value)}
+            onValueChange={setTypeId}
           >
-            <option value="">Selecciona…</option>
-            {(options?.types ?? []).map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="budget-equip-type" className="w-full">
+              <SelectValue placeholder="Selecciona…" />
+            </SelectTrigger>
+            <SelectContent>
+              {(options?.types ?? []).map((type) => (
+                <SelectItem key={type.id} value={String(type.id)}>
+                  {type.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor="budget-equip-guardian">Guardián</Label>
-          <select
-            id="budget-equip-guardian"
-            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+          <Select
             value={guardianId}
             disabled={pending || !options}
-            onChange={(e) => setGuardianId(e.target.value)}
+            onValueChange={setGuardianId}
           >
-            <option value="">Selecciona…</option>
-            {(options?.guardians ?? []).map((guardian) => (
-              <option key={guardian.id} value={guardian.id}>
-                {guardian.name}
-                {guardian.wcaId ? ` (${guardian.wcaId})` : ""}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="budget-equip-guardian" className="w-full">
+              <SelectValue placeholder="Selecciona…" />
+            </SelectTrigger>
+            <SelectContent>
+              {(options?.guardians ?? []).map((guardian) => (
+                <SelectItem key={guardian.id} value={String(guardian.id)}>
+                  {guardian.name}
+                  {guardian.wcaId ? ` (${guardian.wcaId})` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor="budget-equip-qty">Cantidad</Label>

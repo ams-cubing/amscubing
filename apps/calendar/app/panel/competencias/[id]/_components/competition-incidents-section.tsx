@@ -42,19 +42,19 @@ export async function CompetitionIncidentsSection({
         <div>
           <h2 className="flex items-center gap-2 font-semibold">
             <ClipboardList className="size-4" />
-            Incidencias de papeletas
+            Incidentes de papeletas
           </h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Registro de incidencias durante la captura de resultados. Se
+            Registro de incidentes durante la captura de resultados. Se
             comparte con la tarjeta del tablero.
           </p>
         </div>
         <Badge variant="outline">
           {count === 0
-            ? "Sin incidencias"
+            ? "Sin incidentes"
             : count === 1
-              ? "1 incidencia"
-              : `${count} incidencias`}
+              ? "1 incidente"
+              : `${count} incidentes`}
         </Badge>
       </div>
 
@@ -66,7 +66,7 @@ export async function CompetitionIncidentsSection({
             rel="noreferrer"
             className="text-muted-foreground inline-flex items-center gap-1 text-xs hover:underline"
           >
-            Excel de respaldo de incidencias
+            Excel de respaldo de incidentes
             <ExternalLink className="size-3" />
           </a>
         </div>
@@ -75,9 +75,9 @@ export async function CompetitionIncidentsSection({
       <Button asChild size="sm">
         <Link
           prefetch={false}
-          href={`/panel/competencias/${competitionId}/incidencias` as Route}
+          href={`/panel/competencias/${competitionId}/incidentes` as Route}
         >
-          {count > 0 ? "Ver y registrar incidencias" : "Registrar incidencias"}
+          {count > 0 ? "Ver y registrar incidentes" : "Registrar incidentes"}
         </Link>
       </Button>
     </section>

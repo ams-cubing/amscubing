@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BETA_FEATURES } from "@workspace/db/beta-feature-labels";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Label } from "@workspace/ui/components/label";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 
 import {
   OrganizerCombobox,
@@ -49,9 +50,8 @@ export function GrantBetaFeatureForm() {
 
       <div className="space-y-2">
         <Label htmlFor="beta-feature">Función beta</Label>
-        <select
+        <NativeSelect
           id="beta-feature"
-          className="flex h-10 w-full rounded-md border border-black/15 bg-white px-3 text-sm"
           value={featureKey}
           onChange={(event) => setFeatureKey(event.target.value)}
         >
@@ -60,7 +60,7 @@ export function GrantBetaFeatureForm() {
               {meta.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         {selectedFeature ? (
           <p className="text-xs text-black/55">{selectedFeature[1].description}</p>
         ) : null}
