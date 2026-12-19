@@ -429,7 +429,7 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     list: "Por Hacer",
     labels: ["during_competition", "scoring", "staff"],
     description:
-      "Asegurarse de que los resultados se suban en vivo en la WCA Live, con doble revisión de cada grupo capturado.\n\nRegistra en la sección **Incidencias** de esta tarjeta las incidencias de las papeletas. Si la sección falla, usa el Excel de incidencias enlazado en la tarjeta.",
+      "Asegurarse de que los resultados se suban en vivo en la WCA Live, con doble revisión de cada grupo capturado.\n\nRegistra en la sección **Incidentes** de esta tarjeta las incidentes de las papeletas. Si la sección falla, usa el Excel de incidentes enlazado en la tarjeta.",
   },
   {
     title: "Documentar y comunicar el evento en redes",

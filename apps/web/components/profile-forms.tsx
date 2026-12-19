@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { saveProfile, setPermission } from "@/app/cuenta/actions";
 import { roleLabel } from "@workspace/auth/permissions";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 const initial = { ok: false, message: "" };
 const field =
   "mt-2 w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-ams-navy";
@@ -102,7 +103,7 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
       </label>
       <label className="text-sm font-bold">
         Aplicación
-        <select
+        <NativeSelect
           name="scope"
           value={scope}
           onChange={(event) =>
@@ -115,11 +116,11 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
               {scope === "blog" ? "Blog" : "Cursos"}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="text-sm font-bold">
         Permiso
-        <select key={scope} name="role" className={field}>
+        <NativeSelect key={scope} name="role" className={field}>
           <option value="none">Retirar permiso de gestión</option>
           <option value="administrator">Administrador</option>
           <option value="developer">Desarrollador</option>
@@ -128,7 +129,7 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
           ) : (
             <option value="instructor">Instructor (Cursos)</option>
           )}
-        </select>
+        </NativeSelect>
       </label>
       <div className="flex items-end">
         <button disabled={pending} className={button}>

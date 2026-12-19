@@ -24,6 +24,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   loadCompetitionDetailsCard,
@@ -300,19 +307,22 @@ export function CardCompetitionDetailsSection({
               eventId={mainEventId || "333"}
               className="text-xl leading-none"
             />
-            <select
-              id="details-main-event"
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+            <Select
               value={mainEventId}
               disabled={!editable}
-              onChange={(event) => setMainEventId(event.target.value)}
+              onValueChange={setMainEventId}
             >
-              {data.events.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="details-main-event" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {data.events.map((event) => (
+                  <SelectItem key={event.id} value={event.id}>
+                    {event.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           {mainEventId !== "333" ? (
             <p className="text-muted-foreground text-xs">

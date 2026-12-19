@@ -199,7 +199,7 @@ export const DELEGATE_REPORT_CARD: TemplateCard = {
   list: "Por Hacer",
   labels: ["post_celebrate"],
   description:
-    "**Objetivo:** Subir el informe del delegado en la página WCA de la competencia. **Solo el delegado completa esta tarjeta.**\n\nTras el evento, entra a la competencia en la WCA → **Delegate Report** y completa el informe (asistencia, incidencias, equipo, etc.).\n\n**Nota:** Los organizadores pueden ver el avance, pero no mueven ni marcan esta tarjeta.",
+    "**Objetivo:** Subir el informe del delegado en la página WCA de la competencia. **Solo el delegado completa esta tarjeta.**\n\nTras el evento, entra a la competencia en la WCA → **Delegate Report** y completa el informe (asistencia, incidentes, equipo, etc.).\n\n**Nota:** Los organizadores pueden ver el avance, pero no mueven ni marcan esta tarjeta.",
 };
 
 export const WCA_RESULTS_CARD: TemplateCard = {
@@ -460,7 +460,7 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
     list: "Por Hacer",
     labels: ["post_celebrate", "during_competition"],
     description:
-      "**Objetivo:**  \nDefinir el proceso de captura durante la competencia.\n\n**Pasos:**\n\n1. Asigna a las personas encargadas de la captura. Se requieren al menos **2 personas** para esta tarea.\n2. En caso de que el staff sea nuevo o nunca haya capturado, solicita a tu delegado que lo capacite antes de iniciar el evento.\n3. Una vez que un capturador finalice la captura completa de un grupo, **una persona diferente** deberá realizar una segunda revisión.\n4. La persona que realice la segunda revisión deberá juntar las papeletas (importante: no engrapar ni usar cinta adhesiva) y firmar al reverso de la última papeleta, o en la portada en caso de existir.\n5. Verifica que no falte ninguna papeleta y, al finalizar el evento, entrega todas de forma ordenada al delegado para su resguardo.\n6. Registra en la sección **Incidencias** de esta tarjeta las incidencias de las papeletas (categoría, ronda, intento, competidor, notas y delegado). Si la sección falla, usa el Excel de incidencias enlazado en la tarjeta.\n\n**Nota:**  \nSi falta alguna papeleta debes informar al delegado inmediatamente.",
+      "**Objetivo:**  \nDefinir el proceso de captura durante la competencia.\n\n**Pasos:**\n\n1. Asigna a las personas encargadas de la captura. Se requieren al menos **2 personas** para esta tarea.\n2. En caso de que el staff sea nuevo o nunca haya capturado, solicita a tu delegado que lo capacite antes de iniciar el evento.\n3. Una vez que un capturador finalice la captura completa de un grupo, **una persona diferente** deberá realizar una segunda revisión.\n4. La persona que realice la segunda revisión deberá juntar las papeletas (importante: no engrapar ni usar cinta adhesiva) y firmar al reverso de la última papeleta, o en la portada en caso de existir.\n5. Verifica que no falte ninguna papeleta y, al finalizar el evento, entrega todas de forma ordenada al delegado para su resguardo.\n6. Registra en la sección **Incidentes** de esta tarjeta las incidentes de las papeletas (categoría, ronda, intento, competidor, notas y delegado). Si la sección falla, usa el Excel de incidentes enlazado en la tarjeta.\n\n**Nota:**  \nSi falta alguna papeleta debes informar al delegado inmediatamente.",
   },
   DELEGATE_REPORT_CARD,
   WCA_RESULTS_CARD,

@@ -12,6 +12,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 
 const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
   short_text: "Texto corto",
@@ -119,9 +120,8 @@ export function FieldEditor({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`${baseId}-type-${field.id}`}>Tipo</Label>
-                <select
+                <NativeSelect
                   id={`${baseId}-type-${field.id}`}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none"
                   value={field.type}
                   onChange={(e) =>
                     updateField(index, {
@@ -134,7 +134,7 @@ export function FieldEditor({
                       {FIELD_TYPE_LABELS[type]}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             </div>
             <div className="space-y-1.5">

@@ -87,7 +87,7 @@ async function loadAssignedDelegates(
 async function prepareDelegateMutation(competitionId: number) {
   const auth = await requireDelegate();
   if (!auth.ok) {
-    return { ok: false as const, message: "Solo delegados pueden editar incidencias" };
+    return { ok: false as const, message: "Solo delegados pueden editar incidentes" };
   }
   const actor = auth.session.user;
   const competition = await db.query.competitions.findFirst({
@@ -105,7 +105,7 @@ async function prepareDelegateMutation(competitionId: number) {
   if (!allowed) {
     return {
       ok: false as const,
-      message: "Espera unos minutos antes de seguir editando las incidencias",
+      message: "Espera unos minutos antes de seguir editando las incidentes",
     };
   }
   return { ok: true as const, actor, competitionId };
@@ -116,7 +116,7 @@ export async function saveIncidentFromCalendar(
 ): Promise<CalendarIncidentsMutationResult> {
   const parsed = saveSchema.safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, message: "Revisa los datos de la incidencia" };
+    return { ok: false, message: "Revisa los datos de la incidente" };
   }
   const input = parsed.data;
   const prepared = await prepareDelegateMutation(input.competitionId);
@@ -185,11 +185,11 @@ export async function saveIncidentFromCalendar(
   );
 
   revalidatePath(`/panel/competencias/${competitionId}`);
-  revalidatePath(`/panel/competencias/${competitionId}/incidencias`);
+  revalidatePath(`/panel/competencias/${competitionId}/incidentes`);
 
   return {
     ok: true,
-    message: input.incidentId ? "Incidencia actualizada" : "Incidencia agregada",
+    message: input.incidentId ? "Incidente actualizada" : "Incidente agregada",
     incidents: await listCompetitionIncidents(db, competitionId),
   };
 }
@@ -218,11 +218,11 @@ export async function removeIncidentFromCalendar(
   });
 
   revalidatePath(`/panel/competencias/${competitionId}`);
-  revalidatePath(`/panel/competencias/${competitionId}/incidencias`);
+  revalidatePath(`/panel/competencias/${competitionId}/incidentes`);
 
   return {
     ok: true,
-    message: "Incidencia eliminada",
+    message: "Incidente eliminada",
     incidents: await listCompetitionIncidents(db, competitionId),
   };
 }
@@ -257,7 +257,7 @@ export async function saveIncidentsSheetUrlFromCalendar(
   });
 
   revalidatePath(`/panel/competencias/${competitionId}`);
-  revalidatePath(`/panel/competencias/${competitionId}/incidencias`);
+  revalidatePath(`/panel/competencias/${competitionId}/incidentes`);
 
   return {
     ok: true,

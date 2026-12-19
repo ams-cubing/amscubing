@@ -70,7 +70,7 @@ export type IncidentsMutationResult =
 async function incidentsCardCompetitionId(boardId: number, cardId: number) {
   const card = await assertCardOnBoard(boardId, cardId);
   if (!isResultsEntryCard(card.title)) {
-    throw new Error("Esta tarjeta no maneja incidencias");
+    throw new Error("Esta tarjeta no maneja incidentes");
   }
   const board = await db.query.boards.findFirst({
     where: eq(boards.id, boardId),
@@ -205,7 +205,7 @@ async function prepareMutation(
   if (!allowed) {
     return {
       ok: false as const,
-      message: "Espera unos minutos antes de seguir editando las incidencias",
+      message: "Espera unos minutos antes de seguir editando las incidentes",
     };
   }
   return { ok: true as const, actor, competitionId };
@@ -216,7 +216,7 @@ export async function saveIncidentFromCard(
 ): Promise<IncidentsMutationResult> {
   const parsed = saveSchema.safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, message: "Revisa los datos de la incidencia" };
+    return { ok: false, message: "Revisa los datos de la incidente" };
   }
   const input = parsed.data;
   const prepared = await prepareMutation(input.boardId, input.cardId, {
@@ -283,8 +283,8 @@ export async function saveIncidentFromCard(
     details: {
       tool: "incidents",
       summary: input.incidentId
-        ? `actualizó la incidencia de ${input.competitorName.trim()}`
-        : `registró una incidencia de ${input.competitorName.trim()}`,
+        ? `actualizó la incidente de ${input.competitorName.trim()}`
+        : `registró una incidente de ${input.competitorName.trim()}`,
     },
   });
 
@@ -303,7 +303,7 @@ export async function saveIncidentFromCard(
 
   return {
     ok: true,
-    message: input.incidentId ? "Incidencia actualizada" : "Incidencia agregada",
+    message: input.incidentId ? "Incidente actualizada" : "Incidente agregada",
     incidents: await listCompetitionIncidents(db, competitionId),
   };
 }
@@ -340,7 +340,7 @@ export async function removeIncidentFromCard(
     action: "card_updated",
     details: {
       tool: "incidents",
-      summary: "eliminó una incidencia",
+      summary: "eliminó una incidente",
     },
   });
 
@@ -356,7 +356,7 @@ export async function removeIncidentFromCard(
 
   return {
     ok: true,
-    message: "Incidencia eliminada",
+    message: "Incidente eliminada",
     incidents: await listCompetitionIncidents(db, competitionId),
   };
 }
@@ -393,8 +393,8 @@ export async function saveIncidentsSheetUrl(
     details: {
       tool: "incidents",
       summary: input.url
-        ? "guardó el enlace de la hoja de incidencias"
-        : "eliminó el enlace de la hoja de incidencias",
+        ? "guardó el enlace de la hoja de incidentes"
+        : "eliminó el enlace de la hoja de incidentes",
     },
   });
 

@@ -20,6 +20,7 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 
 import {
   createSettlementAction,
@@ -127,11 +128,11 @@ export function SettlementsClient({
             onChange={(e) => setSearch(e.target.value)}
             className="w-64 bg-white"
           />
-          <select
+          <NativeSelect
             aria-label="Filtrar por delegado"
             value={holderFilter}
             onChange={(e) => setHolderFilter(e.target.value)}
-            className="h-9 rounded-md border border-black/15 bg-white px-2.5 text-sm"
+            className="w-auto"
           >
             <option value="all">Todos los delegados</option>
             {delegates.map((d) => (
@@ -140,12 +141,12 @@ export function SettlementsClient({
               </option>
             ))}
             <option value="unassigned">Sin delegado</option>
-          </select>
-          <select
+          </NativeSelect>
+          <NativeSelect
             aria-label="Filtrar por año"
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
-            className="h-9 rounded-md border border-black/15 bg-white px-2.5 text-sm"
+            className="w-auto"
           >
             <option value="all">Todos los años</option>
             {years.map((y) => (
@@ -153,7 +154,7 @@ export function SettlementsClient({
                 {y}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <label className="flex items-center gap-1.5 text-sm">
             <input
               type="checkbox"
@@ -337,7 +338,7 @@ export function SettlementsClient({
                 <Label htmlFor="s-comp">
                   Competencia en sistema (opcional)
                 </Label>
-                <select
+                <NativeSelect
                   id="s-comp"
                   name="competitionId"
                   value={selectedCompId}
@@ -366,7 +367,7 @@ export function SettlementsClient({
                       {c.budgetId ? " · Presupuesto" : ""}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1">
@@ -392,15 +393,14 @@ export function SettlementsClient({
 
               <div className="space-y-1">
                 <Label htmlFor="s-status">Estado</Label>
-                <select
+                <NativeSelect
                   id="s-status"
                   name="status"
                   defaultValue={editing?.status ?? "settled"}
-                  className="h-9 w-full rounded-md border border-black/15 bg-white px-2.5 text-sm"
                 >
                   <option value="settled">Liquidado</option>
                   <option value="pending">Pendiente</option>
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1">
@@ -414,11 +414,10 @@ export function SettlementsClient({
 
               <div className="space-y-1">
                 <Label htmlFor="s-holder">Delegado (resguardo)</Label>
-                <select
+                <NativeSelect
                   id="s-holder"
                   name="holderUserId"
                   defaultValue={editing?.holderUserId ?? ""}
-                  className="h-9 w-full rounded-md border border-black/15 bg-white px-2.5 text-sm"
                 >
                   <option value="">Sin delegado</option>
                   {delegates.map((d) => (
@@ -426,7 +425,7 @@ export function SettlementsClient({
                       {d.name} ({d.wcaId})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1">

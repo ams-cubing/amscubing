@@ -6,6 +6,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
+  COMMON_INCIDENT_NOTES,
   INCIDENT_ATTEMPTS,
   incidentAttemptLabel,
   incidentRoundLabel,
@@ -15,8 +16,16 @@ import {
 import type { CompetitionIncidentEntry } from "@workspace/db/competition-incidents";
 import { WCA_EVENTS } from "@workspace/db/competition-format-rules";
 import { Button } from "@workspace/ui/components/button";
+import { CompetitorCombobox } from "@workspace/ui/components/competitor-combobox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   loadIncidentsCard,
@@ -42,8 +51,9 @@ type Draft = {
   delegateUserId: string;
 };
 
-const SELECT_CLASS =
-  "border-input bg-background h-9 w-full rounded-md border px-2 text-sm";
+const NO_DELEGATE = "none";
+
+type CompetitorOption = IncidentsCardData["competitors"][number];
 
 function eventName(eventId: string) {
   return WCA_EVENTS.find((event) => event.id === eventId)?.name ?? eventId;
@@ -120,7 +130,7 @@ function SheetUrlField({
       {!readOnly ? (
         <div className="space-y-1.5">
           <Label htmlFor={`incidents-sheet-${cardId}`}>
-            Excel de incidencias (respaldo)
+            Excel de incidentes (respaldo)
           </Label>
           <Input
             id={`incidents-sheet-${cardId}`}
@@ -143,12 +153,12 @@ function SheetUrlField({
       ) : null}
       {saved ? (
         <CardFallbackLinks
-          note="Si la tabla falla, registra las incidencias en el Excel:"
-          links={[{ name: "Excel de incidencias", url: saved }]}
+          note="Si la tabla falla, registra las incidentes en el Excel:"
+          links={[{ name: "Excel de incidentes", url: saved }]}
         />
       ) : readOnly ? (
         <p className="text-muted-foreground text-xs">
-          Aún no hay Excel de incidencias enlazado.
+          Aún no hay Excel de incidentes enlazado.
         </p>
       ) : null}
     </div>
@@ -183,7 +193,7 @@ export function CardIncidentsSection({
       .catch(() => {
         if (!cancelled) {
           setData(null);
-          toast.error("No se pudieron cargar las incidencias");
+          toast.error("No se pudieron cargar las incidentes");
         }
       });
     return () => {
@@ -191,7 +201,7 @@ export function CardIncidentsSection({
     };
   }, [board.competition, board.id, cardId]);
 
-  const heading = <h3 className="text-sm font-semibold">Incidencias</h3>;
+  const heading = <h3 className="text-sm font-semibold">Incidentes</h3>;
 
   if (!board.competition) {
     return (
@@ -199,7 +209,7 @@ export function CardIncidentsSection({
         {heading}
         <p className="text-muted-foreground text-sm">
           Este tablero no está ligado a una competencia; no se pueden registrar
-          incidencias.
+          incidentes.
         </p>
       </section>
     );
@@ -219,13 +229,13 @@ export function CardIncidentsSection({
       <section className="space-y-2 rounded-lg border border-dashed p-4">
         {heading}
         <p className="text-muted-foreground text-sm">
-          No se pudieron cargar las incidencias.
+          No se pudieron cargar las incidentes.
         </p>
         {board.competition.incidentsSheetUrl ? (
           <CardFallbackLinks
             links={[
               {
-                name: "Excel de incidencias",
+                name: "Excel de incidentes",
                 url: board.competition.incidentsSheetUrl,
               },
             ]}
@@ -250,7 +260,7 @@ export function CardIncidentsSection({
       <section className="space-y-3 rounded-lg border p-4">
         {heading}
         <p className="text-muted-foreground text-xs leading-5">
-          Enlaza aquí el Excel donde se registran las incidencias de las
+          Enlaza aquí el Excel donde se registran las incidentes de las
           papeletas.
         </p>
         {sheetField}
@@ -302,7 +312,7 @@ export function CardIncidentsSection({
           toast.error(result.message);
         }
       } catch {
-        toast.error("No se pudieron actualizar las incidencias");
+        toast.error("No se pudieron actualizar las incidentes");
       }
     });
   };
@@ -337,7 +347,7 @@ export function CardIncidentsSection({
   };
 
   const remove = (incident: CompetitionIncidentEntry) => {
-    if (!window.confirm("¿Eliminar esta incidencia?")) return;
+    if (!window.confirm("¿Eliminar esta incidente?")) return;
     runMutation(
       () =>
         removeIncidentFromCard({
@@ -352,93 +362,121 @@ export function CardIncidentsSection({
   };
 
   const setCompetitorName = (name: string) => {
-    if (!draft) return;
-    const match = competitorsByName.get(name.trim());
-    setDraft({
-      ...draft,
-      competitorName: name,
-      registrantId: match?.registrantId ?? null,
-      wcaId: match ? (match.wcaId ?? "") : draft.wcaId,
+    setDraft((current) => {
+      if (!current) return current;
+      const match = competitorsByName.get(name.trim());
+      return {
+        ...current,
+        competitorName: name,
+        registrantId: match?.registrantId ?? null,
+        wcaId: match ? (match.wcaId ?? "") : current.wcaId,
+      };
     });
   };
 
-  const listId = `incident-competitors-${cardId}`;
+  const selectCompetitor = (competitor: CompetitorOption) => {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            competitorName: competitor.name,
+            registrantId: competitor.registrantId,
+            wcaId: competitor.wcaId ?? "",
+          }
+        : current,
+    );
+  };
+
   const editRow = (rowNumber: number) =>
     draft ? (
       <tr key="draft" className="bg-muted/30 align-top">
         <td className="px-2 py-2 text-muted-foreground">{rowNumber}</td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Categoría"
-            className={SELECT_CLASS}
+          <Select
             value={draft.eventId}
             disabled={pending}
-            onChange={(event) =>
-              setDraft({ ...draft, eventId: event.target.value, roundNumber: 1 })
+            onValueChange={(eventId) =>
+              setDraft({ ...draft, eventId, roundNumber: 1 })
             }
           >
-            {draft.eventId ? null : <option value="">Elige…</option>}
-            {eventOptions.map((eventId) => (
-              <option key={eventId} value={eventId}>
-                {eventName(eventId)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Categoría" className="w-full">
+              <SelectValue placeholder="Elige…" />
+            </SelectTrigger>
+            <SelectContent>
+              {eventOptions.map((eventId) => (
+                <SelectItem key={eventId} value={eventId}>
+                  <WcaEventIcon eventId={eventId} />
+                  {eventName(eventId)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Ronda"
-            className={SELECT_CLASS}
-            value={draft.roundNumber}
+          <Select
+            value={String(draft.roundNumber)}
             disabled={pending}
-            onChange={(event) =>
-              setDraft({ ...draft, roundNumber: Number(event.target.value) })
+            onValueChange={(round) =>
+              setDraft({ ...draft, roundNumber: Number(round) })
             }
           >
-            {Array.from(
-              { length: Math.max(roundCount, draft.roundNumber) },
-              (_, index) => index + 1,
-            ).map((round) => (
-              <option key={round} value={round}>
-                {incidentRoundLabel(round)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Ronda" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Array.from(
+                { length: Math.max(roundCount, draft.roundNumber) },
+                (_, index) => index + 1,
+              ).map((round) => (
+                <SelectItem key={round} value={String(round)}>
+                  {incidentRoundLabel(round)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Intento"
-            className={SELECT_CLASS}
+          <Select
             value={draft.attempt}
             disabled={pending}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                attempt: event.target.value as IncidentAttempt,
-              })
+            onValueChange={(attempt) =>
+              setDraft({ ...draft, attempt: attempt as IncidentAttempt })
             }
           >
-            {INCIDENT_ATTEMPTS.map((attempt) => (
-              <option key={attempt} value={attempt}>
-                {incidentAttemptLabel(attempt)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Intento" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {INCIDENT_ATTEMPTS.map((attempt) => (
+                <SelectItem key={attempt} value={attempt}>
+                  {incidentAttemptLabel(attempt)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
-          <Input
-            aria-label="Competidor"
-            className="h-9"
-            list={competitors.length > 0 ? listId : undefined}
-            placeholder={
-              competitors.length > 0 ? "Busca por nombre" : "Nombre"
-            }
-            value={draft.competitorName}
-            maxLength={200}
-            disabled={pending}
-            autoFocus
-            onChange={(event) => setCompetitorName(event.target.value)}
-          />
+          {competitors.length > 0 ? (
+            <CompetitorCombobox
+              competitors={competitors}
+              name={draft.competitorName}
+              disabled={pending}
+              onNameChange={setCompetitorName}
+              onSelect={selectCompetitor}
+              autoFocus
+            />
+          ) : (
+            <Input
+              aria-label="Competidor"
+              className="h-9"
+              placeholder="Nombre"
+              value={draft.competitorName}
+              maxLength={200}
+              disabled={pending}
+              autoFocus
+              onChange={(event) => setCompetitorName(event.target.value)}
+            />
+          )}
         </td>
         <td className="px-2 py-2">
           <Input
@@ -454,7 +492,36 @@ export function CardIncidentsSection({
             }
           />
         </td>
-        <td className="px-2 py-2">
+        <td className="space-y-1.5 px-2 py-2">
+          <Select
+            value=""
+            disabled={pending}
+            onValueChange={(incident) =>
+              setDraft({
+                ...draft,
+                notes: incident,
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label="Plantilla de incidente común"
+              size="sm"
+              className="w-full"
+            >
+              <SelectValue placeholder="Plantilla de incidente común…" />
+            </SelectTrigger>
+            <SelectContent className="max-w-md">
+              {COMMON_INCIDENT_NOTES.map((incident) => (
+                <SelectItem
+                  key={incident}
+                  value={incident}
+                  className="whitespace-normal"
+                >
+                  {incident}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Input
             aria-label="Notas"
             className="h-9"
@@ -472,22 +539,28 @@ export function CardIncidentsSection({
           />
         </td>
         <td className="px-2 py-2">
-          <select
-            aria-label="Delegado"
-            className={SELECT_CLASS}
-            value={draft.delegateUserId}
+          <Select
+            value={draft.delegateUserId || NO_DELEGATE}
             disabled={pending}
-            onChange={(event) =>
-              setDraft({ ...draft, delegateUserId: event.target.value })
+            onValueChange={(userId) =>
+              setDraft({
+                ...draft,
+                delegateUserId: userId === NO_DELEGATE ? "" : userId,
+              })
             }
           >
-            <option value="">—</option>
-            {delegateOptions.map((delegate) => (
-              <option key={delegate.userId} value={delegate.userId}>
-                {delegate.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Delegado" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_DELEGATE}>—</SelectItem>
+              {delegateOptions.map((delegate) => (
+                <SelectItem key={delegate.userId} value={delegate.userId}>
+                  {delegate.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </td>
         <td className="px-2 py-2">
           <div className="flex gap-1">
@@ -513,7 +586,7 @@ export function CardIncidentsSection({
       <div>
         {heading}
         <p className="text-muted-foreground mt-1 text-xs leading-5">
-          Registra las incidencias de las papeletas durante la captura. Los
+          Registra las incidentes de las papeletas durante la captura. Los
           competidores salen del WCIF de la competencia.
         </p>
         {!data.wcifLoaded ? (
@@ -526,22 +599,9 @@ export function CardIncidentsSection({
 
       {sheetField}
 
-      {competitors.length > 0 ? (
-        <datalist id={listId}>
-          {competitors.map((competitor) => (
-            <option
-              key={competitor.registrantId ?? competitor.name}
-              value={competitor.name}
-            >
-              {competitor.wcaId ?? "Nuevo"}
-            </option>
-          ))}
-        </datalist>
-      ) : null}
-
       {incidents.length === 0 && !draft ? (
         <p className="text-muted-foreground text-sm">
-          Aún no hay incidencias registradas.
+          Aún no hay incidentes registradas.
         </p>
       ) : (
         <div className="overflow-x-auto rounded-md border">
@@ -604,7 +664,7 @@ export function CardIncidentsSection({
                             size="icon"
                             variant="ghost"
                             className="size-8"
-                            aria-label={`Editar incidencia ${index + 1}`}
+                            aria-label={`Editar incidente ${index + 1}`}
                             disabled={pending}
                             onClick={() =>
                               setDraft(draftFromIncident(incident))
@@ -617,7 +677,7 @@ export function CardIncidentsSection({
                             size="icon"
                             variant="ghost"
                             className="size-8"
-                            aria-label={`Eliminar incidencia ${index + 1}`}
+                            aria-label={`Eliminar incidente ${index + 1}`}
                             disabled={pending}
                             onClick={() => remove(incident)}
                           >
@@ -645,7 +705,7 @@ export function CardIncidentsSection({
           disabled={pending}
           onClick={() => setDraft(emptyDraft(data))}
         >
-          Agregar incidencia
+          Agregar incidente
         </Button>
       )}
     </section>

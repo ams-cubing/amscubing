@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, ExternalLink, Users } from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
+import { NativeSelect } from "@workspace/ui/components/native-select";
 
 import { SiteNav } from "@/components/site-nav";
 import { PageHero } from "@/components/page-hero";
@@ -79,10 +80,10 @@ export default async function CompetitionsPage({
             >
               <label className="flex min-w-48 flex-col gap-1 text-sm font-bold text-ams-navy">
                 Estado
-                <select
+                <NativeSelect
                   name="estado"
                   defaultValue={state ?? ""}
-                  className="rounded-md border border-ams-navy/20 bg-white p-2.5 font-normal"
+                  className="font-normal"
                 >
                   <option value="">Todos los estados</option>
                   {states.map((option) => (
@@ -90,14 +91,14 @@ export default async function CompetitionsPage({
                       {option}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
               <label className="flex min-w-48 flex-col gap-1 text-sm font-bold text-ams-navy">
                 Mes
-                <select
+                <NativeSelect
                   name="mes"
                   defaultValue={month ?? ""}
-                  className="rounded-md border border-ams-navy/20 bg-white p-2.5 font-normal"
+                  className="font-normal"
                 >
                   <option value="">Todos los meses</option>
                   {months.map((option) => (
@@ -105,7 +106,7 @@ export default async function CompetitionsPage({
                       {formatMonthKey(option)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
               <button
                 type="submit"

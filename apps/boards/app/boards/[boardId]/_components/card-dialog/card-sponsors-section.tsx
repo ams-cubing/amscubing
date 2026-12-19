@@ -17,6 +17,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   loadBudgetCard,
@@ -256,21 +263,23 @@ export function CardSponsorsSection({
             </div>
             <div className="space-y-1">
               <Label htmlFor="sponsor-type">Tipo</Label>
-              <select
-                id="sponsor-type"
-                className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+              <Select
                 value={draft.type}
                 disabled={pending}
-                onChange={(e) =>
-                  setDraft((d) => ({
-                    ...d,
-                    type: e.target.value as SponsorType,
-                  }))
+                onValueChange={(type) =>
+                  setDraft((d) => ({ ...d, type: type as SponsorType }))
                 }
               >
-                <option value="cash">{SPONSOR_TYPE_LABELS.cash}</option>
-                <option value="in_kind">{SPONSOR_TYPE_LABELS.in_kind}</option>
-              </select>
+                <SelectTrigger id="sponsor-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">{SPONSOR_TYPE_LABELS.cash}</SelectItem>
+                  <SelectItem value="in_kind">
+                    {SPONSOR_TYPE_LABELS.in_kind}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label htmlFor="sponsor-amount">
