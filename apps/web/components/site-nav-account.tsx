@@ -1,60 +1,41 @@
 "use client";
 
+import { useGatedNavState } from "@workspace/auth/gated-session";
 import {
   AmsAccountMenu,
   type AmsAccountUser,
-  type AmsOrganizationAccess,
 } from "@workspace/ui/components/ams-account-menu";
+import type { AmsNavState } from "@workspace/ui/components/ams-gated-app-nav";
 
 import { authClient } from "@/lib/auth-client";
 import { COURSES_URL } from "@/lib/content";
 
+const NAV_STATE_ENDPOINT = "/api/nav-state";
+
 export function SiteNavAccount({
-  showBoardsLink = false,
-  initialUser,
-  organizationAccess,
-  unreadByApp,
   webUrl,
   calendarUrl,
   boardsUrl,
   blogUrl,
   signInHref,
 }: {
-  showBoardsLink?: boolean;
-  initialUser?: AmsAccountUser | null;
-  organizationAccess?: AmsOrganizationAccess;
-  unreadByApp?: Partial<{
-    boards: number;
-    calendar: number;
-    blog: number;
-    courses: number;
-    web: number;
-  }>;
   webUrl: string;
   calendarUrl: string;
   boardsUrl: string;
   blogUrl: string;
   signInHref: string;
 }) {
-  const { data: session, isPending } = authClient.useSession();
-  const sessionUser = session?.user;
-  const user: AmsAccountUser | null | undefined = sessionUser
-    ? {
-        name: sessionUser.name,
-        image: sessionUser.image,
-        email: sessionUser.email,
-      }
-    : isPending
-      ? initialUser
-      : null;
+  const { state, isPending } =
+    useGatedNavState<AmsNavState>(NAV_STATE_ENDPOINT);
+  const user: AmsAccountUser | null = state?.user ?? null;
 
   return (
     <AmsAccountMenu
       user={user}
-      isPending={isPending && !initialUser}
-      showBoardsLink={showBoardsLink}
-      organizationAccess={organizationAccess}
-      unreadByApp={unreadByApp}
+      isPending={isPending}
+      showBoardsLink={state?.showBoardsLink ?? false}
+      organizationAccess={state?.organizationAccess}
+      unreadByApp={state?.inbox?.unreadByApp}
       urls={{
         webUrl,
         calendarUrl,

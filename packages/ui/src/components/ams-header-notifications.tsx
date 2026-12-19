@@ -1,35 +1,32 @@
+"use client";
+
 import {
   NotificationInbox,
   type NotificationInboxItem,
 } from "@workspace/ui/components/notification-inbox";
 
-type Inbox = {
+export type AmsInbox = {
   items: NotificationInboxItem[];
   unreadCount: number;
   unreadByApp?: Record<string, number>;
 };
 
-/** Server component: loads the inbox and renders it styled for the navy AMS header. */
-export async function AmsHeaderNotifications({
+/**
+ * Bell for the navy AMS header. The inbox comes from the app's nav-state
+ * request, so nothing is loaded on the server while rendering the page.
+ */
+export function AmsHeaderNotifications({
+  inbox,
   getInbox,
-  initialInbox,
   onMarkRead,
   onMarkAllRead,
 }: {
-  getInbox: () => Promise<Inbox>;
-  /** When the layout already loaded the inbox (e.g. for unreadByApp). */
-  initialInbox?: Inbox | null;
+  inbox: AmsInbox | null;
+  getInbox: () => Promise<AmsInbox>;
   onMarkRead: (id: number) => Promise<void> | void;
   onMarkAllRead: () => Promise<void> | void;
 }) {
-  let inbox: Inbox | null = initialInbox ?? null;
-  if (!inbox) {
-    try {
-      inbox = await getInbox();
-    } catch {
-      return null;
-    }
-  }
+  if (!inbox) return null;
 
   return (
     <div className="[&_button]:text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">

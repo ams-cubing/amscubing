@@ -18,6 +18,7 @@ import {
 export function AmsAppNav({
   active = null,
   user,
+  isPending = false,
   showBoardsLink = false,
   unreadByApp,
   actions,
@@ -27,6 +28,7 @@ export function AmsAppNav({
 }: {
   active?: AmsNavItemLabel | null;
   user: AmsAccountUser | null;
+  isPending?: boolean;
   showBoardsLink?: boolean;
   unreadByApp?: AmsUnreadByApp;
   actions?: ReactNode;
@@ -42,6 +44,7 @@ export function AmsAppNav({
       account={
         <AmsAccountMenu
           user={user}
+          isPending={isPending}
           showBoardsLink={showBoardsLink}
           unreadByApp={unreadByApp}
           urls={urls}

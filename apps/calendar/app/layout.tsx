@@ -3,15 +3,12 @@ import { Suspense } from "react";
 
 import "@workspace/ui/globals.css";
 import "leaflet/dist/leaflet.css";
-import { toSessionUser, type RawSessionUser } from "@workspace/auth/types";
 import { AppProviders } from "@workspace/ui/components/app-providers";
 import { PreviewBanner } from "@workspace/ui/components/preview-banner";
-import { CalendarAppNav } from "@/components/calendar-app-nav";
-import { AmsAppNav } from "@workspace/ui/components/ams-app-nav";
-import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
+import { CalendarAppNavLive } from "@/components/calendar-app-nav-live";
+import { AmsGatedAppNav } from "@workspace/ui/components/ams-gated-app-nav";
 import { AmsSiteFooter } from "@workspace/ui/components/ams-site-footer";
 import { getBlogUrl, getCoursesUrl } from "@workspace/auth/urls";
-import { getOrganizationAccess } from "@workspace/auth/organization-access";
 import { signOutAction } from "@/app/_actions/auth";
 import {
   getNotificationInbox,
@@ -19,16 +16,12 @@ import {
   markNotificationReadAction,
 } from "@/app/_actions/notifications";
 import { Toaster } from "sonner";
-import { getDelegatePanelBadges } from "@/lib/delegate-panel-badges";
-import { auth } from "@/lib/auth";
-import { canSeeBoardsNav } from "@/lib/boards";
 import {
   getBoardsUrl,
   getCalendarUrl,
   getCrossAppSignInUrl,
   getWebUrl,
 } from "@/lib/urls";
-import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 
 const fontSans = Unbounded({
@@ -69,30 +62,6 @@ export const metadata = {
   },
 };
 
-async function CalendarAppNavWrapper() {
-  const headersList = await headers();
-  const session = await auth.api.getSession({
-    headers: headersList,
-  });
-
-  const normalizedUser = session?.user
-    ? toSessionUser(session.user as RawSessionUser)
-    : null;
-
-  const isDelegate = normalizedUser?.role === "delegate";
-  const delegateBadgeCount =
-    isDelegate && normalizedUser?.wcaId
-      ? (await getDelegatePanelBadges(normalizedUser.wcaId)).total
-      : 0;
-
-  return (
-    <CalendarAppNav
-      isDelegate={isDelegate}
-      delegateBadgeCount={delegateBadgeCount}
-    />
-  );
-}
-
 function calendarNavUrls() {
   const calendarUrl = getCalendarUrl();
   return {
@@ -103,53 +72,6 @@ function calendarNavUrls() {
     coursesUrl: getCoursesUrl(),
     signInHref: getCrossAppSignInUrl(calendarUrl),
   };
-}
-
-async function CalendarAmsNavWrapper() {
-  const headersList = await headers();
-  const session = await auth.api.getSession({
-    headers: headersList,
-  });
-
-  const normalizedUser = session?.user
-    ? toSessionUser(session.user as RawSessionUser)
-    : null;
-
-  const [inbox, organizationAccess] = await Promise.all([
-    normalizedUser != null
-      ? getNotificationInbox().catch(() => null)
-      : Promise.resolve(null),
-    getOrganizationAccess(normalizedUser),
-  ]);
-
-  return (
-    <AmsAppNav
-      user={
-        normalizedUser
-          ? {
-              name: normalizedUser.name,
-              image: normalizedUser.image,
-              email: normalizedUser.email,
-            }
-          : null
-      }
-      showBoardsLink={await canSeeBoardsNav(normalizedUser)}
-      organizationAccess={organizationAccess}
-      unreadByApp={inbox?.unreadByApp}
-      actions={
-        normalizedUser != null ? (
-          <AmsHeaderNotifications
-            getInbox={getNotificationInbox}
-            initialInbox={inbox}
-            onMarkRead={markNotificationReadAction}
-            onMarkAllRead={markAllNotificationsReadAction}
-          />
-        ) : null
-      }
-      urls={calendarNavUrls()}
-      onSignOut={signOutAction}
-    />
-  );
 }
 
 export default function RootLayout({
@@ -166,15 +88,16 @@ export default function RootLayout({
           <Suspense fallback={null}>
             <PreviewBanner productionHost="calendario.amscubing.org" />
           </Suspense>
-          <Suspense
-            fallback={<AmsAppNav user={null} urls={calendarNavUrls()} />}
-          >
-            <CalendarAmsNavWrapper />
-          </Suspense>
+          <AmsGatedAppNav
+            endpoint="/api/nav-state"
+            urls={calendarNavUrls()}
+            onSignOut={signOutAction}
+            getInbox={getNotificationInbox}
+            onMarkRead={markNotificationReadAction}
+            onMarkAllRead={markAllNotificationsReadAction}
+          />
           <div className="sticky top-0 z-40">
-            <Suspense fallback={<CalendarAppNav />}>
-              <CalendarAppNavWrapper />
-            </Suspense>
+            <CalendarAppNavLive />
           </div>
           <div className="flex flex-1 flex-col">
             <div className="@container/main flex flex-1 flex-col gap-2">

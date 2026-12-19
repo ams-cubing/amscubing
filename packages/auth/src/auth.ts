@@ -2,6 +2,7 @@ import { db } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { account, user } from "@workspace/db/schema";
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { genericOAuth } from "better-auth/plugins";
@@ -11,6 +12,7 @@ import {
   mergeEarlierUsersIntoWcaStub,
   stubNeedsWcaEmailClaim,
 } from "./reconcile-wca-stub";
+import { SESSION_HINT_COOKIE, SESSION_HINT_MAX_AGE } from "./session-hint";
 import { getAuthBaseUrl, getAuthCookieDomain, getTrustedOrigins } from "./urls";
 import { resolveWcaRole } from "./wca-role";
 import { sendAuthEmail } from "./mail";
@@ -135,6 +137,28 @@ export function createAuth() {
       window: 60,
       max: 30,
       customRules: { "/get-session": false },
+    },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        const setHint = (present: boolean) =>
+          ctx.setCookie(SESSION_HINT_COOKIE, present ? "1" : "", {
+            path: "/",
+            sameSite: "lax",
+            secure: isProd || Boolean(cookieDomain),
+            domain: cookieDomain,
+            httpOnly: false,
+            maxAge: present ? SESSION_HINT_MAX_AGE : 0,
+          });
+
+        if (ctx.path === "/sign-out") {
+          setHint(false);
+        } else if (ctx.path === "/get-session") {
+          const returned = ctx.context.returned;
+          if (!isAPIError(returned) && !returned) setHint(false);
+        } else if (ctx.context.newSession) {
+          setHint(true);
+        }
+      }),
     },
     databaseHooks: {
       account: {
