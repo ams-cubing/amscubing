@@ -138,7 +138,7 @@ export function RegionMap({ regions }: RegionMapProps) {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-100 md:h-125 bg-muted/20 rounded-lg">
+      <div className="flex aspect-736/491 w-full items-center justify-center rounded-lg bg-muted/20 md:aspect-auto md:h-125">
         <div className="text-muted-foreground">Cargando mapa...</div>
       </div>
     );
@@ -146,7 +146,7 @@ export function RegionMap({ regions }: RegionMapProps) {
 
   if (!geoData) {
     return (
-      <div className="h-100 md:h-125 rounded-lg overflow-hidden border shadow-sm">
+      <div className="relative aspect-736/491 w-full overflow-hidden rounded-lg border shadow-sm md:aspect-auto md:h-125">
         <Image
           src="/mapa.png"
           alt="Mapa de regiones"

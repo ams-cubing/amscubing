@@ -77,7 +77,7 @@ export default async function DateRequestDetailPage({
     .join(", ");
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -127,6 +127,6 @@ export default async function DateRequestDetailPage({
           <Link href="/panel/solicitudes-fecha">Volver a solicitudes</Link>
         </Button>
       </div>
-    </main>
+    </div>
   );
 }

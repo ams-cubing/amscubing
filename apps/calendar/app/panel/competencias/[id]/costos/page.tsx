@@ -60,7 +60,7 @@ export default async function CompetitionBudgetPage({
 
   if (!(await competitionHasBoardsToolsBeta(db, competition.boardId))) {
     return (
-      <main className="p-4 md:p-6 lg:p-8">
+      <div>
         <div className="mx-auto max-w-2xl space-y-3">
           <h1 className="text-xl font-bold">Costos (beta)</h1>
           <p className="text-muted-foreground text-sm">
@@ -72,7 +72,7 @@ export default async function CompetitionBudgetPage({
             </Link>
           </Button>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -100,7 +100,7 @@ export default async function CompetitionBudgetPage({
       : null;
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="mx-auto max-w-4xl space-y-6 md:space-y-8">
         <div className="space-y-3">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
@@ -521,6 +521,6 @@ export default async function CompetitionBudgetPage({
           </section>
         ) : null}
       </div>
-    </main>
+    </div>
   );
 }

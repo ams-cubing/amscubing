@@ -371,7 +371,7 @@ export function CardCategoriesSection({
             {data.capacity}
           </span>
         </div>
-        <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
+        <ul className="space-y-2 md:max-h-80 md:overflow-y-auto md:pr-1">
           {data.events.map((event) => {
             const draft = drafts[event.id];
             if (!draft) return null;
@@ -407,7 +407,7 @@ export function CardCategoriesSection({
                   <WcaEventLabel event={event} />
                 </label>
                 {draft.selected ? (
-                  <div className="grid gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div className="space-y-1">
                       <Label className="text-xs">Esperados</Label>
                       <Input

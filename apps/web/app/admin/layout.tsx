@@ -49,7 +49,7 @@ function AdminShellFallback() {
   return (
     <div className="ams-container max-w-280 space-y-4 py-16" aria-hidden>
       <div className="h-8 w-64 animate-pulse rounded bg-ams-soft" />
-      <div className="h-4 w-96 animate-pulse rounded bg-ams-soft" />
+      <div className="h-4 w-full max-w-96 animate-pulse rounded bg-ams-soft" />
       <div className="h-64 w-full animate-pulse rounded-5.5 bg-ams-soft" />
     </div>
   );

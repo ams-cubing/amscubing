@@ -36,7 +36,7 @@ function PanelGuardFallback() {
   return (
     <div className="space-y-4">
       <Skeleton className="h-8 w-64" />
-      <Skeleton className="h-4 w-96" />
+      <Skeleton className="h-4 w-full max-w-96" />
       <Skeleton className="h-64 w-full" />
     </div>
   );
@@ -44,7 +44,7 @@ function PanelGuardFallback() {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="p-6">
+    <main className="p-4 md:p-6 lg:p-8">
       <Suspense fallback={<PanelGuardFallback />}>
         <PanelGuard>{children}</PanelGuard>
       </Suspense>

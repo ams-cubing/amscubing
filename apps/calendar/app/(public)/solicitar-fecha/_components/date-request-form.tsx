@@ -30,6 +30,7 @@ import {
 import { CalendarIcon } from "lucide-react";
 import { addMonths, format } from "date-fns";
 import { cn } from "@workspace/ui/lib/utils";
+import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { submitDateRequest } from "../_actions/submit-date-request";
 import { toast } from "sonner";
 import { es } from "react-day-picker/locale";
@@ -102,6 +103,7 @@ export function DateRequestForm({
   const availableDateKeys = new Set(availableDates.map(makeDateKey));
 
   const [pending, startTransition] = useTransition();
+  const isMobile = useIsMobile();
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -230,23 +232,23 @@ export function DateRequestForm({
                   disabled={!stateSelected}
                   data-invalid={!!errors.startDate || !!errors.endDate}
                   className={cn(
-                    "w-full pl-3 text-left font-normal data-[invalid=true]:ring-2 data-[invalid=true]:ring-destructive/20 dark:data-[invalid=true]:ring-destructive/40 data-[invalid=true]:border-destructive",
+                    "h-auto min-h-9 w-full shrink whitespace-normal py-2 pl-3 text-left font-normal data-[invalid=true]:ring-2 data-[invalid=true]:ring-destructive/20 dark:data-[invalid=true]:ring-destructive/40 data-[invalid=true]:border-destructive",
                     (!startDate || !stateSelected) && "text-muted-foreground",
                   )}
                 >
                   {startDate && endDate ? (
-                    <>
+                    <span className="min-w-0 flex-1">
                       {format(startDate, "PPP", { locale: es })} -{" "}
                       {format(endDate, "PPP", { locale: es })}
-                    </>
+                    </span>
                   ) : (
-                    <span>
+                    <span className="min-w-0 flex-1">
                       {stateSelected
                         ? "Selecciona la fecha"
                         : "Selecciona un estado primero"}
                     </span>
                   )}
-                  <CalendarIcon className="ml-auto opacity-50" />
+                  <CalendarIcon className="ml-auto shrink-0 opacity-50" />
                 </Button>
               </FormControl>
             </PopoverTrigger>
@@ -305,7 +307,7 @@ export function DateRequestForm({
                 }}
                 autoFocus
                 locale={es}
-                numberOfMonths={2}
+                numberOfMonths={isMobile ? 1 : 2}
                 defaultMonth={minDate}
               />
             </PopoverContent>

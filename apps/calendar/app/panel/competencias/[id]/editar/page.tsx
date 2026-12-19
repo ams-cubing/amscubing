@@ -53,7 +53,7 @@ async function PageContent({
   };
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="max-w-4xl mx-auto space-y-6 md:space-y-8">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Editar Competencia</h1>
@@ -68,7 +68,7 @@ async function PageContent({
         />
         <DeleteCompetitionDialog competitionId={competition.id} />
       </div>
-    </main>
+    </div>
   );
 }
 

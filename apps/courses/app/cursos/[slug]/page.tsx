@@ -78,9 +78,9 @@ export default async function CoursePage({
           </Link>
         </Callout>
       )}
-      <div className="grid items-start gap-7.5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid gap-5.5">
-          <article className={panelClass}>
+      <div className="grid grid-cols-1 items-start gap-7.5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 grid-cols-1 gap-5.5">
+          <article className={cn(panelClass, "min-w-0")}>
             <Pill>Formación AMS</Pill>
             <PageHeading className="mt-3 mb-6">{course.title}</PageHeading>
             <div
@@ -107,7 +107,7 @@ export default async function CoursePage({
             />
           </section>
         </div>
-        <aside className={panelClass}>
+        <aside className={cn(panelClass, "order-first min-w-0 lg:order-none")}>
           <h2 className="ams-heading mb-5 text-2xl font-bold">
             {p?.enrollment?.completedAt
               ? "¡Curso completado!"

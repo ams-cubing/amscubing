@@ -216,7 +216,7 @@ export function Editor({ post }: { post?: typeof blogPosts.$inferSelect }) {
         </div>
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="rounded-3xl bg-white p-5 sm:p-8 lg:sticky lg:top-4">
+        <aside className="order-last rounded-3xl bg-white p-5 sm:p-8 lg:sticky lg:top-4 lg:order-none">
           <AmsField label="Título">
             <Input
               required
@@ -337,7 +337,7 @@ export function Editor({ post }: { post?: typeof blogPosts.$inferSelect }) {
                         <button
                           key={key}
                           type="button"
-                          className="size-6 rounded-full border border-ams-navy/40 p-0 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-ams-red"
+                          className="size-8 rounded-full border border-ams-navy/40 p-0 sm:size-6 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-ams-red"
                           title={colorLabels[key as keyof typeof colorLabels]}
                           aria-label={`Fondo ${colorLabels[key as keyof typeof colorLabels]}`}
                           aria-pressed={s.background === key}
@@ -621,6 +621,16 @@ export function Editor({ post }: { post?: typeof blogPosts.$inferSelect }) {
             </>
           )}
         </div>
+      </div>
+      <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex justify-end gap-1.5 border-t border-ams-navy/10 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <Button
+          type="button"
+          variant="brand"
+          onClick={() => setPreview(!preview)}
+        >
+          {preview ? "Volver al editor" : "Vista previa"}
+        </Button>
+        <Submit />
       </div>
     </ActionForm>
   );

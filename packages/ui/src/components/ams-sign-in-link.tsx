@@ -46,9 +46,13 @@ export function AmsSignInLink({
   return (
     <a
       href={resolved}
-      className={cn(buttonVariants({ variant: "default", size }), className)}
+      className={cn(
+        buttonVariants({ variant: "default", size }),
+        "h-auto min-h-10 max-w-full shrink whitespace-normal py-2 text-center",
+        className,
+      )}
     >
-      <LogIn className="size-4" />
+      <LogIn className="size-4 shrink-0" />
       {label}
     </a>
   );

@@ -49,7 +49,7 @@ async function CapitalSummaryContent() {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-black/10 bg-white shadow-xs">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[44rem] text-left text-sm">
           <thead className="border-b border-black/10 bg-black/[0.03] text-xs uppercase tracking-wide text-black/60">
             <tr>
               <th className="px-4 py-3 font-semibold">Delegado</th>

@@ -97,7 +97,7 @@ async function PageContent({ params }: PageProps) {
               <div className="text-muted-foreground text-xs">Razón</div>
               <div>{loan.reason}</div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div>
                 <div className="text-muted-foreground text-xs">Préstamo</div>
                 <div>{formatEquipmentDate(loan.loanedAt)}</div>

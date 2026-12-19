@@ -10,10 +10,10 @@ async function PageContent() {
   const delegates = await getDelegatesForAvailability();
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
             <h1 className="text-2xl md:text-3xl font-bold">
               Disponibilidad de Delegados
             </h1>
@@ -33,7 +33,7 @@ async function PageContent() {
         </div>
         <AvailabilityCalendarTable delegates={delegates} />
       </div>
-    </main>
+    </div>
   );
 }
 

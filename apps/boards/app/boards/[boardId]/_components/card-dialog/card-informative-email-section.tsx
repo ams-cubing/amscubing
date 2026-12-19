@@ -352,7 +352,7 @@ export function CardInformativeEmailSection({
           </div>
           {emailPreview ? (
             <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs leading-5">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs leading-5 [&_dd]:wrap-anywhere">
                 <dt className="text-muted-foreground">De</dt>
                 <dd>
                   {emailPreview.fromName} &lt;{emailPreview.fromAddress}&gt;
@@ -427,7 +427,7 @@ export function CardInformativeEmailSection({
                 href={data.scheduleUrl.trim()}
                 target="_blank"
                 rel="noreferrer"
-                className="underline"
+                className="break-all underline"
               >
                 {data.scheduleUrl.trim()}
               </a>

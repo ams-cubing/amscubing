@@ -38,7 +38,7 @@ export default async function CompetitionCustomEmailPage({
 
   if (!(await competitionHasBoardsToolsBeta(db, competition.boardId))) {
     return (
-      <main className="p-4 md:p-6 lg:p-8">
+      <div>
         <div className="mx-auto max-w-2xl space-y-3">
           <h1 className="text-xl font-bold">Correo personalizado (beta)</h1>
           <p className="text-muted-foreground text-sm">
@@ -50,12 +50,12 @@ export default async function CompetitionCustomEmailPage({
             </Link>
           </Button>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="mx-auto max-w-3xl space-y-6 md:space-y-8">
         <div className="space-y-3">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
@@ -81,6 +81,6 @@ export default async function CompetitionCustomEmailPage({
 
         <CustomEmailForm competitionId={competitionId} />
       </div>
-    </main>
+    </div>
   );
 }

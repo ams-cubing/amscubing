@@ -328,7 +328,7 @@ function DataTableSortItem({
               aria-controls={fieldListboxId}
               variant="outline"
               size="sm"
-              className="w-44 justify-between rounded font-normal"
+              className="min-w-0 flex-1 justify-between rounded font-normal sm:w-44 sm:flex-none"
             >
               <span className="truncate">{columnLabels.get(sort.id)}</span>
               <ChevronsUpDown className="opacity-50" />
@@ -368,7 +368,7 @@ function DataTableSortItem({
           <SelectTrigger
             aria-controls={directionListboxId}
             size="sm"
-            className="w-24 rounded"
+            className="w-24 shrink-0 rounded"
           >
             <SelectValue />
           </SelectTrigger>

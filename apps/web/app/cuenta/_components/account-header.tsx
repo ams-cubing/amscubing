@@ -16,7 +16,7 @@ export function AccountHeader({
 }) {
   if (!user) {
     return (
-      <div className="ams-texture mb-10 overflow-hidden rounded-3xl bg-ams-navy p-8 text-white md:p-10">
+      <div className="ams-texture mb-10 overflow-hidden rounded-3xl bg-ams-navy p-6 text-white sm:p-8 md:p-10">
         <p className="ams-heading mb-2 text-sm font-bold uppercase tracking-[0.12em] text-ams-orange">
           Acceso único
         </p>
@@ -37,24 +37,24 @@ export function AccountHeader({
 
   return (
     <div className="mb-10 flex flex-wrap items-center justify-between gap-5 rounded-5.5 bg-ams-soft p-6 md:p-8">
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 items-center gap-4">
         {user.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={user.image}
             alt={user.name}
-            className="size-16 rounded-full object-cover"
+            className="size-16 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <div className="ams-display flex size-16 items-center justify-center rounded-full bg-ams-navy text-xl text-white">
+          <div className="ams-display flex size-16 shrink-0 items-center justify-center rounded-full bg-ams-navy text-xl text-white">
             {getInitials(user.name)}
           </div>
         )}
-        <div>
+        <div className="min-w-0">
           <p className="ams-heading text-sm font-bold uppercase tracking-[0.08em] text-ams-red">
             {profileLevel}
           </p>
-          <h2 className="ams-display text-3xl leading-none text-ams-navy">
+          <h2 className="ams-display text-2xl leading-none wrap-break-word text-ams-navy sm:text-3xl">
             {user.name}
           </h2>
           <p className="ams-heading mt-1 text-sm text-black/55">

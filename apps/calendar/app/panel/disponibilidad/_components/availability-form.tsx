@@ -14,6 +14,7 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Calendar } from "@workspace/ui/components/calendar";
+import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { toast } from "sonner";
 import { es } from "react-day-picker/locale";
 import { submitAvailability } from "../_actions/submit-availability";
@@ -35,6 +36,7 @@ export function AvailabilityForm({
   busyDays,
 }: AvailabilityFormProps) {
   const [isPending, startTransition] = useTransition();
+  const isMobile = useIsMobile();
 
   const form = useForm<AvailabilityFormValues>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -85,7 +87,7 @@ export function AvailabilityForm({
               <FormLabel className="sr-only">
                 Fechas de disponibilidad
               </FormLabel>
-              <div className="rounded-md border p-4 bg-popover">
+              <div className="max-w-full rounded-md border bg-popover p-2 sm:p-4">
                 <FormControl>
                   <Calendar
                     mode="multiple"
@@ -101,7 +103,7 @@ export function AvailabilityForm({
                       },
                     ]}
                     locale={es}
-                    numberOfMonths={2}
+                    numberOfMonths={isMobile ? 1 : 2}
                     modifiers={{
                       unavailable: unavailableDays,
                     }}

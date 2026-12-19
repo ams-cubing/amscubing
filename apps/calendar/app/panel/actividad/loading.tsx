@@ -2,7 +2,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 
 export default function Loading() {
   return (
-    <main className="p-6">
+    <div>
       <Skeleton className="h-8 w-32 mb-4" />
 
       <div className="bg-card border rounded-lg shadow-sm">
@@ -39,6 +39,6 @@ export default function Loading() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

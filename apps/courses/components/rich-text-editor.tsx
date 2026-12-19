@@ -295,7 +295,7 @@ export function RichTextEditor({
         className={cn(
           proseClass,
           minHeightClass,
-          "max-h-[36rem] overflow-y-auto px-4 py-3 text-sm font-normal outline-none [&_blockquote]:my-3 [&_blockquote]:border-l-3 [&_blockquote]:border-ams-navy/25 [&_blockquote]:pl-4 [&_blockquote]:text-ams-navy/75",
+          "max-h-[60vh] overflow-y-auto px-4 sm:max-h-[36rem] py-3 text-sm font-normal outline-none [&_blockquote]:my-3 [&_blockquote]:border-l-3 [&_blockquote]:border-ams-navy/25 [&_blockquote]:pl-4 [&_blockquote]:text-ams-navy/75",
         )}
         onInput={syncFromDom}
         onBlur={syncFromDom}

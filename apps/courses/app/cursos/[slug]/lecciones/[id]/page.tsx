@@ -83,28 +83,55 @@ export default async function LessonPage({
           {course.title}
         </Link>
       </div>
-      <div className="grid items-start gap-7.5 lg:grid-cols-[290px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-7.5 lg:grid-cols-[290px_minmax(0,1fr)]">
         <aside
           className={cn(
             panelClass,
-            "lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-auto",
+            "min-w-0 py-4 sm:py-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-auto lg:py-8",
           )}
         >
-          <h2 className="ams-heading text-lg font-bold">{course.title}</h2>
-          <p className={smallClass}>
-            {done.length} / {course.lessons.length} completadas
-          </p>
-          <Curriculum
-            slug={slug}
-            modules={course.modules}
-            lessons={course.lessons}
-            completed={done}
-            active={lesson.id}
-            canRead
-            compact
-          />
+          <details className="group lg:hidden">
+            <summary className="ams-heading flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0">
+                Lecciones{" "}
+                <span className="font-normal text-ams-navy/60">
+                  ({done.length}/{course.lessons.length})
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className="shrink-0 text-ams-red transition-transform group-open:rotate-180"
+              >
+                ▾
+              </span>
+            </summary>
+            <Curriculum
+              slug={slug}
+              modules={course.modules}
+              lessons={course.lessons}
+              completed={done}
+              active={lesson.id}
+              canRead
+              compact
+            />
+          </details>
+          <div className="hidden lg:block">
+            <h2 className="ams-heading text-lg font-bold">{course.title}</h2>
+            <p className={smallClass}>
+              {done.length} / {course.lessons.length} completadas
+            </p>
+            <Curriculum
+              slug={slug}
+              modules={course.modules}
+              lessons={course.lessons}
+              completed={done}
+              active={lesson.id}
+              canRead
+              compact
+            />
+          </div>
         </aside>
-        <article className={panelClass}>
+        <article className={cn(panelClass, "min-w-0")}>
           <Eyebrow>
             Lección {position + 1} de {course.lessons.length}
           </Eyebrow>
@@ -163,9 +190,9 @@ export default async function LessonPage({
                   {quizSession.questions.map((q, i) => (
                     <fieldset
                       key={q.id}
-                      className="mb-4.5 rounded-2xl border border-ams-navy/10 p-5"
+                      className="mb-4.5 min-w-0 rounded-2xl border border-ams-navy/10 p-4 sm:p-5"
                     >
-                      <legend className="px-1.5 font-bold">
+                      <legend className="max-w-full px-1.5 font-bold wrap-anywhere">
                         {i + 1}. {q.prompt.replace(/<[^>]*>/g, "")}
                       </legend>
                       {q.images?.map((image, index) => {
@@ -202,7 +229,9 @@ export default async function LessonPage({
                               required={q.answers.length === 1}
                               className="mt-0.5 size-4.5 shrink-0 accent-ams-red"
                             />
-                            <span>{option}</span>
+                            <span className="min-w-0 wrap-anywhere">
+                              {option}
+                            </span>
                           </label>
                         ))
                       )}

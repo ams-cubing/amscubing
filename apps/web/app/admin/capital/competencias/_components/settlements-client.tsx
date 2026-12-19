@@ -176,7 +176,7 @@ export function SettlementsClient({
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-black/10 bg-white shadow-xs">
-        <table className="w-full text-left text-xs">
+        <table className="w-full min-w-[56rem] text-left text-xs">
           <thead className="border-b border-black/10 bg-black/[0.03] uppercase tracking-wide text-black/60">
             <tr>
               <th className="px-3 py-2.5 font-semibold">Fecha</th>
@@ -317,7 +317,7 @@ export function SettlementsClient({
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {editing ? "Editar liquidación" : "Nueva liquidación"}

@@ -18,7 +18,7 @@ async function PageContent() {
       : undefined;
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="max-w-4xl mx-auto space-y-6 md:space-y-8">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">
@@ -33,7 +33,7 @@ async function PageContent() {
           defaultDelegateWcaId={defaultDelegateWcaId}
         />
       </div>
-    </main>
+    </div>
   );
 }
 

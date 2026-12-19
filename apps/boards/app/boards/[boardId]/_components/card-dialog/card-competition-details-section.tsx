@@ -509,22 +509,34 @@ export function CardCompetitionDetailsSection({
         )}
         <div className="flex flex-wrap gap-1.5">
           {delegatesShort ? (
-            <Badge variant="outline">
+            <Badge
+              variant="outline"
+              className="h-auto max-w-full shrink whitespace-normal text-left"
+            >
               Faltan delegados según el tabulador
             </Badge>
           ) : null}
           {experienceMeets === false ? (
-            <Badge variant="outline">
+            <Badge
+              variant="outline"
+              className="h-auto max-w-full shrink whitespace-normal text-left"
+            >
               Experiencia de organizador por debajo del tabulador
             </Badge>
           ) : null}
           {stationsOverMax ? (
-            <Badge variant="outline">
+            <Badge
+              variant="outline"
+              className="h-auto max-w-full shrink whitespace-normal text-left"
+            >
               Estaciones por encima de la guía del nivel
             </Badge>
           ) : null}
           {eventsOverMax ? (
-            <Badge variant="outline">
+            <Badge
+              variant="outline"
+              className="h-auto max-w-full shrink whitespace-normal text-left"
+            >
               Más categorías que el máximo del nivel
             </Badge>
           ) : null}

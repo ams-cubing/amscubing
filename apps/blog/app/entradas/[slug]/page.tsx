@@ -69,7 +69,7 @@ export default async function Page({
               {c}
             </Tag>
           ))}
-          <h1 className="ams-display mb-6 text-[clamp(2.2rem,4.5vw,4rem)] leading-[1.08]">
+          <h1 className="ams-display mb-6 text-[clamp(1.8rem,4.5vw,4rem)] leading-[1.08] wrap-break-word hyphens-auto">
             {post.title}
           </h1>
           <div className="mb-4 text-[13px] text-white/60">
@@ -81,7 +81,7 @@ export default async function Page({
               timeZone: "UTC",
             })}
           </div>
-          <p className="mb-6 max-w-210 text-[21px] text-white/80">
+          <p className="mb-6 max-w-210 text-lg text-white/80 sm:text-[21px]">
             {post.excerpt}
           </p>
           {viewer?.canManage && (
@@ -123,7 +123,7 @@ export default async function Page({
             <small className="opacity-65">
               {c.createdAt.toLocaleDateString("es-MX")}
             </small>
-            <p className="whitespace-pre-wrap">{c.content}</p>
+            <p className="whitespace-pre-wrap wrap-anywhere">{c.content}</p>
           </div>
         ))}
         {!comments.length && (

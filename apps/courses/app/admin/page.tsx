@@ -92,7 +92,7 @@ export default async function AdminPage() {
           <tbody>
             {catalog.map((c) => (
               <tr key={c.id}>
-                <td className={tdClass}>
+                <td className={cn(tdClass, "min-w-48 whitespace-normal")}>
                   <span>{c.title}</span>
                   {c.versionLabel && (
                     <span className="ml-2 inline-block rounded-full bg-ams-navy/8 px-2 py-0.5 text-xs font-medium text-ams-navy/70">

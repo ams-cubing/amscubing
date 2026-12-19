@@ -198,9 +198,12 @@ export function AmsAccountMenu({
           </Avatar>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
+      <DropdownMenuContent
+        align="end"
+        className="w-64 max-w-[calc(100vw-1rem)]"
+      >
         <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-sm font-semibold">{user.name}</span>
             {user.email ? (
               <span className="truncate text-xs text-muted-foreground">
