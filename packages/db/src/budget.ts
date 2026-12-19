@@ -1875,6 +1875,7 @@ export async function applyRemanenteToBudget(
   const available = await getAvailableRemanentesForCompetition(
     dbx,
     input.competitionId,
+    { viewerUserId: input.actorUserId },
   );
   const option = available.find(
     (o) => o.sourceSettlementId === input.sourceSettlementId,

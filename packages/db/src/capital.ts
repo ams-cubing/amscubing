@@ -669,12 +669,15 @@ export async function deleteExpense(dbx: DbOrTx, id: number): Promise<void> {
  * Lists all non-expired positive remanentes available to apply to
  * `competitionId`, flagging whether each belongs to the competition's lead
  * organizer (auto-approved) or to another organizer (requires their approval).
+ * With `viewerUserId`, only remanentes from competitions the viewer organized
+ * (or is responsible for) are returned.
  */
 export async function getAvailableRemanentesForCompetition(
   dbx: DbOrTx,
   competitionId: number,
-  todayIso: string = getMexicoTodayIso(),
+  filters: { viewerUserId?: string; todayIso?: string } = {},
 ): Promise<AvailableRemanenteOption[]> {
+  const todayIso = filters.todayIso ?? getMexicoTodayIso();
   const leadOrganizers = await dbx
     .select({
       userId: competitionOrganizers.organizerUserId,
@@ -787,11 +790,33 @@ export async function getAvailableRemanentesForCompetition(
   }
 
   // Filter to positive, non-expired groups (and not this same competition).
+  let isViewerRemanente: (g: Group) => boolean = () => true;
+  if (filters.viewerUserId) {
+    const viewerUserId = filters.viewerUserId;
+    const [viewer] = await dbx
+      .select({ wcaId: user.wcaId })
+      .from(user)
+      .where(eq(user.id, viewerUserId))
+      .limit(1);
+    const viewerWcaId = viewer?.wcaId?.trim().toUpperCase() ?? null;
+    const organizedRows = await dbx
+      .select({ competitionId: competitionOrganizers.competitionId })
+      .from(competitionOrganizers)
+      .where(eq(competitionOrganizers.organizerUserId, viewerUserId));
+    const organizedIds = new Set(organizedRows.map((r) => r.competitionId));
+    isViewerRemanente = (g) =>
+      (g.competitionId !== null && organizedIds.has(g.competitionId)) ||
+      g.responsibleUserId === viewerUserId ||
+      (viewerWcaId !== null &&
+        g.responsibleWcaId?.trim().toUpperCase() === viewerWcaId);
+  }
+
   const eligible = [...groups.values()].filter(
     (g) =>
       g.netRemanenteCents > 0 &&
       g.competitionId !== competitionId &&
-      (!g.remanenteExpiresOn || g.remanenteExpiresOn >= todayIso),
+      (!g.remanenteExpiresOn || g.remanenteExpiresOn >= todayIso) &&
+      isViewerRemanente(g),
   );
   if (eligible.length === 0) return [];
 
