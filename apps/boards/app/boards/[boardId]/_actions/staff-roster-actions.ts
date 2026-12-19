@@ -10,14 +10,21 @@ import {
   addCompetitionStaff,
   CompetitionStaffError,
   listCompetitionStaff,
+  listIncompleteStaffRecipients,
   removeCompetitionStaff,
   updateCompetitionStaff,
   type CompetitionStaffEntry,
 } from "@workspace/db/competition-staff";
 import { recommendedStaffMinimum } from "@workspace/db/competition-format-rules";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
-import { boards, competitions } from "@workspace/db/schema";
+import { boards, competitions, notifications } from "@workspace/db/schema";
 import { STAFF_ACTIVITIES } from "@workspace/db/staff-labels";
+import {
+  isDeliverableEmail,
+  sendEmails,
+  staffCourseReminderEmail,
+  staffCourseReminderSubject,
+} from "@workspace/email";
 import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
@@ -311,5 +318,188 @@ export async function removeStaffMemberFromCard(
     ok: true,
     message: "Quitado de la lista",
     data,
+  };
+}
+
+export type NotifyIncompleteStaffResult =
+  | { ok: true; message: string }
+  | { ok: false; message: string };
+
+export async function notifyIncompleteStaffFromCard(
+  raw: z.input<typeof cardSchema>,
+): Promise<NotifyIncompleteStaffResult> {
+  const parsed = cardSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "Solicitud inválida" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) return { ok: false, message: betaDenied };
+
+  const card = await assertCardOnBoard(input.boardId, input.cardId);
+  if (staffCardMode(card.title) !== "training") {
+    return {
+      ok: false,
+      message: "Esta acción solo está disponible en la tarjeta de capacitación",
+    };
+  }
+
+  const board = await db.query.boards.findFirst({
+    where: eq(boards.id, input.boardId),
+    columns: { competitionId: true },
+  });
+  const competitionId = board?.competitionId ?? null;
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const { allowed } = await consumeRateLimit({
+    key: `boards:staff-notify:comp:${competitionId}`,
+    windowMs: 60 * 60 * 1000,
+    max: 3,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message:
+        "Ya enviaste recordatorios recientemente. Espera una hora antes de volver a enviar.",
+    };
+  }
+
+  const [competition, { course, recipients }] = await Promise.all([
+    db.query.competitions.findFirst({
+      where: eq(competitions.id, competitionId),
+      columns: { name: true, city: true },
+    }),
+    listIncompleteStaffRecipients(db, competitionId),
+  ]);
+
+  if (!course) {
+    return {
+      ok: false,
+      message: "El curso de staff no está publicado todavía",
+    };
+  }
+
+  if (recipients.length === 0) {
+    return {
+      ok: false,
+      message: "Todo el staff ya completó el curso",
+    };
+  }
+
+  const competitionName =
+    competition?.name?.trim() || competition?.city?.trim() || "tu competencia";
+  const courseUrl = `${getCoursesUrl()}/cursos/${encodeURIComponent(course.slug)}`;
+
+  const uniqueUserIds = [
+    ...new Set(
+      recipients
+        .map((r) => r.userId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  if (uniqueUserIds.length > 0) {
+    await db.insert(notifications).values(
+      uniqueUserIds.map((recipientId) => ({
+        recipientId,
+        actorId: actor.id,
+        type: "staff_course_reminder" as const,
+        title: `Completa ${course.title} para ${competitionName}`,
+        href: courseUrl,
+        payload: {
+          boardId: input.boardId,
+          cardId: input.cardId,
+          competitionId,
+          courseId: course.id,
+          courseTitle: course.title,
+          actorName: actor.name ?? undefined,
+        },
+      })),
+    );
+  }
+
+  const emailByAddress = new Map<string, string>();
+  for (const r of recipients) {
+    if (isDeliverableEmail(r.email)) {
+      const normalized = r.email.trim().toLowerCase();
+      if (!emailByAddress.has(normalized)) {
+        emailByAddress.set(normalized, r.name);
+      }
+    }
+  }
+
+  const emailInputs = [...emailByAddress.entries()].map(([to, name]) => ({
+    to,
+    subject: staffCourseReminderSubject({ competitionName }),
+    html: staffCourseReminderEmail({
+      recipientName: name,
+      competitionName,
+      courseTitle: course.title,
+      courseUrl,
+    }),
+    context: "staff_course_reminder",
+  }));
+
+  const emailResult =
+    emailInputs.length > 0
+      ? await sendEmails(emailInputs)
+      : { ok: true as const, sent: 0, skippedInvalid: 0, failedCount: 0 };
+
+  const uncontactable = recipients.filter(
+    (r) => !r.userId && !isDeliverableEmail(r.email),
+  ).length;
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "staff_roster",
+      summary: `envió recordatorio de curso a ${recipients.length} persona(s) de staff pendiente(s)`,
+    },
+  });
+
+  log.info("boards.staff_roster.notified", {
+    boardId: input.boardId,
+    competitionId,
+    actorId: actor.id,
+    pendingCount: recipients.length,
+    inAppCount: uniqueUserIds.length,
+    emailsSent: emailResult.sent,
+    emailsFailed: emailResult.failedCount,
+    uncontactable,
+  });
+
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
+
+  const parts: string[] = [];
+  if (uniqueUserIds.length > 0) {
+    parts.push(`${uniqueUserIds.length} notificación(es) en plataforma`);
+  }
+  if (emailResult.sent > 0) {
+    parts.push(`${emailResult.sent} correo(s) enviado(s)`);
+  }
+  if (emailResult.failedCount > 0) {
+    parts.push(
+      `${emailResult.failedCount} correo(s) fallaron y quedaron guardados para reintentar`,
+    );
+  }
+  if (uncontactable > 0) {
+    parts.push(`${uncontactable} sin cuenta ni correo`);
+  }
+
+  return {
+    ok: true,
+    message:
+      parts.length > 0
+        ? `Recordatorio procesado: ${parts.join(", ")}.`
+        : "No se pudo contactar a nadie porque no tienen cuenta AMS ni correo.",
   };
 }

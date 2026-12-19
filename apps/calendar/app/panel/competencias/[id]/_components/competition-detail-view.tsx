@@ -22,6 +22,10 @@ import {
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
+import {
+  listWcaEvents,
+  wcaEventIconClass,
+} from "@workspace/db/competition-format-rules";
 
 import type { ReassignmentOption } from "@/lib/reassignment-option";
 
@@ -85,6 +89,10 @@ export function CompetitionDetailView({
       row.status === "pending" &&
       row.delegateWcaId === currentUserWcaId &&
       Boolean(currentUserWcaId),
+  );
+
+  const eventNames = new Map(
+    listWcaEvents().map((event) => [event.id, event.name] as const),
   );
 
   return (
@@ -276,6 +284,25 @@ export function CompetitionDetailView({
           </div>
         </dl>
 
+        {competition.eventsPlan.length > 0 && (
+          <div className="text-sm">
+            <div className="text-muted-foreground mb-2">
+              Eventos ({competition.eventsPlan.length})
+            </div>
+            <ul className="flex flex-wrap gap-x-4 gap-y-2">
+              {competition.eventsPlan.map((item) => (
+                <li key={item.eventId} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={cn(wcaEventIconClass(item.eventId), "text-xl")}
+                  />
+                  <span>{eventNames.get(item.eventId) ?? item.eventId}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {competition.notes && (
           <div className="text-sm">
             <div className="text-muted-foreground mb-1">Notas</div>
@@ -286,6 +313,28 @@ export function CompetitionDetailView({
         )}
 
         <div className="flex flex-wrap gap-2 pt-1">
+          {competition.wcaCompetitionUrl && (
+            <Button asChild variant="outline" size="sm">
+              <a
+                href={competition.wcaCompetitionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink className="size-4" />
+                WCA
+              </a>
+            </Button>
+          )}
+          {competition.statusPublic === "announced" &&
+            competition.wcaCompetitionUrl && (
+              <SyncFromWcaButton competitionId={competition.id} />
+            )}
+        </div>
+      </section>
+
+      <section className="bg-card border rounded-lg p-4 md:p-5 shadow-sm space-y-4">
+        <h2 className="font-semibold">Tablero</h2>
+        <div className="flex flex-wrap gap-2">
           <BoardAssignControls
             competitionId={competition.id}
             boardId={competition.boardId}
@@ -304,22 +353,6 @@ export function CompetitionDetailView({
               </a>
             </Button>
           )}
-          {competition.wcaCompetitionUrl && (
-            <Button asChild variant="outline" size="sm">
-              <a
-                href={competition.wcaCompetitionUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink className="size-4" />
-                WCA
-              </a>
-            </Button>
-          )}
-          {competition.statusPublic === "announced" &&
-            competition.wcaCompetitionUrl && (
-              <SyncFromWcaButton competitionId={competition.id} />
-            )}
         </div>
       </section>
     </div>

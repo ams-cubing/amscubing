@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { db } from "@workspace/db";
 import { recordCardActivity } from "@workspace/db/card-activity";
+import { competitionBoardName } from "@workspace/db/clone-board";
 import {
   formatDelegatesLabel,
   resolveCompetitionScale,
@@ -322,17 +323,36 @@ export async function saveCompetitionDetailsFromCard(input: {
     const name = parsed.data.name.trim() || null;
     const nameReason = parsed.data.nameReason.trim() || null;
 
-    await db
-      .update(competitions)
-      .set({
-        name,
-        nameReason,
-        capacity: parsed.data.capacity,
-        stationCount: parsed.data.stationCount,
-        mainEventId,
-        updatedAt: new Date(),
-      })
-      .where(eq(competitions.id, competitionId));
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(competitions)
+        .set({
+          name,
+          nameReason,
+          capacity: parsed.data.capacity,
+          stationCount: parsed.data.stationCount,
+          mainEventId,
+          updatedAt: new Date(),
+        })
+        .where(eq(competitions.id, competitionId))
+        .returning({
+          name: competitions.name,
+          city: competitions.city,
+          startDate: competitions.startDate,
+        });
+
+      // The board's name is copied from the competition at creation time;
+      // keep it in sync so renames here show on the board.
+      if (updated) {
+        await tx
+          .update(boards)
+          .set({
+            name: competitionBoardName(updated),
+            updatedAt: new Date(),
+          })
+          .where(eq(boards.competitionId, competitionId));
+      }
+    });
 
     await recordCardActivity(db, {
       cardId: parsed.data.cardId,

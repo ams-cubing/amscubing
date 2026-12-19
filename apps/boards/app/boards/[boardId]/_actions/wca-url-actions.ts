@@ -5,10 +5,12 @@ import { revalidatePath } from "next/cache";
 
 import { db } from "@workspace/db";
 import { recordCardActivity } from "@workspace/db/card-activity";
+import { consumeRateLimit } from "@workspace/db/rate-limit";
 import { boards, competitions } from "@workspace/db/schema";
 import {
   fetchWcaCompetition,
   normalizeWcaCompetitionUrl,
+  syncCompetitionFromWca,
 } from "@workspace/social";
 
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
@@ -108,4 +110,65 @@ export async function saveCompetitionWcaUrl(input: {
     wcaCompetitionUrl,
     isPublic,
   };
+}
+
+export type SyncWcaFromCardResult =
+  | { ok: true; message: string }
+  | { ok: false; message: string };
+
+/**
+ * Pulls the public WCA data (name, dates, capacity, events, venue, delegates,
+ * organizers) into the linked competition. Only for announced competitions.
+ */
+export async function syncCompetitionFromWcaFromCard(input: {
+  boardId: number;
+  cardId: number;
+}): Promise<SyncWcaFromCardResult> {
+  const actor = await requireBoardAccess(input.boardId);
+  await assertCardOnBoard(input.boardId, input.cardId);
+
+  const board = await db.query.boards.findFirst({
+    where: eq(boards.id, input.boardId),
+    columns: { competitionId: true },
+  });
+  if (!board?.competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const { allowed } = await consumeRateLimit({
+    key: `boards:wca-sync:user:${actor.id}`,
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message: "Demasiados cambios; espera un momento e inténtalo de nuevo",
+    };
+  }
+
+  const result = await syncCompetitionFromWca({
+    competitionId: board.competitionId,
+    actorId: actor.id,
+    requireAnnounced: true,
+  });
+  if (!result.ok) {
+    return { ok: false, message: result.message };
+  }
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "wca_sync",
+      summary: "sincronizó la competencia con la WCA",
+    },
+  });
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
+  return { ok: true, message: result.message };
 }

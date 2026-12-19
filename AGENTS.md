@@ -107,6 +107,7 @@ Las apps corren con cuotas limitadas de Vercel (CDN Requests, Fluid Active CPU, 
   - Enrichment WCA: `https://www.worldcubeassociation.org/api/v0/competitions/{id}` para nombre, ventana de inscripción y cupo cuando haga falta.
   - Si la BD está vacía o no responde, se usa el fallback estático en `apps/web/lib/competitions.ts`.
   - WordPress legado (`events_v2.php`) ya no es la fuente de torneos de `apps/web`.
+- Sincronización con la WCA (`syncCompetitionFromWca` en `@workspace/social`, aplicada por `applyCompetitionWcaSync` en `@workspace/db/sync-competition-from-wca`): corre desde el botón «Actualizar desde WCA» del calendario, la tarjeta «Sitio web (WCA)» del tablero (solo competencias anunciadas) y en crear/editar/anunciar. Actualiza nombre, fechas, cupo, evento principal, ciudad/estado, sede (`venueName`/`venueAddress`), `boards.name` y `eventsPlan` (mantiene rondas, cortes y límites de los eventos que siguen; agrega los nuevos con valores por defecto y quita los que ya no están en WCA; si WCA no trae eventos, no toca el plan). Delegados y organizadores de WCA solo se agregan (usuario placeholder con `ensureWcaStubUser` si no existe); nunca se quitan locales.
 - Avatares de delegados:
   - Se usan URLs públicas de `https://avatars.worldcubeassociation.org/...` cuando existen. Algunos perfiles nuevos ya no usan la ruta antigua `/uploads/user/avatar/...`; `next.config.mjs` permite cualquier path bajo ese host.
 

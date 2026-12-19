@@ -5,6 +5,7 @@ import {
   FlaskConical,
   KeyRound,
   Landmark,
+  MailWarning,
   Package,
   Scale,
   Share2,
@@ -51,6 +52,14 @@ const ADMIN_GROUPS: AdminNavGroup[] = [
           "Crea formularios para la comunidad y consulta las respuestas.",
         href: "/admin/formularios" as Route,
         icon: FileText,
+        delegateOnly: true,
+      },
+      {
+        label: "Correos fallidos",
+        description:
+          "Revisa y reintenta correos que fallaron al enviarse por Resend.",
+        href: "/admin/correos" as Route,
+        icon: MailWarning,
         delegateOnly: true,
       },
     ],

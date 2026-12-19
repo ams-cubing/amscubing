@@ -22,6 +22,22 @@ export type WcaCompetitionDetails = {
   /** ISO date `YYYY-MM-DD` from WCA `end_date`. */
   endDate: string | null;
   mainEventId: string | null;
+  /** Official WCA delegates listed on the competition. */
+  delegates: WcaPersonRef[];
+  /** WCA organizers listed on the competition. */
+  organizers: WcaPersonRef[];
+};
+
+export type WcaPersonRef = {
+  wcaId: string;
+  name: string;
+  avatarUrl: string | null;
+};
+
+type WcaApiPerson = {
+  wca_id?: string | null;
+  name?: string | null;
+  avatar?: { url?: string | null } | null;
 };
 
 export function extractWcaCompetitionId(
@@ -107,6 +123,8 @@ export async function fetchWcaCompetition(
       start_date?: string | null;
       end_date?: string | null;
       main_event_id?: string | null;
+      delegates?: WcaApiPerson[] | null;
+      organizers?: WcaApiPerson[] | null;
     };
 
     const venueName = plainTextFromWcaMarkup(data.venue);
@@ -148,6 +166,8 @@ export async function fetchWcaCompetition(
           typeof data.main_event_id === "string" && data.main_event_id.trim()
             ? data.main_event_id.trim()
             : null,
+        delegates: parseWcaPeople(data.delegates),
+        organizers: parseWcaPeople(data.organizers),
       },
     };
   } catch (error) {
@@ -176,6 +196,24 @@ export function plainTextFromWcaMarkup(
     .replace(/\s+/g, " ")
     .trim();
   return text.length > 0 ? text : null;
+}
+
+function parseWcaPeople(people: WcaApiPerson[] | null | undefined): WcaPersonRef[] {
+  if (!Array.isArray(people)) return [];
+  const seen = new Set<string>();
+  const result: WcaPersonRef[] = [];
+  for (const person of people) {
+    const wcaId = person.wca_id?.trim().toUpperCase();
+    const name = person.name?.trim();
+    if (!wcaId || !name || seen.has(wcaId)) continue;
+    seen.add(wcaId);
+    result.push({
+      wcaId,
+      name,
+      avatarUrl: person.avatar?.url?.trim() || null,
+    });
+  }
+  return result;
 }
 
 function parseWcaIsoDate(value: string | null | undefined): string | null {

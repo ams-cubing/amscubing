@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Copy, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { Bell, Copy, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -19,6 +19,7 @@ import {
   STAFF_ACTIVITY_LABELS,
   STAFF_COURSE_STATUS_LABELS,
   type StaffActivity,
+  type StaffCourseStatus,
 } from "@workspace/db/staff-labels";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -28,6 +29,7 @@ import { Label } from "@workspace/ui/components/label";
 
 import {
   loadStaffRosterCard,
+  notifyIncompleteStaffFromCard,
   removeStaffMemberFromCard,
   saveStaffMemberFromCard,
   type StaffRosterData,
@@ -112,6 +114,16 @@ function CourseStatus({ member }: { member: CompetitionStaffEntry }) {
   );
 }
 
+type TrainingFilter = "all" | "pending" | StaffCourseStatus;
+
+const TRAINING_STATUS_FILTERS: { value: StaffCourseStatus; label: string }[] = [
+  { value: "completed", label: "Completó" },
+  { value: "outdated", label: "Versión anterior" },
+  { value: "in_progress", label: "En progreso" },
+  { value: "not_enrolled", label: "No iniciado" },
+  { value: "no_account", label: "Sin cuenta AMS" },
+];
+
 export function CardStaffRosterSection({
   board,
   cardId,
@@ -125,6 +137,8 @@ export function CardStaffRosterSection({
 }) {
   const [data, setData] = React.useState<StaffRosterData | null>();
   const [draft, setDraft] = React.useState<Draft | null>(null);
+  const [filter, setFilter] = React.useState<TrainingFilter>("all");
+  const [confirmNotify, setConfirmNotify] = React.useState(false);
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
@@ -189,6 +203,47 @@ export function CardStaffRosterSection({
   const completed = members.filter(
     (member) => member.course?.status === "completed",
   ).length;
+  const incompleteCount = course ? members.length - completed : 0;
+  const visibleMembers =
+    mode === "training" && course
+      ? members.filter((member) => {
+          if (filter === "all") return true;
+          if (filter === "pending") return member.course?.status !== "completed";
+          return member.course?.status === filter;
+        })
+      : members;
+  const filterOptions: { value: TrainingFilter; label: string; count: number }[] =
+    mode === "training" && course
+      ? [
+          { value: "all", label: "Todos", count: members.length },
+          { value: "pending", label: "Pendientes", count: incompleteCount },
+          ...TRAINING_STATUS_FILTERS.map((opt) => ({
+            value: opt.value,
+            label: opt.label,
+            count: members.filter((m) => m.course?.status === opt.value).length,
+          })).filter((opt) => opt.count > 0 || filter === opt.value),
+        ]
+      : [];
+
+  const notifyIncomplete = () => {
+    setConfirmNotify(false);
+    startTransition(async () => {
+      try {
+        const result = await notifyIncompleteStaffFromCard({
+          boardId: board.id,
+          cardId,
+        });
+        if (result.ok) {
+          toast.success(result.message);
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("No se pudieron enviar los recordatorios");
+      }
+    });
+  };
   const activityCounts = STAFF_ACTIVITIES.map((activity) => ({
     activity,
     count: members.filter((member) => member.activities.includes(activity))
@@ -403,6 +458,72 @@ export function CardStaffRosterSection({
             <Copy />
             Copiar enlace
           </Button>
+          {mode === "training" && !readOnly && incompleteCount > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={pending}
+              onClick={() => setConfirmNotify((prev) => !prev)}
+            >
+              <Bell />
+              Recordar a pendientes ({incompleteCount})
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {confirmNotify && mode === "training" && !readOnly && incompleteCount > 0 ? (
+        <div className="bg-muted/40 space-y-2 rounded-md border p-3 text-xs">
+          <p className="text-foreground font-medium">
+            Enviar recordatorio del curso de staff
+          </p>
+          <p className="text-muted-foreground leading-5">
+            Se enviará una notificación en la plataforma (a quienes tienen
+            cuenta AMS) y un correo electrónico (a quienes tienen correo
+            registrado) a las {incompleteCount} persona(s) de staff que aún no
+            completan el curso.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={pending}
+              onClick={notifyIncomplete}
+            >
+              Enviar recordatorio
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setConfirmNotify(false)}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {filterOptions.length > 0 && members.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filtrar staff por avance en el curso"
+        >
+          {filterOptions.map((opt) => (
+            <Button
+              key={opt.value}
+              type="button"
+              size="sm"
+              variant={filter === opt.value ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setFilter(opt.value)}
+            >
+              {opt.label} ({opt.count})
+            </Button>
+          ))}
         </div>
       ) : null}
 
@@ -473,9 +594,13 @@ export function CardStaffRosterSection({
             ? "Aún no hay staff en la lista."
             : "Aún no hay staff en la lista. Agrégalo aquí o en la tarjeta de planeación de staff."}
         </p>
+      ) : visibleMembers.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No hay personas de staff con este filtro.
+        </p>
       ) : (
         <ul className="divide-y rounded-md border">
-          {members.map((member) => {
+          {visibleMembers.map((member) => {
             const hint = mode === "training" ? courseHint(member) : null;
             return (
               <li

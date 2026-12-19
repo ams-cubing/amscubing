@@ -2,6 +2,7 @@ import { Unbounded, Saira, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import "@workspace/ui/globals.css";
+import "@cubing/icons/css";
 import "leaflet/dist/leaflet.css";
 import { AppProviders } from "@workspace/ui/components/app-providers";
 import { PreviewBanner } from "@workspace/ui/components/preview-banner";

@@ -65,6 +65,11 @@ export async function syncCompetitionFromWca(input: {
       endDate: fetched.competition.endDate,
       competitorLimit: fetched.competition.competitorLimit,
       mainEventId: fetched.competition.mainEventId,
+      venueName: fetched.competition.venueName,
+      venueAddress: fetched.competition.venueAddress,
+      eventIds: fetched.competition.eventIds,
+      delegates: fetched.competition.delegates,
+      organizers: fetched.competition.organizers,
     },
   });
 }

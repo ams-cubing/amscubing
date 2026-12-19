@@ -13,6 +13,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@workspace/db": "workspace:*",
     "@workspace/server": "workspace:*",
     "marked": "^18.2.1",
     "resend": "^6.8.0"

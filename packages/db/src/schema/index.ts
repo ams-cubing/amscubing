@@ -16,3 +16,4 @@ export * from "./ams-scale";
 export * from "./beta-features";
 export * from "./forms";
 export * from "./capital";
+export * from "./email-failures";
