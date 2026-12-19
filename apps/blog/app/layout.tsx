@@ -5,11 +5,10 @@ import { Analytics } from "@vercel/analytics/next";
 
 import "@workspace/ui/globals.css";
 
-import { canAccessBoardsApp } from "@workspace/auth/boards-access";
-import { getOrganizationAccess } from "@workspace/auth/organization-access";
-import { AmsAppNav } from "@workspace/ui/components/ams-app-nav";
-import { AmsAppSubnav } from "@workspace/ui/components/ams-app-subnav";
-import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
+import {
+  AmsGatedAppNav,
+  AmsGatedAppSubnav,
+} from "@workspace/ui/components/ams-gated-app-nav";
 import { AmsSiteFooter } from "@workspace/ui/components/ams-site-footer";
 import { AppProviders } from "@workspace/ui/components/app-providers";
 import { PreviewBanner } from "@workspace/ui/components/preview-banner";
@@ -19,7 +18,7 @@ import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from "@/app/_actions/notifications";
-import { getViewer, signInUrl } from "@/lib/auth";
+import { signInUrl } from "@/lib/auth";
 import {
   getBlogUrl,
   getBoardsUrl,
@@ -89,56 +88,6 @@ function navUrls() {
 
 const publicLinks = [{ label: "Explorar", href: "/" }];
 
-async function BlogNav() {
-  const viewer = await getViewer();
-  const [showBoardsLink, organizationAccess, inbox] = await Promise.all([
-    canAccessBoardsApp(viewer),
-    getOrganizationAccess(viewer),
-    viewer ? getNotificationInbox().catch(() => null) : Promise.resolve(null),
-  ]);
-  return (
-    <AmsAppNav
-      active="Blog"
-      user={
-        viewer
-          ? { name: viewer.name, image: viewer.image, email: viewer.email }
-          : null
-      }
-      showBoardsLink={showBoardsLink}
-      organizationAccess={organizationAccess}
-      unreadByApp={inbox?.unreadByApp}
-      actions={
-        viewer ? (
-          <AmsHeaderNotifications
-            getInbox={getNotificationInbox}
-            initialInbox={inbox}
-            onMarkRead={markNotificationReadAction}
-            onMarkAllRead={markAllNotificationsReadAction}
-          />
-        ) : null
-      }
-      urls={navUrls()}
-      onSignOut={signOutAction}
-    />
-  );
-}
-
-async function BlogSubnav() {
-  const viewer = await getViewer();
-  return (
-    <AmsAppSubnav
-      title="Blog AMS"
-      label="Navegación del blog"
-      links={[
-        ...publicLinks,
-        ...(viewer?.canManage
-          ? [{ label: "Administrar", href: "/admin" }]
-          : []),
-      ]}
-    />
-  );
-}
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -153,22 +102,22 @@ export default function RootLayout({
           <Suspense fallback={null}>
             <PreviewBanner productionHost="blog.amscubing.org" />
           </Suspense>
-          <Suspense
-            fallback={<AmsAppNav active="Blog" user={null} urls={navUrls()} />}
-          >
-            <BlogNav />
-          </Suspense>
-          <Suspense
-            fallback={
-              <AmsAppSubnav
-                title="Blog AMS"
-                label="Navegación del blog"
-                links={publicLinks}
-              />
-            }
-          >
-            <BlogSubnav />
-          </Suspense>
+          <AmsGatedAppNav
+            active="Blog"
+            endpoint="/api/nav-state"
+            urls={navUrls()}
+            onSignOut={signOutAction}
+            getInbox={getNotificationInbox}
+            onMarkRead={markNotificationReadAction}
+            onMarkAllRead={markAllNotificationsReadAction}
+          />
+          <AmsGatedAppSubnav
+            endpoint="/api/nav-state"
+            title="Blog AMS"
+            label="Navegación del blog"
+            publicLinks={publicLinks}
+            staffLinks={[{ label: "Administrar", href: "/admin" }]}
+          />
           <main>{children}</main>
           <AmsSiteFooter
             webUrl={getWebUrl()}

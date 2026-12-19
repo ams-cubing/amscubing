@@ -1,5 +1,8 @@
-import { headers } from "next/headers";
+"use client";
+
+import { useGatedNavState } from "@workspace/auth/gated-session";
 import { AmsHeaderNotifications } from "@workspace/ui/components/ams-header-notifications";
+import type { AmsNavState } from "@workspace/ui/components/ams-gated-app-nav";
 
 import {
   getNotificationInbox,
@@ -7,22 +10,14 @@ import {
   markNotificationReadAction,
 } from "@/app/_actions/notifications";
 
-async function isSignedIn() {
-  if (!process.env.BETTER_AUTH_SECRET) return false;
-  try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({ headers: await headers() });
-    return session?.user != null;
-  } catch {
-    return false;
-  }
-}
+const NAV_STATE_ENDPOINT = "/api/nav-state";
 
-export async function HeaderNotifications() {
-  if (!(await isSignedIn())) return null;
+export function HeaderNotifications() {
+  const { state } = useGatedNavState<AmsNavState>(NAV_STATE_ENDPOINT);
 
   return (
     <AmsHeaderNotifications
+      inbox={state?.user ? state.inbox : null}
       getInbox={getNotificationInbox}
       onMarkRead={markNotificationReadAction}
       onMarkAllRead={markAllNotificationsReadAction}
