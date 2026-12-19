@@ -49,6 +49,7 @@ export function Curriculum({
                 return (
                   <li key={lesson.id}>
                     <Link
+                      prefetch={false}
                       aria-current={isActive ? "page" : undefined}
                       href={
                         canRead

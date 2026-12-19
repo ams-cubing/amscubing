@@ -69,7 +69,7 @@ async function PageContent({ params }: { params: Params }) {
   const options = incidentOptionsFromWcif(wcif, MAX_INCIDENT_ROUNDS);
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
@@ -98,7 +98,7 @@ async function PageContent({ params }: { params: Params }) {
           wcifLoaded={wcif != null}
         />
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -106,11 +106,11 @@ export default function Page({ params }: { params: Params }) {
   return (
     <Suspense
       fallback={
-        <main className="p-4 md:p-6 lg:p-8">
+        <div>
           <div className="mx-auto max-w-6xl text-sm text-muted-foreground">
             Cargando incidentes…
           </div>
-        </main>
+        </div>
       }
     >
       <PageContent params={params} />

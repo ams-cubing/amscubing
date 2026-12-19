@@ -181,7 +181,7 @@ export function AboutUs({ delegates }: { delegates: PublicDelegate[] }) {
             <h3 className="ams-display mb-11 text-[clamp(1.9rem,4vw,2.75rem)] leading-none">
               Delegados <span className="text-ams-red">WCA</span> en México
             </h3>
-            <div className="grid gap-x-7 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-7 sm:gap-y-12 lg:grid-cols-4">
               {delegates.map((delegate) => (
                 <a
                   key={delegate.wcaId}
@@ -190,7 +190,7 @@ export function AboutUs({ delegates }: { delegates: PublicDelegate[] }) {
                   rel="noopener noreferrer"
                   className="group text-center"
                 >
-                  <div className="relative mx-auto mb-4 flex size-35 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/8 transition-transform duration-300 group-hover:-translate-y-2 group-hover:scale-105">
+                  <div className="relative mx-auto mb-4 flex size-24 items-center sm:size-35 justify-center overflow-hidden rounded-full border border-white/20 bg-white/8 transition-transform duration-300 group-hover:-translate-y-2 group-hover:scale-105">
                     {delegate.avatarUrl ? (
                       <Image
                         src={delegate.avatarUrl}
@@ -205,7 +205,7 @@ export function AboutUs({ delegates }: { delegates: PublicDelegate[] }) {
                       </span>
                     )}
                   </div>
-                  <h4 className="ams-heading mx-auto max-w-60 text-sm font-bold leading-6 text-white">
+                  <h4 className="ams-heading mx-auto max-w-60 text-sm font-bold leading-6 wrap-break-word text-white">
                     {delegate.name}
                   </h4>
                   <p className="ams-heading mt-2 text-xs text-ams-orange">

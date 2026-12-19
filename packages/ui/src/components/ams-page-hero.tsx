@@ -26,7 +26,7 @@ export function AmsPageHero({
           {eyebrow}
         </p>
         <h1
-          className={`ams-display max-w-5xl leading-none ${compact ? "text-[clamp(2rem,5vw,3.5rem)]" : "text-[clamp(2.6rem,7vw,5rem)]"}`}
+          className={`ams-display max-w-5xl leading-none wrap-break-word ${compact ? "text-[clamp(1.75rem,5vw,3.5rem)]" : "text-[clamp(2.1rem,7vw,5rem)]"}`}
         >
           {title}
         </h1>

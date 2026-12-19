@@ -272,7 +272,7 @@ export default async function EditCourse({
                   key={v.id}
                   className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
                     {v.id === course.id ? (
                       <strong className="font-semibold">
                         {v.versionLabel ?? `v${v.versionNumber}`} · {v.title}
@@ -286,7 +286,9 @@ export default async function EditCourse({
                         {v.versionLabel ?? `v${v.versionNumber}`} · {v.title}
                       </Link>
                     )}
-                    <span className={smallClass}>/{v.slug}</span>
+                    <span className={cn(smallClass, "break-all")}>
+                      /{v.slug}
+                    </span>
                   </div>
                   <Pill tone={v.status === "published" ? "success" : "neutral"}>
                     {v.status === "published"
@@ -382,12 +384,16 @@ export default async function EditCourse({
               <li key={l.id}>
                 <Link
                   prefetch={false}
-                  className="flex items-center gap-3 border-b border-ams-navy/5 py-3 text-sm hover:text-ams-red"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-ams-navy/5 py-3 text-sm hover:text-ams-red"
                   href={`/admin/cursos/${course.id}/lecciones/${l.id}`}
                 >
-                  <span className="text-ams-navy/60">{l.position + 1}.</span>
-                  <span className="flex-1">{l.title}</span>
-                  <span className={smallClass}>
+                  <span className="shrink-0 text-ams-navy/60">
+                    {l.position + 1}.
+                  </span>
+                  <span className="min-w-0 flex-1 wrap-break-word">
+                    {l.title}
+                  </span>
+                  <span className={cn(smallClass, "shrink-0")}>
                     {l.quiz.length ? `${l.quiz.length} preguntas` : "Lectura"}
                     {l.requiresReview ? " · Revisar" : ""}
                   </span>
@@ -410,7 +416,9 @@ export default async function EditCourse({
             <tbody>
               {students.map((s, i) => (
                 <tr key={i}>
-                  <td className={tdClass}>{s.name}</td>
+                  <td className={cn(tdClass, "min-w-40 whitespace-normal")}>
+                    {s.name}
+                  </td>
                   <td className={tdClass}>
                     {s.enrolledAt.toLocaleDateString("es-MX")}
                   </td>
@@ -474,7 +482,9 @@ export default async function EditCourse({
               <tbody>
                 {complianceRows.map((row) => (
                   <tr key={row.userId}>
-                    <td className={tdClass}>{row.name}</td>
+                    <td className={cn(tdClass, "min-w-40 whitespace-normal")}>
+                      {row.name}
+                    </td>
                     <td className={tdClass}>{row.wcaId ?? "—"}</td>
                     <td className={tdClass}>
                       <Pill

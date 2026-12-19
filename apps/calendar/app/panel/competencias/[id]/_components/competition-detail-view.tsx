@@ -231,7 +231,7 @@ export function CompetitionDetailView({
                         <span className="text-muted-foreground"> ★</span>
                       )}
                     </div>
-                    <div className="text-muted-foreground text-xs">
+                    <div className="text-muted-foreground text-xs break-all">
                       {row.organizer?.wcaId ?? row.organizer?.email}
                     </div>
                   </div>

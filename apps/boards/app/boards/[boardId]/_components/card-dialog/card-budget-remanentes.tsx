@@ -272,7 +272,10 @@ export function CardBudgetRemanentes({
                       {opt.competitionName}
                     </p>
                     {needsApproval ? (
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge
+                        variant="outline"
+                        className="h-auto max-w-full shrink whitespace-normal text-left text-[10px]"
+                      >
                         Requiere aprobación
                         {opt.responsibleName
                           ? ` de ${opt.responsibleName}`

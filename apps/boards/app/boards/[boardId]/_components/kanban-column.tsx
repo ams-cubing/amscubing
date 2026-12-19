@@ -83,7 +83,7 @@ export function BoardKanbanColumn({
       value={value}
       disabled={readOnly}
       className={cn(
-        "flex h-auto max-h-full w-72 shrink-0 flex-col overflow-hidden rounded-lg border bg-muted/40 p-0",
+        "flex h-auto max-h-full w-[85vw] max-w-72 shrink-0 snap-start flex-col overflow-hidden rounded-lg border bg-muted/40 p-0 sm:w-72",
         className,
       )}
       {...props}
@@ -334,7 +334,7 @@ export function AddListForm({ boardId }: { boardId: number }) {
       <Button
         type="button"
         variant="secondary"
-        className="h-fit w-72 shrink-0 justify-start bg-muted/60 text-muted-foreground hover:bg-muted"
+        className="h-fit w-[85vw] max-w-72 shrink-0 snap-start justify-start bg-muted/60 sm:w-72 text-muted-foreground hover:bg-muted"
         onClick={() => setOpen(true)}
       >
         <Plus className="size-4" />
@@ -345,7 +345,7 @@ export function AddListForm({ boardId }: { boardId: number }) {
 
   return (
     <form
-      className="flex h-fit w-72 shrink-0 flex-col gap-2 rounded-lg border bg-muted/40 p-2"
+      className="flex h-fit w-[85vw] max-w-72 shrink-0 snap-start flex-col gap-2 rounded-lg border bg-muted/40 p-2 sm:w-72"
       onSubmit={(event) => {
         event.preventDefault();
         if (!title.trim()) return;

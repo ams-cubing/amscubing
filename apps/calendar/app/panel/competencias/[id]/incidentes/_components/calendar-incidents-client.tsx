@@ -52,6 +52,10 @@ type Draft = {
 
 const NO_DELEGATE = "none";
 
+/** Below `md` every row renders as a two-column card labelled by `data-label`. */
+const RESPONSIVE_TBODY =
+  "block divide-y md:table-row-group [&>tr]:grid [&>tr]:grid-flow-row-dense [&>tr]:grid-cols-2 [&>tr]:py-2 md:[&>tr]:table-row md:[&>tr]:py-0 [&>tr>td]:min-w-0 [&>tr>td]:before:mb-1 [&>tr>td]:before:block [&>tr>td]:before:text-[11px] [&>tr>td]:before:font-semibold [&>tr>td]:before:uppercase [&>tr>td]:before:text-muted-foreground [&>tr>td]:before:content-[attr(data-label)] md:[&>tr>td]:before:content-none";
+
 function eventName(eventId: string) {
   return WCA_EVENTS.find((event) => event.id === eventId)?.name ?? eventId;
 }
@@ -263,8 +267,10 @@ export function CalendarIncidentsClient({
   const editRow = (rowNumber: number) =>
     draft ? (
       <tr key={draft.incidentId ?? "new"} className="bg-muted/30 align-top">
-        <td className="px-2 py-2 text-muted-foreground">{rowNumber}</td>
-        <td className="px-2 py-2">
+        <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
+          {rowNumber}
+        </td>
+        <td data-label="Categoría" className="col-span-2 px-2 py-2 md:col-span-1">
           <Select
             value={draft.eventId}
             onValueChange={(eventId) =>
@@ -283,7 +289,7 @@ export function CalendarIncidentsClient({
             </SelectContent>
           </Select>
         </td>
-        <td className="px-2 py-2">
+        <td data-label="Ronda" className="px-2 py-2">
           <Select
             value={String(draft.roundNumber)}
             onValueChange={(round) =>
@@ -304,7 +310,7 @@ export function CalendarIncidentsClient({
             </SelectContent>
           </Select>
         </td>
-        <td className="px-2 py-2">
+        <td data-label="Intento" className="px-2 py-2">
           <Select
             value={draft.attempt}
             onValueChange={(attempt) =>
@@ -323,7 +329,7 @@ export function CalendarIncidentsClient({
             </SelectContent>
           </Select>
         </td>
-        <td className="px-2 py-2">
+        <td data-label="Competidor" className="col-span-2 px-2 py-2 md:col-span-1">
           {competitors.length > 0 ? (
             <CompetitorCombobox
               competitors={competitors}
@@ -341,14 +347,17 @@ export function CalendarIncidentsClient({
             />
           )}
         </td>
-        <td className="px-2 py-2 font-mono text-xs">
+        <td data-label="WCA ID" className="px-2 py-2 font-mono text-xs">
           {draft.wcaId || (
             <span className="text-muted-foreground">
               {draft.registrantId != null ? "Nuevo" : "—"}
             </span>
           )}
         </td>
-        <td className="space-y-1.5 px-2 py-2">
+        <td
+          data-label="Notas"
+          className="col-span-2 space-y-1.5 px-2 py-2 md:col-span-1"
+        >
           <Select
             value=""
             onValueChange={(incident) =>
@@ -386,7 +395,7 @@ export function CalendarIncidentsClient({
             }
           />
         </td>
-        <td className="px-2 py-2">
+        <td data-label="Delegado" className="px-2 py-2">
           <Select
             value={draft.delegateUserId || NO_DELEGATE}
             onValueChange={(userId) =>
@@ -409,7 +418,7 @@ export function CalendarIncidentsClient({
             </SelectContent>
           </Select>
         </td>
-        <td className="px-2 py-2">
+        <td className="col-span-2 px-2 py-2 md:col-span-1">
           <div className="flex gap-1">
             <Button
               type="button"
@@ -506,8 +515,8 @@ export function CalendarIncidentsClient({
           </p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
-            <table className="w-full min-w-[56rem] text-sm">
-              <thead className="bg-muted/50 text-left text-xs font-semibold uppercase text-muted-foreground">
+            <table className="block w-full text-sm md:table md:min-w-[56rem]">
+              <thead className="hidden bg-muted/50 text-left md:table-header-group text-xs font-semibold uppercase text-muted-foreground">
                 <tr>
                   <th className="w-10 px-2 py-2">#</th>
                   <th className="w-40 px-2 py-2">Categoría</th>
@@ -520,39 +529,50 @@ export function CalendarIncidentsClient({
                   <th className="w-24 px-2 py-2" />
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className={RESPONSIVE_TBODY}>
                 {incidents.map((incident, index) =>
                   draft?.incidentId === incident.id ? (
                     editRow(index + 1)
                   ) : (
                     <tr key={incident.id} className="align-top">
-                      <td className="px-2 py-2 text-muted-foreground">
+                      <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
                         {index + 1}
                       </td>
-                      <td className="px-2 py-2">{eventName(incident.eventId)}</td>
-                      <td className="px-2 py-2">
+                      <td
+                        data-label="Categoría"
+                        className="col-span-2 px-2 py-2 md:col-span-1"
+                      >
+                        {eventName(incident.eventId)}
+                      </td>
+                      <td data-label="Ronda" className="px-2 py-2">
                         {incidentRoundLabel(incident.roundNumber)}
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Intento" className="px-2 py-2">
                         {incidentAttemptLabel(incident.attempt)}
                       </td>
-                      <td className="px-2 py-2 font-medium">
+                      <td
+                        data-label="Competidor"
+                        className="col-span-2 px-2 py-2 font-medium wrap-break-word md:col-span-1"
+                      >
                         {incident.competitorName}
                       </td>
-                      <td className="px-2 py-2 font-mono text-xs">
+                      <td data-label="WCA ID" className="px-2 py-2 font-mono text-xs">
                         {incident.wcaId ?? (
                           <span className="text-muted-foreground">Nuevo</span>
                         )}
                       </td>
-                      <td className="whitespace-pre-wrap px-2 py-2">
+                      <td
+                        data-label="Notas"
+                        className="col-span-2 whitespace-pre-wrap px-2 py-2 wrap-break-word md:col-span-1"
+                      >
                         {incident.notes}
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Delegado" className="px-2 py-2">
                         {incident.delegateName ?? (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="col-span-2 px-2 py-2 md:col-span-1">
                         <div className="flex gap-1">
                           <Button
                             type="button"

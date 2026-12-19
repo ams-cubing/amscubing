@@ -103,7 +103,7 @@ export default async function BoardPage({
   const boardsToolsEnabled = await boardHasToolsBeta(boardId);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex flex-1 flex-col md:min-h-0 md:overflow-hidden">
       {isArchived && (
         <div className="shrink-0 border-b bg-muted/50 px-4 py-2 text-center text-sm text-muted-foreground">
           {isCompleted

@@ -7,7 +7,7 @@ async function PageContent() {
   const logsForClient = await getActivityLogs();
 
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="max-w-7xl mx-auto space-y-6 md:space-y-8">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Actividad</h1>
@@ -17,7 +17,7 @@ async function PageContent() {
         </div>
         <ActivityTable data={logsForClient} />
       </div>
-    </main>
+    </div>
   );
 }
 

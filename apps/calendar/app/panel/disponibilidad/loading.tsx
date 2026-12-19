@@ -2,12 +2,12 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 
 export default function Loading() {
   return (
-    <main className="p-4 md:p-6 lg:p-8">
+    <div>
       <div className="mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <Skeleton className="h-9 w-80" />
-            <Skeleton className="h-5 w-96 mt-2" />
+            <Skeleton className="h-5 w-full max-w-96 mt-2" />
           </div>
           <Skeleton className="h-10 w-64" />
         </div>
@@ -38,6 +38,6 @@ export default function Loading() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

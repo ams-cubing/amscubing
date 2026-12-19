@@ -43,7 +43,7 @@ export default async function Page({
           <h2 className="ams-heading text-[clamp(1.3rem,2.6vw,2rem)] font-bold">
             El blog de AMS
           </h2>
-          <form className="flex flex-wrap gap-2.5">
+          <form className="flex w-full flex-wrap gap-2.5 sm:w-auto">
             <label className="sr-only" htmlFor="search">
               Buscar entradas
             </label>
@@ -52,7 +52,7 @@ export default async function Page({
               name="q"
               defaultValue={q}
               placeholder="Buscar una historia"
-              className="w-60 bg-white"
+              className="w-full bg-white sm:w-60"
             />
             <label className="sr-only" htmlFor="category">
               Categoría
@@ -61,7 +61,7 @@ export default async function Page({
               id="category"
               name="categoria"
               defaultValue={category}
-              className="w-auto max-w-60"
+              className="min-w-0 flex-1 sm:w-auto sm:max-w-60 sm:flex-none"
             >
               <option value="">Todas las categorías</option>
               {categories.map((c) => (

@@ -23,6 +23,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { ArrowUpDown, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
 
 type DelegateAvailability = {
@@ -61,8 +62,9 @@ export function AvailabilityCalendarTable({
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     [],
   );
-  const [datePage, setDatePage] = React.useState(0);
-  const datesPerPage = 10;
+  const [requestedDatePage, setDatePage] = React.useState(0);
+  const isMobile = useIsMobile();
+  const datesPerPage = isMobile ? 4 : 10;
 
   // Get all unique dates and sort them
   const allDates = React.useMemo(() => {
@@ -90,6 +92,7 @@ export function AvailabilityCalendarTable({
 
   // Paginate dates - show 10 dates per page
   const totalDatePages = Math.ceil(availableDates.length / datesPerPage);
+  const datePage = Math.min(requestedDatePage, Math.max(0, totalDatePages - 1));
   const displayDates = React.useMemo(() => {
     const startIndex = datePage * datesPerPage;
     const endIndex = startIndex + datesPerPage;
@@ -227,6 +230,10 @@ export function AvailabilityCalendarTable({
                     className={cn(
                       "bg-muted/50",
                       header.column.id.startsWith("date-") && "text-center",
+                      header.column.id === "delegateName" &&
+                        "sticky left-0 z-10 bg-muted",
+                      header.column.id === "regionName" &&
+                        "hidden sm:table-cell",
                     )}
                     style={{ width: header.column.getSize() }}
                   >
@@ -253,6 +260,10 @@ export function AvailabilityCalendarTable({
                       key={cell.id}
                       className={cn(
                         cell.column.id.startsWith("date-") && "text-center p-2",
+                        cell.column.id === "delegateName" &&
+                          "sticky left-0 z-10 bg-background",
+                        cell.column.id === "regionName" &&
+                          "hidden sm:table-cell",
                       )}
                     >
                       {flexRender(
@@ -277,7 +288,7 @@ export function AvailabilityCalendarTable({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm text-muted-foreground">
           Página {datePage + 1} de {totalDatePages}
         </div>
@@ -285,7 +296,7 @@ export function AvailabilityCalendarTable({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setDatePage((p) => Math.max(0, p - 1))}
+            onClick={() => setDatePage(Math.max(0, datePage - 1))}
             disabled={datePage === 0}
           >
             <ChevronLeft />
@@ -295,7 +306,7 @@ export function AvailabilityCalendarTable({
             variant="outline"
             size="sm"
             onClick={() =>
-              setDatePage((p) => Math.min(totalDatePages - 1, p + 1))
+              setDatePage(Math.min(totalDatePages - 1, datePage + 1))
             }
             disabled={datePage === totalDatePages - 1}
           >

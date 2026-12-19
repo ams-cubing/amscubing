@@ -6,7 +6,7 @@ import { cleanHtml } from "@/lib/content";
 import { richContentClass } from "./sections";
 
 export const toolButtonClass =
-  "rounded-md border border-ams-navy/15 bg-white px-2 py-1 text-xs text-ams-navy hover:bg-ams-soft";
+  "min-h-9 min-w-9 rounded-md border border-ams-navy/15 bg-white px-2 py-1 text-xs text-ams-navy hover:bg-ams-soft sm:min-h-0 sm:min-w-0";
 
 export function RichText({
   value,
@@ -25,7 +25,7 @@ export function RichText({
   return (
     <div>
       <div
-        className="flex flex-wrap gap-1.5"
+        className="sticky top-0 z-10 flex flex-wrap gap-1.5 bg-white py-1"
         onMouseDown={(e) => e.preventDefault()}
       >
         <button

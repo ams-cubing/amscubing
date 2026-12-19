@@ -80,7 +80,7 @@ export function AmsSiteNav({
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
           <Button
             asChild
-            className="ams-glass hidden border border-white/25 md:inline-flex"
+            className="ams-glass hidden border border-white/25 lg:inline-flex"
           >
             <a href={competitionsHref}>Próximas competencias</a>
           </Button>

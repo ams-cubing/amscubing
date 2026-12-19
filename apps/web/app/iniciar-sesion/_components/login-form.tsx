@@ -102,7 +102,7 @@ export function LoginForm({
 
   if (registeredEmail) {
     return (
-      <div className="rounded-3xl bg-ams-soft p-8 ams-copy" role="status">
+      <div className="rounded-3xl bg-ams-soft p-6 ams-copy sm:p-8" role="status">
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-ams-green text-white">
           <MailCheck className="size-6" aria-hidden />
         </div>
@@ -111,7 +111,7 @@ export function LoginForm({
         </h2>
         <p className="mt-3 text-ams-navy/75">
           Enviamos un enlace de verificación a{" "}
-          <strong className="text-ams-navy">{registeredEmail}</strong>.
+          <strong className="break-all text-ams-navy">{registeredEmail}</strong>.
           Verificar tu correo te permite comentar en el blog y recuperar tu
           historial de cursos.
         </p>
@@ -134,7 +134,7 @@ export function LoginForm({
   const field =
     "mt-2 w-full rounded-md border border-ams-navy/20 bg-white p-3 text-ams-navy";
   return (
-    <div className="rounded-3xl bg-ams-soft p-8 ams-copy">
+    <div className="rounded-3xl bg-ams-soft p-6 ams-copy sm:p-8">
       {wcaEnabled && (
         <>
           <button

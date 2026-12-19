@@ -18,7 +18,7 @@ export default async function Home() {
             <Eyebrow className="text-ams-orange">
               Cursos de la comunidad · AMS
             </Eyebrow>
-            <h1 className="ams-display mb-6 max-w-172.5 text-[clamp(2.6rem,5.3vw,4.5rem)] leading-[1.03]">
+            <h1 className="ams-display mb-6 max-w-172.5 text-[clamp(2.1rem,5.3vw,4.5rem)] leading-[1.03] wrap-break-word hyphens-auto">
               Aprende hoy.
               <br />
               Haz la diferencia

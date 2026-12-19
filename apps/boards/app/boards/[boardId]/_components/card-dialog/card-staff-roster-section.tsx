@@ -443,9 +443,15 @@ export function CardStaffRosterSection({
 
       {course ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant="outline" asChild>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-auto min-h-8 max-w-full shrink whitespace-normal py-1.5 text-left"
+            asChild
+          >
             <a href={course.url} target="_blank" rel="noreferrer">
-              <ExternalLink />
+              <ExternalLink className="shrink-0" />
               {mode === "planning" ? "Tomar el curso de Staff" : course.title}
             </a>
           </Button>
@@ -608,9 +614,11 @@ export function CardStaffRosterSection({
                 className="flex flex-wrap items-start justify-between gap-3 px-3 py-2"
               >
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-sm font-medium">{member.name}</p>
+                  <p className="text-sm font-medium wrap-break-word">
+                    {member.name}
+                  </p>
                   {member.wcaId || member.email ? (
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground text-xs wrap-anywhere">
                       {[member.wcaId, member.email].filter(Boolean).join(" · ")}
                     </p>
                   ) : null}

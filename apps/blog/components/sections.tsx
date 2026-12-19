@@ -31,7 +31,11 @@ export function Sections({ sections }: { sections: BlogSection[] }) {
       {sections.map((section) => (
         <section
           key={section.id}
-          className={cn(sectionClass, sectionToneClass[section.background])}
+          className={cn(
+            sectionClass,
+            "wrap-anywhere",
+            sectionToneClass[section.background],
+          )}
         >
           <div
             className={cn("grid gap-6", sectionColumnsClass[section.columns])}
@@ -52,8 +56,8 @@ export function Sections({ sections }: { sections: BlogSection[] }) {
                   <p className="whitespace-pre-wrap">{b.text}</p>
                 )}
                 {b.type === "quote" && (
-                  <blockquote className="my-2.5 border-l-[5px] border-ams-red bg-ams-navy/5 p-6">
-                    <p className="text-[23px]">{b.text}</p>
+                  <blockquote className="my-2.5 border-l-[5px] border-ams-red bg-ams-navy/5 p-4 sm:p-6">
+                    <p className="text-xl sm:text-[23px]">{b.text}</p>
                     {b.caption && <cite>{b.caption}</cite>}
                   </blockquote>
                 )}

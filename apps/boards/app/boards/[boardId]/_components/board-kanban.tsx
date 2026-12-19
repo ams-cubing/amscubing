@@ -281,7 +281,7 @@ export function BoardKanban({
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex min-h-[75svh] flex-1 flex-col overflow-hidden md:min-h-0">
       {archivedCards.length > 0 && (
         <div className="flex shrink-0 items-center justify-end border-b px-4 py-1.5">
           <Button
@@ -299,16 +299,16 @@ export function BoardKanban({
       {hasRemoteUpdates && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-60 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-sm shadow-lg backdrop-blur"
+          className="fixed bottom-4 left-1/2 z-60 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-sm shadow-lg backdrop-blur"
         >
-          <span className="text-muted-foreground">
+          <span className="min-w-0 truncate text-muted-foreground">
             Hay cambios nuevos en el tablero
           </span>
           <Button
             type="button"
             size="sm"
             variant="secondary"
-            className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
+            className="h-7 shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
             onClick={refreshNow}
           >
             <RefreshCw className="size-3.5" />
@@ -346,7 +346,7 @@ export function BoardKanban({
         }}
         getItemValue={(item) => item}
       >
-        <KanbanBoard className="h-full min-h-0 items-start gap-3 overflow-x-auto overflow-y-hidden p-4">
+        <KanbanBoard className="h-full min-h-0 snap-x snap-proximity scroll-px-4 items-start gap-3 overflow-x-auto overflow-y-hidden p-4 sm:snap-none">
           {Object.entries(columns).map(([columnId, cardIds]) => {
             const list = listsById.get(columnId);
             if (!list) return null;

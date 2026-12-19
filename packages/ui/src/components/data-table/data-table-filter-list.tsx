@@ -400,7 +400,7 @@ function DataTableFilterItem<TData>({
         role="listitem"
         id={filterItemId}
         tabIndex={-1}
-        className="flex items-center gap-2"
+        className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
         onKeyDown={onItemKeyDown}
       >
         <div className="min-w-18 text-center">
@@ -443,7 +443,7 @@ function DataTableFilterItem<TData>({
               aria-controls={fieldListboxId}
               variant="outline"
               size="sm"
-              className="w-32 justify-between rounded font-normal"
+              className="min-w-0 flex-1 justify-between rounded font-normal sm:w-32 sm:flex-none"
             >
               <span className="truncate">
                 {columns.find((column) => column.id === filter.id)?.columnDef
@@ -512,7 +512,7 @@ function DataTableFilterItem<TData>({
           <SelectTrigger
             aria-controls={operatorListboxId}
             size="sm"
-            className="w-32 rounded lowercase"
+            className="min-w-0 flex-1 rounded lowercase sm:w-32 sm:flex-none"
           >
             <div className="truncate">
               <SelectValue placeholder={filter.operator} />
@@ -530,7 +530,7 @@ function DataTableFilterItem<TData>({
             ))}
           </SelectContent>
         </Select>
-        <div className="min-w-36 max-w-60 flex-1">
+        <div className="min-w-0 flex-1 basis-full sm:min-w-36 sm:max-w-60 sm:basis-auto">
           {onFilterInputRender({
             filter,
             inputId,

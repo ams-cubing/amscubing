@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select";
+import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
 import { MEXICAN_STATES } from "@workspace/db/data/mexico";
 
@@ -108,6 +109,7 @@ export function CompetitionDatesField({
   isEditing: boolean;
   minDate: Date;
 }) {
+  const isMobile = useIsMobile();
   const [startDate, endDate] = useWatch({
     control: form.control,
     name: ["startDate", "endDate"],
@@ -127,19 +129,19 @@ export function CompetitionDatesField({
               variant="outline"
               data-invalid={!!errors.startDate || !!errors.endDate}
               className={cn(
-                "w-full pl-3 text-left font-normal data-[invalid=true]:ring-2 data-[invalid=true]:ring-destructive/20 dark:data-[invalid=true]:ring-destructive/40 data-[invalid=true]:border-destructive",
+                "h-auto min-h-9 w-full shrink whitespace-normal py-2 pl-3 text-left font-normal data-[invalid=true]:ring-2 data-[invalid=true]:ring-destructive/20 dark:data-[invalid=true]:ring-destructive/40 data-[invalid=true]:border-destructive",
                 !startDate && "text-muted-foreground",
               )}
             >
               {startDate && endDate ? (
-                <>
+                <span className="min-w-0 flex-1">
                   {format(startDate, "PPP", { locale: es })} -{" "}
                   {format(endDate, "PPP", { locale: es })}
-                </>
+                </span>
               ) : (
-                <span>Selecciona la fecha</span>
+                <span className="min-w-0 flex-1">Selecciona la fecha</span>
               )}
-              <CalendarIcon className="ml-auto opacity-50" />
+              <CalendarIcon className="ml-auto shrink-0 opacity-50" />
             </Button>
           </FormControl>
         </PopoverTrigger>
@@ -170,7 +172,7 @@ export function CompetitionDatesField({
             }}
             autoFocus
             locale={es}
-            numberOfMonths={2}
+            numberOfMonths={isMobile ? 1 : 2}
           />
         </PopoverContent>
       </Popover>

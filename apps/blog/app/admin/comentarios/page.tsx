@@ -25,12 +25,12 @@ export default async function Page() {
       {comments.map(({ comment: c, post }) => (
         <div key={c.id} className="mb-6 rounded-3xl bg-white p-5 sm:p-8">
           <Tag>{c.status}</Tag>
-          <h3 className="ams-heading text-lg font-bold">{post}</h3>
+          <h3 className="ams-heading text-lg font-bold wrap-break-word">{post}</h3>
           <p>
             <strong>{c.authorName}</strong> ·{" "}
             {c.createdAt.toLocaleDateString("es-MX")}
           </p>
-          <p className="mb-4 whitespace-pre-wrap">{c.content}</p>
+          <p className="mb-4 whitespace-pre-wrap wrap-anywhere">{c.content}</p>
           <ActionForm
             action={moderateComment}
             className="flex flex-wrap gap-1.5"

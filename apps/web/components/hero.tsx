@@ -54,8 +54,8 @@ export function Hero({
                 className="ams-badge inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4.5 py-2 text-xs font-bold uppercase tracking-[0.06em] text-ams-navy transition-transform hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_14px_32px_rgba(0,0,0,0.18)]"
                 aria-label={`${competition.status}: ${competition.name}`}
               >
-                <span className="ams-badge-dot size-2 rounded-full" />
-                <span className="ams-badge-word">
+                <span className="ams-badge-dot size-2 shrink-0 rounded-full" />
+                <span className="ams-badge-word shrink-0">
                   {competition.status}
                 </span> ·{" "}
                 {competition.isChampionship && (
@@ -64,7 +64,7 @@ export function Hero({
                     aria-label="Campeonato"
                   />
                 )}
-                <span className="truncate">
+                <span className="min-w-0 truncate">
                   {competition.name} · {formatDate(competition.startDate)} ·{" "}
                   {competition.state || competition.city}
                 </span>
@@ -115,27 +115,27 @@ export function Hero({
         </div>
       </div>
 
-      <div className="ams-container relative mt-16 translate-y-1/2">
-        <div className="grid overflow-hidden shadow-[0_40px_70px_rgba(0,0,0,0.25)] [clip-path:polygon(0_0,100%_0,100%_82%,97%_100%,0_100%)] md:grid-cols-3">
-          <div className="bg-white p-8 text-ams-navy">
-            <p className="ams-display text-4xl text-ams-red">WCA</p>
-            <p className="mt-2 text-sm font-semibold leading-5">
+      <div className="ams-container relative mt-12 translate-y-1/2 md:mt-16">
+        <div className="grid grid-cols-3 overflow-hidden shadow-[0_40px_70px_rgba(0,0,0,0.25)] [clip-path:polygon(0_0,100%_0,100%_82%,97%_100%,0_100%)]">
+          <div className="min-w-0 bg-white p-3 text-ams-navy sm:p-5 md:p-8">
+            <p className="ams-display text-2xl text-ams-red md:text-4xl">WCA</p>
+            <p className="mt-1 hyphens-auto text-[11px] font-semibold leading-4 wrap-anywhere sm:text-xs md:mt-2 md:text-sm md:leading-5">
               Competencias oficiales certificadas en México.
             </p>
           </div>
-          <div className="bg-ams-orange p-8">
-            <p className="ams-display text-4xl">
+          <div className="min-w-0 bg-ams-orange p-3 sm:p-5 md:p-8">
+            <p className="ams-display text-2xl md:text-4xl">
               {stats.statesWithCompetitions}
             </p>
-            <p className="mt-2 text-sm font-semibold leading-5">
+            <p className="mt-1 hyphens-auto text-[11px] font-semibold leading-4 wrap-anywhere sm:text-xs md:mt-2 md:text-sm md:leading-5">
               Estados con competencias.
             </p>
           </div>
-          <div className="bg-ams-navy p-8">
-            <p className="ams-display text-4xl text-ams-green">
+          <div className="min-w-0 bg-ams-navy p-3 sm:p-5 md:p-8">
+            <p className="ams-display text-2xl text-ams-green md:text-4xl">
               {stats.officialEvents}
             </p>
-            <p className="mt-2 text-sm font-semibold leading-5">
+            <p className="mt-1 hyphens-auto text-[11px] font-semibold leading-4 wrap-anywhere sm:text-xs md:mt-2 md:text-sm md:leading-5">
               Eventos oficiales para competir y mejorar.
             </p>
           </div>

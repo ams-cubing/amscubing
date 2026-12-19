@@ -46,8 +46,10 @@ async function PageContent() {
               <TableRow>
                 <TableHead className="w-16" />
                 <TableHead>Nombre</TableHead>
-                <TableHead>Región</TableHead>
-                <TableHead>Correo Electrónico</TableHead>
+                <TableHead className="hidden sm:table-cell">Región</TableHead>
+                <TableHead className="hidden sm:table-cell">
+                  Correo Electrónico
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -77,11 +79,22 @@ async function PageContent() {
                     >
                       {delegate.name}
                     </a>
+                    <div className="mt-1 space-y-0.5 text-xs sm:hidden">
+                      <p className="text-muted-foreground">
+                        {delegate.region?.displayName || "N/A"}
+                      </p>
+                      <a
+                        href={`mailto:${delegate.email}`}
+                        className="block break-all text-primary hover:underline"
+                      >
+                        {delegate.email}
+                      </a>
+                    </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {delegate.region?.displayName || "N/A"}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <a
                       href={`mailto:${delegate.email}`}
                       className="text-primary hover:underline transition-colors"

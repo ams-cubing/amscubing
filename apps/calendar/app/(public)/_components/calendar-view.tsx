@@ -185,6 +185,33 @@ export function CalendarView({
   };
 
   const isDelegate = role === "delegate";
+
+  const getCompetitionLabel = (comp: FullCompetition) =>
+    comp.statusPublic === "announced" || isDelegate
+      ? comp.name || comp.state.name
+      : comp.state.region.displayName;
+
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const monthStart = `${monthPrefix}-01`;
+  const monthEnd = `${monthPrefix}-${String(daysInMonth).padStart(2, "0")}`;
+  const monthCompetitions = competitions
+    .filter((comp) => comp.startDate <= monthEnd && comp.endDate >= monthStart)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const monthHolidays = holidays
+    .filter((holiday) => holiday.date.startsWith(monthPrefix))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const formatShortRange = (start: string, end: string) => {
+    const short = (value: string) => {
+      const [y, m, d] = value.split("-").map(Number);
+      return new Date(y!, m! - 1, d).toLocaleDateString("es-MX", {
+        day: "numeric",
+        month: "short",
+      });
+    };
+    return start === end ? short(start) : `${short(start)} – ${short(end)}`;
+  };
+
   const showSelectedChampionship = Boolean(
     selectedCompetition?.isChampionship &&
     (selectedCompetition.statusPublic === "announced" || isDelegate),
@@ -192,8 +219,8 @@ export function CalendarView({
 
   return (
     <>
-      <div className="rounded-3xl border border-black/10 bg-white p-4 md:p-6 shadow-[0_14px_34px_rgba(1,11,25,0.06)]">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 md:mb-6">
+      <div className="rounded-3xl border border-black/10 bg-white p-2 sm:p-4 md:p-6 shadow-[0_14px_34px_rgba(1,11,25,0.06)]">
+        <div className="flex flex-row flex-wrap items-center justify-between gap-4 mb-4 px-2 pt-2 sm:px-0 sm:pt-0 md:mb-6">
           <h2 className="text-xl md:text-2xl font-bold text-primary">
             {monthNames[month]} {year}
           </h2>
@@ -240,7 +267,7 @@ export function CalendarView({
           ))}
 
           {Array.from({ length: startingDayOfWeek }).map((_, i) => (
-            <div key={`empty-${i}`} className="min-h-20 md:min-h-24" />
+            <div key={`empty-${i}`} className="min-h-14 sm:min-h-20 md:min-h-24" />
           ))}
 
           {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -259,7 +286,7 @@ export function CalendarView({
               <div
                 key={day}
                 className={cn(
-                  "min-h-20 md:min-h-24 border rounded-lg p-1.5 md:p-2 transition-colors",
+                  "min-h-14 sm:min-h-20 md:min-h-24 border rounded-lg p-1 sm:p-1.5 md:p-2 transition-colors",
                   definitelyUnavailable
                     ? "cursor-not-allowed opacity-50 bg-gray-200 dark:bg-slate-900"
                     : conditionallyUnavailable
@@ -287,7 +314,7 @@ export function CalendarView({
                 </div>
                 {holiday && (
                   <div
-                    className="text-[10px] md:text-xs text-blue-700 dark:text-blue-300 font-medium mb-1 truncate"
+                    className="hidden sm:block text-[10px] md:text-xs text-blue-700 dark:text-blue-300 font-medium mb-1 truncate"
                     title={holiday.name}
                   >
                     {holiday.name}
@@ -303,7 +330,7 @@ export function CalendarView({
                         handleCompetitionClick(comp);
                       }}
                       className={cn(
-                        "w-full text-left text-[10px] md:text-xs p-1 rounded truncate cursor-pointer transition-all hover:scale-[1.02] hover:shadow-sm font-medium",
+                        "block h-1.5 w-full rounded p-0 text-left text-[10px] font-medium cursor-pointer transition-all truncate hover:scale-[1.02] hover:shadow-sm sm:h-auto sm:p-1 md:text-xs",
                         getPublicStatusColor(comp.statusPublic),
                       )}
                       title={`Competencia en ${comp.state.region.displayName}`}
@@ -313,22 +340,75 @@ export function CalendarView({
                           : `Ver competencia en ${comp.state.region.displayName}`
                       }
                     >
-                      {(comp.statusPublic === "announced" || isDelegate) &&
-                        comp.isChampionship && (
-                          <Trophy
-                            className="mr-0.5 inline size-3 align-[-2px]"
-                            aria-label="Campeonato"
-                          />
-                        )}
-                      {comp.statusPublic === "announced" || isDelegate
-                        ? comp.name || comp.state.name
-                        : comp.state.region.displayName}
+                      <span className="hidden sm:inline">
+                        {(comp.statusPublic === "announced" || isDelegate) &&
+                          comp.isChampionship && (
+                            <Trophy
+                              className="mr-0.5 inline size-3 align-[-2px]"
+                              aria-label="Campeonato"
+                            />
+                          )}
+                        {getCompetitionLabel(comp)}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
             );
           })}
+        </div>
+
+        <div className="mt-5 border-t border-black/10 px-2 pt-4 pb-2 sm:hidden">
+          <h3 className="mb-3 text-sm font-bold text-primary">
+            En {monthNames[month]?.toLowerCase()}
+          </h3>
+          {monthCompetitions.length === 0 && monthHolidays.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Sin competencias ni feriados este mes.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {monthCompetitions.map((comp) => (
+                <li key={comp.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleCompetitionClick(comp)}
+                    className={cn(
+                      "flex w-full items-start gap-2 rounded-lg p-2.5 text-left text-sm font-medium",
+                      getPublicStatusColor(comp.statusPublic),
+                    )}
+                  >
+                    {(comp.statusPublic === "announced" || isDelegate) &&
+                      comp.isChampionship && (
+                        <Trophy
+                          className="mt-0.5 size-4 shrink-0"
+                          aria-label="Campeonato"
+                        />
+                      )}
+                    <span className="min-w-0 flex-1 wrap-break-word">
+                      {getCompetitionLabel(comp)}
+                    </span>
+                    <span className="shrink-0 text-xs opacity-80">
+                      {formatShortRange(comp.startDate, comp.endDate)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {monthHolidays.map((holiday) => (
+                <li
+                  key={`${holiday.date}-${holiday.name}`}
+                  className="flex items-start gap-2 rounded-lg bg-blue-100 p-2.5 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200"
+                >
+                  <span className="min-w-0 flex-1 wrap-break-word">
+                    {holiday.name}
+                  </span>
+                  <span className="shrink-0 text-xs opacity-80">
+                    {formatShortRange(holiday.date, holiday.date)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

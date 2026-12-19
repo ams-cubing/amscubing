@@ -362,9 +362,9 @@ export function CardEquipmentSection({
             {confirmation.lines.map((line) => (
               <li
                 key={line.id}
-                className="flex items-center justify-between gap-2"
+                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
               >
-                <span>
+                <span className="min-w-0">
                   {line.typeName}{" "}
                   <span className="text-muted-foreground font-mono text-xs">
                     {line.sku ?? `× ${line.quantity}`}

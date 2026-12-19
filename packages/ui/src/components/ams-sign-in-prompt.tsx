@@ -12,7 +12,7 @@ export function AmsSignInPrompt({
   actionLabel?: string;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-ams-navy p-8 text-white md:p-10">
+    <div className="relative overflow-hidden rounded-3xl bg-ams-navy p-6 text-white sm:p-8 md:p-10">
       <div className="ams-texture absolute inset-0 opacity-20" />
       <div className="relative">
         <p className="ams-heading mb-2 text-sm font-bold uppercase tracking-[0.12em] text-ams-orange">

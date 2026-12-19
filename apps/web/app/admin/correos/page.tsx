@@ -130,7 +130,7 @@ async function PageContent({
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-ams-navy">
+                    <span className="break-all font-semibold text-ams-navy">
                       {row.toEmail}
                     </span>
                     <Badge
@@ -148,7 +148,7 @@ async function PageContent({
                       <Badge variant="secondary">{row.context}</Badge>
                     ) : null}
                   </div>
-                  <p className="text-ams-navy">{row.subject}</p>
+                  <p className="wrap-anywhere text-ams-navy">{row.subject}</p>
                   <p className="text-xs text-black/55">
                     Intentos: {row.attempts} · Último intento:{" "}
                     {dateTimeFormat.format(new Date(row.lastAttemptAt))}
@@ -157,7 +157,7 @@ async function PageContent({
                       : ""}
                   </p>
                   {row.errorCode || row.errorMessage ? (
-                    <p className="font-mono text-xs text-red-700">
+                    <p className="font-mono text-xs wrap-anywhere text-red-700">
                       {[row.errorCode, row.errorMessage]
                         .filter(Boolean)
                         .join(": ")}
