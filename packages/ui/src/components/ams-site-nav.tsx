@@ -107,7 +107,7 @@ export function AmsSiteNav({
                   Menú
                 </SheetTitle>
               </SheetHeader>
-              <div className="grid gap-2 px-4">
+              <div className="grid min-w-0 gap-2 px-4">
                 {AMS_NAV_ITEMS.map((item) => (
                   <SheetClose asChild key={item.path}>
                     <NavLink
@@ -118,14 +118,17 @@ export function AmsSiteNav({
                     />
                   </SheetClose>
                 ))}
-                <div className="mt-3 grid gap-3">
+                <div className="mt-3 grid min-w-0 gap-3">
                   <SheetClose asChild>
                     <Button
                       asChild
-                      className="ams-glass border border-white/25"
+                      className="ams-glass w-full border border-white/25"
                     >
                       <a href={competitionsHref}>
-                        Regístrate a una competencia
+                        <span className="sm:hidden">Ver competencias</span>
+                        <span className="hidden sm:inline">
+                          Regístrate a una competencia
+                        </span>
                       </a>
                     </Button>
                   </SheetClose>

@@ -32,7 +32,10 @@ export function SiteCta() {
             variant="glass"
             className="border-white/55 hover:bg-white hover:text-ams-red"
           >
-            <Link href="/organizar">Organizar una competencia</Link>
+            <Link href="/organizar">
+              <span className="sm:hidden">Organizar competencia</span>
+              <span className="hidden sm:inline">Organizar una competencia</span>
+            </Link>
           </Button>
         </div>
       </div>
