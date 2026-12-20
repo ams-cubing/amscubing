@@ -1,10 +1,11 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { db } from "@workspace/db";
 import {
   amsFormResponses,
   amsForms,
   amsFormVersions,
+  competitions,
   user,
 } from "@workspace/db/schema";
 
@@ -52,7 +53,35 @@ export async function getAdminForm(formId: number) {
   });
 }
 
-export async function listFormResponses(formId: number) {
+export async function listFormResponseCompetitions(formId: number) {
+  return db
+    .selectDistinct({
+      id: competitions.id,
+      name: competitions.name,
+    })
+    .from(amsFormResponses)
+    .innerJoin(
+      competitions,
+      eq(competitions.id, amsFormResponses.competitionId),
+    )
+    .where(
+      and(
+        eq(amsFormResponses.formId, formId),
+        isNotNull(amsFormResponses.competitionId),
+      ),
+    )
+    .orderBy(asc(competitions.name));
+}
+
+export async function listFormResponses(
+  formId: number,
+  competitionId?: number | null,
+) {
+  const conditions = [eq(amsFormResponses.formId, formId)];
+  if (competitionId != null) {
+    conditions.push(eq(amsFormResponses.competitionId, competitionId));
+  }
+
   return db
     .select({
       id: amsFormResponses.id,
@@ -60,6 +89,8 @@ export async function listFormResponses(formId: number) {
       answers: amsFormResponses.answers,
       formVersionId: amsFormResponses.formVersionId,
       version: amsFormVersions.version,
+      competitionId: amsFormResponses.competitionId,
+      competitionName: competitions.name,
       respondentName: user.name,
       respondentEmail: user.email,
       respondentWcaId: user.wcaId,
@@ -70,7 +101,11 @@ export async function listFormResponses(formId: number) {
       eq(amsFormVersions.id, amsFormResponses.formVersionId),
     )
     .leftJoin(user, eq(user.id, amsFormResponses.respondentUserId))
-    .where(eq(amsFormResponses.formId, formId))
+    .leftJoin(
+      competitions,
+      eq(competitions.id, amsFormResponses.competitionId),
+    )
+    .where(and(...conditions))
     .orderBy(desc(amsFormResponses.createdAt));
 }
 
@@ -83,6 +118,8 @@ export async function getFormResponse(formId: number, responseId: number) {
       formVersionId: amsFormResponses.formVersionId,
       version: amsFormVersions.version,
       fields: amsFormVersions.fields,
+      competitionId: amsFormResponses.competitionId,
+      competitionName: competitions.name,
       respondentName: user.name,
       respondentEmail: user.email,
       respondentWcaId: user.wcaId,
@@ -93,6 +130,10 @@ export async function getFormResponse(formId: number, responseId: number) {
       eq(amsFormVersions.id, amsFormResponses.formVersionId),
     )
     .leftJoin(user, eq(user.id, amsFormResponses.respondentUserId))
+    .leftJoin(
+      competitions,
+      eq(competitions.id, amsFormResponses.competitionId),
+    )
     .where(
       and(
         eq(amsFormResponses.formId, formId),

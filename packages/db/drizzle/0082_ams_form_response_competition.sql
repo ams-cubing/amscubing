@@ -1,0 +1,3 @@
+ALTER TABLE "ams_form_response" ADD COLUMN "competition_id" integer;--> statement-breakpoint
+ALTER TABLE "ams_form_response" ADD CONSTRAINT "ams_form_response_competition_id_competition_id_fk" FOREIGN KEY ("competition_id") REFERENCES "public"."competition"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "ams_form_response_competition_idx" ON "ams_form_response" USING btree ("competition_id");

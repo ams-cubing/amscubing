@@ -6,7 +6,7 @@ import { notFound, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 
 import { db } from "@workspace/db";
-import { amsFormResponses, amsForms } from "@workspace/db/schema";
+import { amsFormResponses, amsForms, competitions } from "@workspace/db/schema";
 import { AmsSignInLink } from "@workspace/ui/components/ams-sign-in-link";
 
 import { SiteFooter } from "@/components/site-footer";
@@ -18,6 +18,7 @@ import { FormFill } from "./_components/form-fill";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ competencia?: string }>;
 };
 
 export async function generateMetadata({
@@ -37,8 +38,9 @@ export async function generateMetadata({
   };
 }
 
-async function PageContent({ params }: PageProps) {
+async function PageContent({ params, searchParams }: PageProps) {
   const { slug } = await params;
+  const { competencia } = await searchParams;
   await connection();
 
   const form = await db.query.amsForms.findFirst({
@@ -55,6 +57,18 @@ async function PageContent({ params }: PageProps) {
     !form.publishedVersion
   ) {
     notFound();
+  }
+
+  let competition: { id: number; name: string | null } | null = null;
+  if (competencia && /^\d+$/.test(competencia.trim())) {
+    const compId = Number(competencia.trim());
+    const found = await db.query.competitions.findFirst({
+      where: eq(competitions.id, compId),
+      columns: { id: true, name: true },
+    });
+    if (found) {
+      competition = found;
+    }
   }
 
   const session = await auth.api.getSession({ headers: await headers() });
@@ -76,9 +90,10 @@ async function PageContent({ params }: PageProps) {
     alreadySubmitted = Boolean(existing);
   }
 
-  const signInHref = getCrossAppSignInUrl(
-    `${getWebUrl()}/formularios/${form.slug}`,
-  );
+  const returnPath = competition
+    ? `/formularios/${form.slug}?competencia=${competition.id}`
+    : `/formularios/${form.slug}`;
+  const signInHref = getCrossAppSignInUrl(`${getWebUrl()}${returnPath}`);
 
   return (
     <main>
@@ -86,10 +101,10 @@ async function PageContent({ params }: PageProps) {
       <section className="border-b border-black/10 bg-ams-navy py-12 text-white">
         <div className="ams-container max-w-3xl">
           <p className="ams-heading mb-2 text-sm font-bold uppercase tracking-[0.12em] text-ams-orange">
-            Formulario AMS
+            {competition ? form.title : "Formulario AMS"}
           </p>
           <h1 className="ams-display text-[clamp(2rem,5vw,3rem)] leading-none">
-            {form.title}
+            {competition?.name ?? form.title}
           </h1>
           {form.description ? (
             <p className="ams-copy mt-4 whitespace-pre-wrap text-base leading-7 text-white/75">
@@ -120,7 +135,11 @@ async function PageContent({ params }: PageProps) {
                 <AmsSignInLink href={signInHref} label="Iniciar sesión" />
               </div>
             ) : null}
-            <FormFill slug={form.slug} fields={form.publishedVersion.fields} />
+            <FormFill
+              slug={form.slug}
+              fields={form.publishedVersion.fields}
+              competitionId={competition?.id ?? null}
+            />
           </>
         )}
       </div>
@@ -138,7 +157,7 @@ export default function FormularioPublicPage(props: PageProps) {
         </div>
       }
     >
-      <PageContent params={props.params} />
+      <PageContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
