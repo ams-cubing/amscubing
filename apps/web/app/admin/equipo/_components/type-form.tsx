@@ -3,7 +3,13 @@
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import {
   EQUIPMENT_CATEGORY_LABELS,
   EQUIPMENT_TRACKING_LABELS,
@@ -66,33 +72,39 @@ export function TypeForm() {
         <Label htmlFor="type-category" className="text-xs">
           Categoría
         </Label>
-        <NativeSelect id="type-category" name="category" defaultValue="timer">
-          {(Object.keys(EQUIPMENT_CATEGORY_LABELS) as EquipmentCategory[]).map(
-            (value) => (
-              <option key={value} value={value}>
-                {EQUIPMENT_CATEGORY_LABELS[value]}
-              </option>
-            ),
-          )}
-        </NativeSelect>
+        <Select name="category" defaultValue="timer">
+          <SelectTrigger id="type-category" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(EQUIPMENT_CATEGORY_LABELS) as EquipmentCategory[]).map(
+              (value) => (
+                <SelectItem key={value} value={value}>
+                  {EQUIPMENT_CATEGORY_LABELS[value]}
+                </SelectItem>
+              ),
+            )}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor="type-tracking" className="text-xs">
           Seguimiento
         </Label>
-        <NativeSelect
-          id="type-tracking"
-          name="tracking"
-          defaultValue="serialized"
-        >
-          {(Object.keys(EQUIPMENT_TRACKING_LABELS) as EquipmentTracking[]).map(
-            (value) => (
-              <option key={value} value={value}>
-                {EQUIPMENT_TRACKING_LABELS[value]}
-              </option>
-            ),
-          )}
-        </NativeSelect>
+        <Select name="tracking" defaultValue="serialized">
+          <SelectTrigger id="type-tracking" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(EQUIPMENT_TRACKING_LABELS) as EquipmentTracking[]).map(
+              (value) => (
+                <SelectItem key={value} value={value}>
+                  {EQUIPMENT_TRACKING_LABELS[value]}
+                </SelectItem>
+              ),
+            )}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor="type-order" className="text-xs">

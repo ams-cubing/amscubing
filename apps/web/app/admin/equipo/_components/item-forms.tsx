@@ -4,7 +4,13 @@ import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { Textarea } from "@workspace/ui/components/textarea";
 import {
   EQUIPMENT_STATUS_LABELS,
@@ -32,19 +38,24 @@ export function ItemEditForm({
       <input type="hidden" name="itemId" value={itemId} />
       <div className="space-y-2">
         <Label htmlFor="item-status">Estado</Label>
-        <NativeSelect id="item-status" name="status" defaultValue={status}>
-          {(Object.keys(EQUIPMENT_STATUS_LABELS) as EquipmentStatus[]).map(
-            (value) => (
-              <option
-                key={value}
-                value={value}
-                disabled={onLoan && value === "retired"}
-              >
-                {EQUIPMENT_STATUS_LABELS[value]}
-              </option>
-            ),
-          )}
-        </NativeSelect>
+        <Select name="status" defaultValue={status}>
+          <SelectTrigger id="item-status" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(EQUIPMENT_STATUS_LABELS) as EquipmentStatus[]).map(
+              (value) => (
+                <SelectItem
+                  key={value}
+                  value={value}
+                  disabled={onLoan && value === "retired"}
+                >
+                  {EQUIPMENT_STATUS_LABELS[value]}
+                </SelectItem>
+              ),
+            )}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="item-notes">Notas</Label>
@@ -89,18 +100,20 @@ export function ItemTransferDialog({
       <input type="hidden" name="itemIds" value={JSON.stringify([itemId])} />
       <div className="space-y-2">
         <Label>Nuevo guardián</Label>
-        <NativeSelect name="toUserId" required defaultValue="">
-          <option value="" disabled>
-            Selecciona un delegado
-          </option>
-          {guardians
-            .filter((g) => g.id !== currentGuardianId)
-            .map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-        </NativeSelect>
+        <Select name="toUserId" required>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Selecciona un delegado" />
+          </SelectTrigger>
+          <SelectContent>
+            {guardians
+              .filter((g) => g.id !== currentGuardianId)
+              .map((g) => (
+                <SelectItem key={g.id} value={g.id}>
+                  {g.name}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label>Nota (opcional)</Label>

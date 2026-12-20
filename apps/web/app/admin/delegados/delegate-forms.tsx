@@ -6,7 +6,13 @@ import { useState, useTransition } from "react";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   addDelegate,
@@ -28,6 +34,31 @@ export type RegionOption = {
   id: string;
   displayName: string;
 };
+
+function RegionSelect({
+  id,
+  defaultValue,
+  regions,
+}: {
+  id: string;
+  defaultValue?: string;
+  regions: RegionOption[];
+}) {
+  return (
+    <Select name="regionId" defaultValue={defaultValue} required>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {regions.map((region) => (
+          <SelectItem key={region.id} value={region.id}>
+            {region.displayName}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function Feedback({ result }: { result: AdminActionResult | null }) {
   if (!result) return null;
@@ -98,18 +129,11 @@ export function DelegateEditForm({
       </div>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor={`region-${delegate.wcaId}`}>Región</Label>
-        <NativeSelect
+        <RegionSelect
           id={`region-${delegate.wcaId}`}
-          name="regionId"
           defaultValue={delegate.regionId}
-          required
-        >
-          {regions.map((region) => (
-            <option key={region.id} value={region.id}>
-              {region.displayName}
-            </option>
-          ))}
-        </NativeSelect>
+          regions={regions}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
         <Button type="submit" disabled={pending}>
@@ -203,18 +227,11 @@ export function AddDelegateForm({ regions }: { regions: RegionOption[] }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="add-region">Región</Label>
-        <NativeSelect
+        <RegionSelect
           id="add-region"
-          name="regionId"
           defaultValue={regions[0]?.id}
-          required
-        >
-          {regions.map((region) => (
-            <option key={region.id} value={region.id}>
-              {region.displayName}
-            </option>
-          ))}
-        </NativeSelect>
+          regions={regions}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
         <Button type="submit" disabled={pending}>

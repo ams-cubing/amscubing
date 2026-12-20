@@ -1,6 +1,12 @@
 import { Suspense } from "react";
 import { Button } from "@workspace/ui/components/button";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import {
   EQUIPMENT_EVENT_LABELS,
   type EquipmentEventAction,
@@ -17,18 +23,18 @@ type SearchParams = Promise<{
 }>;
 
 const ACTIONS = Object.keys(EQUIPMENT_EVENT_LABELS) as EquipmentEventAction[];
+const ALL = "all";
 
 async function PageContent({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const action = ACTIONS.includes(params.accion as EquipmentEventAction)
     ? (params.accion as EquipmentEventAction)
     : undefined;
+  const actorId = params.actor && params.actor !== ALL ? params.actor : undefined;
+  const guardianUserId =
+    params.guardian && params.guardian !== ALL ? params.guardian : undefined;
   const [events, people] = await Promise.all([
-    getActivity({
-      actorId: params.actor || undefined,
-      guardianUserId: params.guardian || undefined,
-      action,
-    }),
+    getActivity({ actorId, guardianUserId, action }),
     getGuardians(),
   ]);
 
@@ -38,30 +44,45 @@ async function PageContent({ searchParams }: { searchParams: SearchParams }) {
         action="/admin/equipo/actividad"
         className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
       >
-        <NativeSelect name="actor" defaultValue={params.actor ?? ""}>
-          <option value="">Cualquier persona que registró</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="guardian" defaultValue={params.guardian ?? ""}>
-          <option value="">Cualquier guardián</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="accion" defaultValue={action ?? ""}>
-          <option value="">Cualquier acción</option>
-          {ACTIONS.map((value) => (
-            <option key={value} value={value}>
-              {EQUIPMENT_EVENT_LABELS[value]}
-            </option>
-          ))}
-        </NativeSelect>
+        <Select name="actor" defaultValue={actorId ?? ALL}>
+          <SelectTrigger aria-label="Persona que registró" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Cualquier persona que registró</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select name="guardian" defaultValue={guardianUserId ?? ALL}>
+          <SelectTrigger aria-label="Guardián" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Cualquier guardián</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select name="accion" defaultValue={action ?? ALL}>
+          <SelectTrigger aria-label="Acción" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Cualquier acción</SelectItem>
+            {ACTIONS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {EQUIPMENT_EVENT_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button type="submit" variant="outline">
           Filtrar
         </Button>

@@ -7,7 +7,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import {
   Table,
   TableBody,
@@ -30,7 +36,7 @@ import { competitionPanelUrl } from "../_lib/calendar-links";
 import { EquipmentStatusBadge, ReservedBadge } from "./badges";
 import { FormDialog } from "./form-dialog";
 
-const ALL = "";
+const ALL = "all";
 
 export function ItemsTable({
   items,
@@ -84,15 +90,15 @@ export function ItemsTable({
           (!q ||
             item.sku.includes(q) ||
             item.notes?.toUpperCase().includes(q)) &&
-          (!typeName || item.typeName === typeName) &&
-          (!guardianId || item.guardian?.id === guardianId) &&
-          (!status ||
+          (typeName === ALL || item.typeName === typeName) &&
+          (guardianId === ALL || item.guardian?.id === guardianId) &&
+          (status === ALL ||
             (status === "on_loan"
               ? item.onLoanId != null
               : status === "reserved"
                 ? item.reservedFor != null
                 : item.status === status)) &&
-          (!source || item.source === source),
+          (source === ALL || item.source === source),
       )
       .sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)));
   }, [items, query, typeName, guardianId, status, source, currentUserId]);
@@ -119,54 +125,62 @@ export function ItemsTable({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <NativeSelect
-          value={typeName}
-          onChange={(e) => setTypeName(e.target.value)}
-        >
-          <option value={ALL}>Todos los equipos</option>
-          {typeNames.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          value={guardianId}
-          onChange={(e) => setGuardianId(e.target.value)}
-        >
-          <option value={ALL}>Todos los guardianes</option>
-          {holders.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value={ALL}>Todos los estados</option>
-          {(Object.keys(EQUIPMENT_STATUS_LABELS) as EquipmentStatus[])
-            .filter((s) => s !== "retired")
-            .map((s) => (
-              <option key={s} value={s}>
-                {EQUIPMENT_STATUS_LABELS[s]}
-              </option>
+        <Select value={typeName} onValueChange={setTypeName}>
+          <SelectTrigger aria-label="Equipo" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Todos los equipos</SelectItem>
+            {typeNames.map((name) => (
+              <SelectItem key={name} value={name}>
+                {name}
+              </SelectItem>
             ))}
-          <option value="on_loan">Prestados</option>
-          <option value="reserved">Reservados</option>
-        </NativeSelect>
-        <NativeSelect
-          value={source}
-          onChange={(e) => setSource(e.target.value)}
-        >
-          <option value={ALL}>Toda procedencia</option>
-          {sources.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </NativeSelect>
+          </SelectContent>
+        </Select>
+        <Select value={guardianId} onValueChange={setGuardianId}>
+          <SelectTrigger aria-label="Guardián" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Todos los guardianes</SelectItem>
+            {holders.map(([id, name]) => (
+              <SelectItem key={id} value={id}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={status} onValueChange={setStatus}>
+          <SelectTrigger aria-label="Estado" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Todos los estados</SelectItem>
+            {(Object.keys(EQUIPMENT_STATUS_LABELS) as EquipmentStatus[])
+              .filter((s) => s !== "retired")
+              .map((s) => (
+                <SelectItem key={s} value={s}>
+                  {EQUIPMENT_STATUS_LABELS[s]}
+                </SelectItem>
+              ))}
+            <SelectItem value="on_loan">Prestados</SelectItem>
+            <SelectItem value="reserved">Reservados</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={source} onValueChange={setSource}>
+          <SelectTrigger aria-label="Procedencia" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Toda procedencia</SelectItem>
+            {sources.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="flex items-center justify-between gap-2 text-sm">
@@ -193,16 +207,18 @@ export function ItemsTable({
             />
             <div className="space-y-2">
               <Label>Nuevo guardián</Label>
-              <NativeSelect name="toUserId" required defaultValue="">
-                <option value="" disabled>
-                  Selecciona un delegado
-                </option>
-                {guardians.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              <Select name="toUserId" required>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Selecciona un delegado" />
+                </SelectTrigger>
+                <SelectContent>
+                  {guardians.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>Nota (opcional)</Label>

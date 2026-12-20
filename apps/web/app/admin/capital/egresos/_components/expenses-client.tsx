@@ -19,7 +19,13 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   createExpenseAction,
@@ -30,6 +36,8 @@ import type {
   CapitalAcquisitionOption,
   CapitalDelegateOption,
 } from "../../_lib/queries";
+
+const NONE = "none";
 
 export function ExpensesClient({
   expenses,
@@ -93,19 +101,19 @@ export function ExpensesClient({
             onChange={(e) => setSearch(e.target.value)}
             className="w-64 bg-white"
           />
-          <NativeSelect
-            aria-label="Filtrar por delegado"
-            value={holderFilter}
-            onChange={(e) => setHolderFilter(e.target.value)}
-            className="w-auto"
-          >
-            <option value="all">Todos los delegados</option>
-            {delegates.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select value={holderFilter} onValueChange={setHolderFilter}>
+            <SelectTrigger aria-label="Filtrar por delegado">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los delegados</SelectItem>
+              {delegates.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <Button type="button" size="sm" onClick={openCreate}>
@@ -279,38 +287,46 @@ export function ExpensesClient({
 
             <div className="space-y-1">
               <Label htmlFor="e-holder">Delegado</Label>
-              <NativeSelect
-                id="e-holder"
+              <Select
                 name="holderUserId"
-                defaultValue={editing?.holderUserId ?? ""}
+                defaultValue={editing?.holderUserId ?? NONE}
               >
-                <option value="">Sin delegado</option>
-                {delegates.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.wcaId})
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="e-holder" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Sin delegado</SelectItem>
+                  {delegates.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.name} ({d.wcaId})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="e-acq">Adquisición de equipo (opcional)</Label>
-              <NativeSelect
-                id="e-acq"
+              <Select
                 name="equipmentAcquisitionId"
                 defaultValue={
                   editing?.equipmentAcquisitionId
                     ? String(editing.equipmentAcquisitionId)
-                    : ""
+                    : NONE
                 }
               >
-                <option value="">Sin ligar</option>
-                {acquisitions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    #{a.id} · {a.date} · {a.description}
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="e-acq" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Sin ligar</SelectItem>
+                  {acquisitions.map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      #{a.id} · {a.date} · {a.description}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

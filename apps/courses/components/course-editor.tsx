@@ -1,7 +1,13 @@
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { saveCourse } from "@/app/actions";
 import { Input } from "@workspace/ui/components/input";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { AmsField } from "@workspace/ui/components/ams-field";
 import { RichTextEditor } from "./rich-text-editor";
 import { Submit } from "./submit";
@@ -52,11 +58,16 @@ export function CourseEditor({
           />{" "}
         </AmsField>
         <AmsField label="Disponibilidad">
-          <NativeSelect name="status" defaultValue={course?.status ?? "draft"}>
-            <option value="draft">Borrador</option>
-            <option value="published">Publicado</option>
-            <option value="archived">Archivado</option>
-          </NativeSelect>{" "}
+          <Select name="status" defaultValue={course?.status ?? "draft"}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="draft">Borrador</SelectItem>
+              <SelectItem value="published">Publicado</SelectItem>
+              <SelectItem value="archived">Archivado</SelectItem>
+            </SelectContent>
+          </Select>{" "}
         </AmsField>
       </div>
       <div className="grid gap-x-4.5 sm:grid-cols-2">

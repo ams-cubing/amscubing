@@ -1,13 +1,21 @@
 import { AmsPageHero } from "@workspace/ui/components/ams-page-hero";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { PostCard } from "@/components/post-card";
 import {
   listCategories,
   listPublishedPosts,
   POSTS_PER_PAGE,
 } from "@/lib/posts";
+
+const ALL_CATEGORIES = "all";
 export default async function Page({
   searchParams,
 }: {
@@ -20,7 +28,10 @@ export default async function Page({
   const params = await searchParams;
   const page = Math.max(1, Math.min(1000, Number(params.pagina) || 1));
   const q = (params.q ?? "").slice(0, 100);
-  const category = (params.categoria ?? "").slice(0, 100);
+  const category =
+    params.categoria === ALL_CATEGORIES
+      ? ""
+      : (params.categoria ?? "").slice(0, 100);
   const [posts, categories] = await Promise.all([
     listPublishedPosts({ page, q, category }),
     listCategories(),
@@ -57,17 +68,22 @@ export default async function Page({
             <label className="sr-only" htmlFor="category">
               Categoría
             </label>
-            <NativeSelect
-              id="category"
-              name="categoria"
-              defaultValue={category}
-              className="min-w-0 flex-1 sm:w-auto sm:max-w-60 sm:flex-none"
-            >
-              <option value="">Todas las categorías</option>
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </NativeSelect>
+            <Select name="categoria" defaultValue={category || ALL_CATEGORIES}>
+              <SelectTrigger
+                id="category"
+                className="min-w-0 flex-1 bg-white sm:w-auto sm:max-w-60 sm:flex-none"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_CATEGORIES}>Todas las categorías</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button variant="destructive">Buscar</Button>
           </form>
         </div>

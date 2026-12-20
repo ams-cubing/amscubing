@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Input } from "@workspace/ui/components/input";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import {
   EQUIPMENT_STATUS_LABELS,
   RETURN_STATUSES,
@@ -13,7 +19,7 @@ import type { EquipmentLoanLineRow } from "@workspace/db/equipment";
 import { returnLoanAction } from "../_actions/loans";
 import { SubmitButton } from "./submit-button";
 
-const NOT_RETURNED = "";
+const NOT_RETURNED = "pending";
 
 export function ReturnForm({
   loanId,
@@ -45,7 +51,7 @@ export function ReturnForm({
 
   const returns = {
     items: openUnits
-      .filter((line) => unitStatus[line.id])
+      .filter((line) => (unitStatus[line.id] ?? NOT_RETURNED) !== NOT_RETURNED)
       .map((line) => ({ lineId: line.id, status: unitStatus[line.id] })),
     bulk: openBulk.map((line) => ({
       lineId: line.id,
@@ -72,26 +78,32 @@ export function ReturnForm({
                 <span className="font-mono">{line.sku}</span>{" "}
                 <span className="text-muted-foreground">{line.typeName}</span>
               </span>
-              <NativeSelect
-                className="w-48"
-                aria-label={`Estado de ${line.sku}`}
+              <Select
                 value={unitStatus[line.id] ?? NOT_RETURNED}
-                onChange={(e) =>
+                onValueChange={(value) =>
                   setUnitStatus((prev) => ({
                     ...prev,
-                    [line.id]: e.target.value,
+                    [line.id]: value,
                   }))
                 }
               >
-                <option value={NOT_RETURNED}>Aún no se devuelve</option>
-                {RETURN_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status === "lost"
-                      ? "No regresó (extraviado)"
-                      : `Devuelto · ${EQUIPMENT_STATUS_LABELS[status]}`}
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger
+                  aria-label={`Estado de ${line.sku}`}
+                  className="w-48"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NOT_RETURNED}>Aún no se devuelve</SelectItem>
+                  {RETURN_STATUSES.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {status === "lost"
+                        ? "No regresó (extraviado)"
+                        : `Devuelto · ${EQUIPMENT_STATUS_LABELS[status]}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ))}
         </div>

@@ -18,7 +18,13 @@ import {
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import { getBoardsUrl } from "@/lib/urls";
 
@@ -63,19 +69,22 @@ export function BoardAssignControls({
   const toolsBetaEnabled = boardState?.boardsToolsBeta ?? false;
 
   const templateSelect = (
-    <NativeSelect
-      aria-label="Plantilla"
-      className="w-auto"
+    <Select
       value={templateKey}
       disabled={pending}
-      onChange={(e) => setTemplateKey(e.target.value as BoardTemplateKey)}
+      onValueChange={(value) => setTemplateKey(value as BoardTemplateKey)}
     >
-      {BOARD_TEMPLATE_KEYS.map((key) => (
-        <option key={key} value={key}>
-          {BOARD_TEMPLATE_LABELS[key]}
-        </option>
-      ))}
-    </NativeSelect>
+      <SelectTrigger aria-label="Plantilla">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {BOARD_TEMPLATE_KEYS.map((key) => (
+          <SelectItem key={key} value={key}>
+            {BOARD_TEMPLATE_LABELS[key]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 
   function run(

@@ -14,7 +14,13 @@ import {
 } from "@workspace/ui/components/combobox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import {
   EQUIPMENT_ACQUISITION_KIND_LABELS,
   REMOVAL_KINDS,
@@ -102,27 +108,31 @@ export function AcquisitionForm({
       <div className="grid gap-4 md:grid-cols-4">
         <div className="space-y-2">
           <Label htmlFor="acq-kind">Tipo de movimiento</Label>
-          <NativeSelect
-            id="acq-kind"
+          <Select
             name="kind"
             value={kind}
-            onChange={(e) => {
-              setKind(e.target.value as EquipmentAcquisitionKind);
+            onValueChange={(value) => {
+              setKind(value as EquipmentAcquisitionKind);
               setLines((prev) =>
                 prev.map((line) => ({ ...line, itemIds: [] })),
               );
             }}
           >
-            {(
-              Object.keys(
-                EQUIPMENT_ACQUISITION_KIND_LABELS,
-              ) as EquipmentAcquisitionKind[]
-            ).map((value) => (
-              <option key={value} value={value}>
-                {EQUIPMENT_ACQUISITION_KIND_LABELS[value]}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id="acq-kind" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(
+                Object.keys(
+                  EQUIPMENT_ACQUISITION_KIND_LABELS,
+                ) as EquipmentAcquisitionKind[]
+              ).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {EQUIPMENT_ACQUISITION_KIND_LABELS[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label htmlFor="acq-date">Fecha</Label>
@@ -184,22 +194,26 @@ export function AcquisitionForm({
               <div className="grid items-end gap-3 md:grid-cols-[2fr_2fr_1fr_auto]">
                 <div className="space-y-1">
                   <Label className="text-xs">Equipo</Label>
-                  <NativeSelect
-                    value={line.typeId ?? ""}
-                    onChange={(e) =>
+                  <Select
+                    value={line.typeId ? String(line.typeId) : ""}
+                    onValueChange={(value) =>
                       update(line.key, {
-                        typeId: e.target.value ? Number(e.target.value) : null,
+                        typeId: Number(value),
                         itemIds: [],
                       })
                     }
                   >
-                    <option value="">Selecciona…</option>
-                    {types.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name} ({t.skuPrefix})
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    <SelectTrigger aria-label="Tipo de equipo" className="w-full">
+                      <SelectValue placeholder="Selecciona…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {types.map((t) => (
+                        <SelectItem key={t.id} value={String(t.id)}>
+                          {t.name} ({t.skuPrefix})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 {pickUnits ? (
                   <div className="text-muted-foreground text-sm md:col-span-2">
@@ -211,19 +225,26 @@ export function AcquisitionForm({
                       <Label className="text-xs">
                         {removal ? "Se retira de" : "Guardián"}
                       </Label>
-                      <NativeSelect
+                      <Select
                         value={line.guardianUserId}
-                        onChange={(e) =>
-                          update(line.key, { guardianUserId: e.target.value })
+                        onValueChange={(value) =>
+                          update(line.key, { guardianUserId: value })
                         }
                       >
-                        <option value="">Selecciona…</option>
-                        {guardians.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        <SelectTrigger
+                          aria-label={removal ? "Se retira de" : "Guardián"}
+                          className="w-full"
+                        >
+                          <SelectValue placeholder="Selecciona…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {guardians.map((g) => (
+                            <SelectItem key={g.id} value={g.id}>
+                              {g.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">Cantidad</Label>

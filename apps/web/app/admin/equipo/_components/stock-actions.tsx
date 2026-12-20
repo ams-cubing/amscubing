@@ -4,7 +4,13 @@ import { ArrowRightLeft, NotebookPen, SlidersHorizontal } from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { Textarea } from "@workspace/ui/components/textarea";
 import type { EquipmentPerson } from "@workspace/db/equipment";
 
@@ -97,18 +103,20 @@ export function StockActions({
         <input type="hidden" name="fromUserId" value={guardian.id} />
         <div className="space-y-2">
           <Label>Nuevo guardián</Label>
-          <NativeSelect name="toUserId" required defaultValue="">
-            <option value="" disabled>
-              Selecciona un delegado
-            </option>
-            {guardians
-              .filter((g) => g.id !== guardian.id)
-              .map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-          </NativeSelect>
+          <Select name="toUserId" required>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Selecciona un delegado" />
+            </SelectTrigger>
+            <SelectContent>
+              {guardians
+                .filter((g) => g.id !== guardian.id)
+                .map((g) => (
+                  <SelectItem key={g.id} value={g.id}>
+                    {g.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label>Cantidad</Label>

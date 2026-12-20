@@ -3,7 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, ExternalLink, Users } from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import { SiteNav } from "@/components/site-nav";
 import { PageHero } from "@/components/page-hero";
@@ -80,33 +86,35 @@ export default async function CompetitionsPage({
             >
               <label className="flex min-w-48 flex-col gap-1 text-sm font-bold text-ams-navy">
                 Estado
-                <NativeSelect
-                  name="estado"
-                  defaultValue={state ?? ""}
-                  className="font-normal"
-                >
-                  <option value="">Todos los estados</option>
-                  {states.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <Select name="estado" defaultValue={state ?? "all"}>
+                  <SelectTrigger className="w-full bg-white font-normal">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos los estados</SelectItem>
+                    {states.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </label>
               <label className="flex min-w-48 flex-col gap-1 text-sm font-bold text-ams-navy">
                 Mes
-                <NativeSelect
-                  name="mes"
-                  defaultValue={month ?? ""}
-                  className="font-normal"
-                >
-                  <option value="">Todos los meses</option>
-                  {months.map((option) => (
-                    <option key={option} value={option}>
-                      {formatMonthKey(option)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <Select name="mes" defaultValue={month ?? "all"}>
+                  <SelectTrigger className="w-full bg-white font-normal">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos los meses</SelectItem>
+                    {months.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {formatMonthKey(option)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </label>
               <button
                 type="submit"

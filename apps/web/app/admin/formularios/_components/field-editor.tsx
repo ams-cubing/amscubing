@@ -12,7 +12,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
   short_text: "Texto corto",
@@ -120,21 +126,26 @@ export function FieldEditor({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`${baseId}-type-${field.id}`}>Tipo</Label>
-                <NativeSelect
-                  id={`${baseId}-type-${field.id}`}
+                <Select
                   value={field.type}
-                  onChange={(e) =>
-                    updateField(index, {
-                      type: e.target.value as FormFieldType,
-                    })
+                  onValueChange={(value) =>
+                    updateField(index, { type: value as FormFieldType })
                   }
                 >
-                  {FORM_FIELD_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {FIELD_TYPE_LABELS[type]}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger
+                    id={`${baseId}-type-${field.id}`}
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FORM_FIELD_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {FIELD_TYPE_LABELS[type]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="space-y-1.5">

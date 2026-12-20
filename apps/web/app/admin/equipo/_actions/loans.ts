@@ -49,7 +49,10 @@ export async function createLoanAction(
         actorId: actor.id,
         borrowerUserId,
         lentByUserId,
-        competitionId: competitionRaw ? formId(data, "competitionId") : null,
+        competitionId:
+          competitionRaw && competitionRaw !== "none"
+            ? formId(data, "competitionId")
+            : null,
         reason: formText(data, "reason", 500),
         loanedAt: formDate(data, "loanedAt"),
         dueAt: formOptionalDate(data, "dueAt"),

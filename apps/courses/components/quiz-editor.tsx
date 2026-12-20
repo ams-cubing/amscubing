@@ -3,7 +3,13 @@ import { useState } from "react";
 import type { CourseQuestion } from "@workspace/db/schema";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { AmsField } from "@workspace/ui/components/ams-field";
 import { smallClass, textLinkClass } from "./ui";
 
@@ -36,25 +42,30 @@ export function QuizEditor({ initial = [] }: { initial?: CourseQuestion[] }) {
               />{" "}
             </AmsField>
             <AmsField label="Tipo">
-              <NativeSelect
+              <Select
                 value={q.type}
-                onChange={(e) =>
+                onValueChange={(value) =>
                   update(i, {
-                    type: e.target.value as CourseQuestion["type"],
+                    type: value as CourseQuestion["type"],
                     options:
-                      e.target.value === "boolean"
+                      value === "boolean"
                         ? ["Verdadero", "Falso"]
-                        : e.target.value === "text"
+                        : value === "text"
                           ? []
                           : ["Opción 1", "Opción 2"],
                     answers: [],
                   })
                 }
               >
-                <option value="choice">Selección de respuestas</option>
-                <option value="boolean">Verdadero o falso</option>
-                <option value="text">Respuesta corta</option>
-              </NativeSelect>{" "}
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="choice">Selección de respuestas</SelectItem>
+                  <SelectItem value="boolean">Verdadero o falso</SelectItem>
+                  <SelectItem value="text">Respuesta corta</SelectItem>
+                </SelectContent>
+              </Select>{" "}
             </AmsField>
           </div>
           {q.type === "text" ? (
