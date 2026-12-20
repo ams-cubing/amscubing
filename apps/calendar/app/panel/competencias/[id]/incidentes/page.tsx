@@ -15,6 +15,7 @@ import {
   incidentOptionsFromWcif,
 } from "@workspace/server/wca-incident-options";
 import { Button } from "@workspace/ui/components/button";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 
 import { requireDelegate } from "@/lib/session";
 
@@ -102,17 +103,24 @@ async function PageContent({ params }: { params: Params }) {
   );
 }
 
+function IncidentsPageSkeleton() {
+  return (
+    <div aria-busy="true">
+      <span className="sr-only">Cargando incidentes…</span>
+      <div className="mx-auto max-w-6xl space-y-6" aria-hidden>
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-8 w-80 max-w-full" />
+        </div>
+        <Skeleton className="h-72 w-full rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
 export default function Page({ params }: { params: Params }) {
   return (
-    <Suspense
-      fallback={
-        <div>
-          <div className="mx-auto max-w-6xl text-sm text-muted-foreground">
-            Cargando incidentes…
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={<IncidentsPageSkeleton />}>
       <PageContent params={params} />
     </Suspense>
   );

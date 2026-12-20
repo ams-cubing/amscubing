@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { db } from "@workspace/db";
 import { getCapitalSummary } from "@workspace/db/capital";
 import { formatMxnFromCents } from "@workspace/db/capital-labels";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 
 async function CapitalSummaryContent() {
   const summary = await getCapitalSummary(db);
@@ -127,13 +128,40 @@ async function CapitalSummaryContent() {
   );
 }
 
+function CapitalSummarySkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true">
+      <span className="sr-only">Cargando resumen de Capital AMS…</span>
+      <div className="grid gap-4 sm:grid-cols-3" aria-hidden>
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-black/10 bg-white p-5 shadow-xs"
+          >
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="mt-2 h-8 w-36" />
+            <Skeleton className="mt-2 h-3.5 w-48" />
+          </div>
+        ))}
+      </div>
+      <div
+        className="rounded-xl border border-black/10 bg-white p-4 shadow-xs"
+        aria-hidden
+      >
+        <div className="space-y-3">
+          <Skeleton className="h-9 w-full" />
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CapitalSummaryPage() {
   return (
-    <Suspense
-      fallback={
-        <p className="text-sm text-black/60">Cargando resumen de Capital AMS…</p>
-      }
-    >
+    <Suspense fallback={<CapitalSummarySkeleton />}>
       <CapitalSummaryContent />
     </Suspense>
   );

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { betaFeatureLabel } from "@workspace/db/beta-feature-labels";
 import { formatEquipmentDate } from "@workspace/db/equipment-labels";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 
 import { requireDelegateAdminPage } from "@/app/admin/_lib/admin-access";
 
@@ -96,6 +97,39 @@ async function PageContent() {
   );
 }
 
+function AdminBetaSkeleton() {
+  return (
+    <div className="space-y-12" aria-busy="true">
+      <span className="sr-only">Cargando accesos…</span>
+      <section
+        className="rounded-5.5 border border-black/10 bg-white p-6 md:p-8"
+        aria-hidden
+      >
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </section>
+      <section className="rounded-5.5 bg-ams-soft p-6 md:p-8" aria-hidden>
+        <Skeleton className="h-7 w-44 bg-ams-navy/10" />
+        <div className="mt-6 divide-y divide-black/10">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center gap-3 py-3">
+              <Skeleton className="size-9 rounded-full bg-ams-navy/10" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-40 bg-ams-navy/10" />
+                <Skeleton className="h-3.5 w-64 max-w-full bg-ams-navy/10" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function AdminBetaPage() {
   return (
     <div className="space-y-8">
@@ -112,11 +146,7 @@ export default function AdminBetaPage() {
           activan al crear o asignar el tablero en el calendario.
         </p>
       </header>
-      <Suspense
-        fallback={
-          <p className="ams-copy text-sm text-black/55">Cargando accesos…</p>
-        }
-      >
+      <Suspense fallback={<AdminBetaSkeleton />}>
         <PageContent />
       </Suspense>
     </div>

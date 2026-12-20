@@ -12,6 +12,7 @@ import type { EmailDeliveryFailureStatus } from "@workspace/db/schema";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 
 import { requireDelegateAdminPage } from "@/app/admin/_lib/admin-access";
 import {
@@ -190,13 +191,47 @@ async function PageContent({
   );
 }
 
+function AdminFailedEmailsSkeleton() {
+  return (
+    <div className="space-y-8" aria-busy="true">
+      <span className="sr-only">Cargando…</span>
+      <section
+        className="rounded-5.5 border border-black/10 bg-white p-6 md:p-8"
+        aria-hidden
+      >
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-64" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+          <Skeleton className="h-4 w-2/3 max-w-xl" />
+        </div>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-8 w-24" />
+        </div>
+      </section>
+      <section className="rounded-5.5 bg-ams-soft p-6 md:p-8" aria-hidden>
+        <div className="divide-y divide-black/10">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2 py-4">
+              <Skeleton className="h-5 w-64 bg-ams-navy/10" />
+              <Skeleton className="h-4 w-80 max-w-full bg-ams-navy/10" />
+              <Skeleton className="h-3.5 w-52 bg-ams-navy/10" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function AdminFailedEmailsPage({
   searchParams,
 }: {
   searchParams: Promise<{ estado?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-sm text-black/55">Cargando…</p>}>
+    <Suspense fallback={<AdminFailedEmailsSkeleton />}>
       <PageContent searchParams={searchParams} />
     </Suspense>
   );
