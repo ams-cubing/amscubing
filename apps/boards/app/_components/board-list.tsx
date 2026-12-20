@@ -52,7 +52,7 @@ export function BoardList({
   }
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {boards.map((board) => {
         const unreadCount = unreadByBoard[board.id] ?? 0;
         const statusBadge = board.competition?.statusPublic ? (
@@ -124,7 +124,7 @@ export function BoardList({
               : null;
 
         return (
-          <li key={board.id}>
+          <li key={board.id} className="min-w-0">
             <Link
               prefetch={false}
               href={`/boards/${board.id}`}
@@ -134,7 +134,7 @@ export function BoardList({
                 "focus-visible:ring-2 focus-visible:ring-ring/50",
               )}
             >
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1">
                 <span className="block truncate font-medium">{board.name}</span>
                 {board.competition ? (
                   <span className="block truncate text-xs text-muted-foreground">
