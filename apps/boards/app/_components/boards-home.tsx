@@ -14,7 +14,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   partitionHomeBoards,
@@ -186,11 +192,9 @@ export function BoardsHome({
         </div>
         <div className="space-y-1.5 sm:w-44">
           <Label htmlFor="boards-filter-status">Estado</Label>
-          <NativeSelect
-            id="boards-filter-status"
-            value={filters.status ?? ""}
-            onChange={(event) => {
-              const value = event.target.value;
+          <Select
+            value={filters.status ?? "all"}
+            onValueChange={(value) => {
               void setFilters({
                 status: STATUS_VALUES.includes(
                   value as (typeof STATUS_VALUES)[number],
@@ -200,34 +204,39 @@ export function BoardsHome({
               });
             }}
           >
-            <option value="">Todos</option>
-            {STATUS_VALUES.map((status) => (
-              <option key={status} value={status}>
-                {formatPublicStatus(status)}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id="boards-filter-status" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              {STATUS_VALUES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {formatPublicStatus(status)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1.5 sm:w-28">
           <Label htmlFor="boards-filter-year">Año</Label>
-          <NativeSelect
-            id="boards-filter-year"
-            value={filters.year ?? ""}
-            onChange={(event) =>
-              void setFilters({
-                year: event.target.value
-                  ? Number(event.target.value)
-                  : null,
-              })
+          <Select
+            value={filters.year ? String(filters.year) : "all"}
+            onValueChange={(value) =>
+              void setFilters({ year: value === "all" ? null : Number(value) })
             }
           >
-            <option value="">Todos</option>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id="boards-filter-year" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              {years.map((year) => (
+                <SelectItem key={year} value={String(year)}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex items-center gap-2 pb-2 sm:pb-2.5">
           <Checkbox

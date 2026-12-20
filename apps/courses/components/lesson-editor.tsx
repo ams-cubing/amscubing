@@ -2,7 +2,13 @@ import { ActionForm } from "@workspace/ui/components/action-form";
 import type { courseLessons, courseModules } from "@workspace/db/schema";
 import { saveLesson } from "@/app/actions";
 import { Input } from "@workspace/ui/components/input";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { AmsField } from "@workspace/ui/components/ams-field";
 import { RichTextEditor } from "./rich-text-editor";
 import { Submit } from "./submit";
@@ -33,14 +39,22 @@ export function LessonEditor({
       </AmsField>
       <div className="grid gap-x-4.5 sm:grid-cols-2">
         <AmsField label="Módulo">
-          <NativeSelect name="moduleId" defaultValue={lesson?.moduleId ?? ""}>
-            <option value="">Sin módulo</option>
-            {modules.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.title}
-              </option>
-            ))}
-          </NativeSelect>{" "}
+          <Select
+            name="moduleId"
+            defaultValue={lesson?.moduleId ? String(lesson.moduleId) : "none"}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin módulo</SelectItem>
+              {modules.map((m) => (
+                <SelectItem key={m.id} value={String(m.id)}>
+                  {m.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>{" "}
         </AmsField>
         <AmsField label="Orden">
           <Input

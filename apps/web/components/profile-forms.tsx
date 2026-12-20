@@ -2,10 +2,17 @@
 import { useActionState, useState } from "react";
 import { saveProfile, setPermission } from "@/app/cuenta/actions";
 import { roleLabel } from "@workspace/auth/permissions";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 const initial = { ok: false, message: "" };
 const field =
   "mt-2 w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-ams-navy";
+const selectField = `${field} h-auto data-[size=default]:h-auto`;
 const button =
   "rounded-xl bg-ams-red px-5 py-3 text-sm font-bold text-white disabled:opacity-50";
 export function ProfileForm({
@@ -103,33 +110,40 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
       </label>
       <label className="text-sm font-bold">
         Aplicación
-        <NativeSelect
+        <Select
           name="scope"
           value={scope}
-          onChange={(event) =>
-            setScope(event.target.value as "blog" | "courses")
-          }
-          className={field}
+          onValueChange={(value) => setScope(value as "blog" | "courses")}
         >
-          {scopes.map((scope) => (
-            <option key={scope} value={scope}>
-              {scope === "blog" ? "Blog" : "Cursos"}
-            </option>
-          ))}
-        </NativeSelect>
+          <SelectTrigger className={selectField}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {scopes.map((scope) => (
+              <SelectItem key={scope} value={scope}>
+                {scope === "blog" ? "Blog" : "Cursos"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </label>
       <label className="text-sm font-bold">
         Permiso
-        <NativeSelect key={scope} name="role" className={field}>
-          <option value="none">Retirar permiso de gestión</option>
-          <option value="administrator">Administrador</option>
-          <option value="developer">Desarrollador</option>
-          {scope === "blog" ? (
-            <option value="editor">Editor (Blog)</option>
-          ) : (
-            <option value="instructor">Instructor (Cursos)</option>
-          )}
-        </NativeSelect>
+        <Select key={scope} name="role" defaultValue="none">
+          <SelectTrigger className={selectField}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Retirar permiso de gestión</SelectItem>
+            <SelectItem value="administrator">Administrador</SelectItem>
+            <SelectItem value="developer">Desarrollador</SelectItem>
+            {scope === "blog" ? (
+              <SelectItem value="editor">Editor (Blog)</SelectItem>
+            ) : (
+              <SelectItem value="instructor">Instructor (Cursos)</SelectItem>
+            )}
+          </SelectContent>
+        </Select>
       </label>
       <div className="flex items-end">
         <button disabled={pending} className={button}>

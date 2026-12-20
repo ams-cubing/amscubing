@@ -6,7 +6,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import type {
   EquipmentConfirmationLineRow,
   EquipmentItemRow,
@@ -236,21 +242,19 @@ export function ConfirmationForm({
           <h2 className="text-lg font-semibold">Equipo que llevan</h2>
           <div className="space-y-2">
             <Label htmlFor="guardian">Guardián</Label>
-            <NativeSelect
-              id="guardian"
-              value={guardianId}
-              onChange={(e) => setGuardianId(e.target.value)}
-            >
-              {holders.length === 0 ? (
-                <option value="">Nadie tiene equipo disponible</option>
-              ) : null}
-              {holders.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                  {delegateIds.includes(g.id) ? " · delegado" : ""}
-                </option>
-              ))}
-            </NativeSelect>
+            <Select value={guardianId} onValueChange={setGuardianId}>
+              <SelectTrigger id="guardian" className="w-full">
+                <SelectValue placeholder="Nadie tiene equipo disponible" />
+              </SelectTrigger>
+              <SelectContent>
+                {holders.map((g) => (
+                  <SelectItem key={g.id} value={g.id}>
+                    {g.name}
+                    {delegateIds.includes(g.id) ? " · delegado" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <p className="text-muted-foreground text-xs">

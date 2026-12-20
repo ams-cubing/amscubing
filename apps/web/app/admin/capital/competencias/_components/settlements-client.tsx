@@ -20,7 +20,13 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 
 import {
   createSettlementAction,
@@ -31,6 +37,8 @@ import type {
   CapitalCompetitionOption,
   CapitalDelegateOption,
 } from "../../_lib/queries";
+
+const NONE = "none";
 
 function centsToInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "";
@@ -54,7 +62,7 @@ export function SettlementsClient({
   const [onlyExpired, setOnlyExpired] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SettlementListRow | null>(null);
-  const [selectedCompId, setSelectedCompId] = useState<string>("");
+  const [selectedCompId, setSelectedCompId] = useState<string>(NONE);
   const [compName, setCompName] = useState<string>("");
   const [respName, setRespName] = useState<string>("");
   const [respWcaId, setRespWcaId] = useState<string>("");
@@ -102,7 +110,7 @@ export function SettlementsClient({
 
   function openCreate() {
     setEditing(null);
-    setSelectedCompId("");
+    setSelectedCompId(NONE);
     setCompName("");
     setRespName("");
     setRespWcaId("");
@@ -111,7 +119,7 @@ export function SettlementsClient({
 
   function openEdit(row: SettlementListRow) {
     setEditing(row);
-    setSelectedCompId(row.competitionId ? String(row.competitionId) : "");
+    setSelectedCompId(row.competitionId ? String(row.competitionId) : NONE);
     setCompName(row.competitionName);
     setRespName(row.responsibleName ?? "");
     setRespWcaId(row.responsibleWcaId ?? "");
@@ -128,33 +136,33 @@ export function SettlementsClient({
             onChange={(e) => setSearch(e.target.value)}
             className="w-64 bg-white"
           />
-          <NativeSelect
-            aria-label="Filtrar por delegado"
-            value={holderFilter}
-            onChange={(e) => setHolderFilter(e.target.value)}
-            className="w-auto"
-          >
-            <option value="all">Todos los delegados</option>
-            {delegates.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-            <option value="unassigned">Sin delegado</option>
-          </NativeSelect>
-          <NativeSelect
-            aria-label="Filtrar por año"
-            value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
-            className="w-auto"
-          >
-            <option value="all">Todos los años</option>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select value={holderFilter} onValueChange={setHolderFilter}>
+            <SelectTrigger aria-label="Filtrar por delegado">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los delegados</SelectItem>
+              {delegates.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.name}
+                </SelectItem>
+              ))}
+              <SelectItem value="unassigned">Sin delegado</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={yearFilter} onValueChange={setYearFilter}>
+            <SelectTrigger aria-label="Filtrar por año">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los años</SelectItem>
+              {years.map((y) => (
+                <SelectItem key={y} value={String(y)}>
+                  {y}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <label className="flex items-center gap-1.5 text-sm">
             <input
               type="checkbox"
@@ -338,12 +346,10 @@ export function SettlementsClient({
                 <Label htmlFor="s-comp">
                   Competencia en sistema (opcional)
                 </Label>
-                <NativeSelect
-                  id="s-comp"
+                <Select
                   name="competitionId"
                   value={selectedCompId}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onValueChange={(val) => {
                     setSelectedCompId(val);
                     const found = competitions.find(
                       (c) => String(c.id) === val,
@@ -358,16 +364,20 @@ export function SettlementsClient({
                       }
                     }
                   }}
-                  className="h-9 w-full rounded-md border border-black/15 bg-white px-2.5 text-sm"
                 >
-                  <option value="">Sin ligar</option>
-                  {competitions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.startDate})
-                      {c.budgetId ? " · Presupuesto" : ""}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger id="s-comp" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Sin ligar</SelectItem>
+                    {competitions.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name} ({c.startDate})
+                        {c.budgetId ? " · Presupuesto" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
@@ -393,14 +403,18 @@ export function SettlementsClient({
 
               <div className="space-y-1">
                 <Label htmlFor="s-status">Estado</Label>
-                <NativeSelect
-                  id="s-status"
+                <Select
                   name="status"
                   defaultValue={editing?.status ?? "settled"}
                 >
-                  <option value="settled">Liquidado</option>
-                  <option value="pending">Pendiente</option>
-                </NativeSelect>
+                  <SelectTrigger id="s-status" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="settled">Liquidado</SelectItem>
+                    <SelectItem value="pending">Pendiente</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
@@ -414,18 +428,22 @@ export function SettlementsClient({
 
               <div className="space-y-1">
                 <Label htmlFor="s-holder">Delegado (resguardo)</Label>
-                <NativeSelect
-                  id="s-holder"
+                <Select
                   name="holderUserId"
-                  defaultValue={editing?.holderUserId ?? ""}
+                  defaultValue={editing?.holderUserId ?? NONE}
                 >
-                  <option value="">Sin delegado</option>
-                  {delegates.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.wcaId})
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger id="s-holder" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Sin delegado</SelectItem>
+                    {delegates.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name} ({d.wcaId})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">

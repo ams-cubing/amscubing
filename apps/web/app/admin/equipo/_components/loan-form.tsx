@@ -7,7 +7,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { Textarea } from "@workspace/ui/components/textarea";
 import type {
   EquipmentItemRow,
@@ -168,36 +174,42 @@ export function LoanForm({
 
         <div className="space-y-2">
           <Label htmlFor="lentByUserId">Guardián que presta</Label>
-          <NativeSelect
-            id="lentByUserId"
+          <Select
             name="lentByUserId"
             value={lenderId}
-            onChange={(e) => changeLender(e.target.value)}
+            onValueChange={changeLender}
             required
           >
-            {lenders.length === 0 ? (
-              <option value="">Nadie tiene equipo disponible</option>
-            ) : null}
-            {lenders.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id="lentByUserId" className="w-full">
+              <SelectValue placeholder="Nadie tiene equipo disponible" />
+            </SelectTrigger>
+            <SelectContent>
+              {lenders.map((g) => (
+                <SelectItem key={g.id} value={g.id}>
+                  {g.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="competitionId">Competencia (opcional)</Label>
-          <NativeSelect id="competitionId" name="competitionId" defaultValue="">
-            <option value="">
-              Sin competencia (torneo no oficial, evento…)
-            </option>
-            {competitions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name ?? c.city} · {c.startDate}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select name="competitionId" defaultValue="none">
+            <SelectTrigger id="competitionId" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">
+                Sin competencia (torneo no oficial, evento…)
+              </SelectItem>
+              {competitions.map((c) => (
+                <SelectItem key={c.id} value={String(c.id)}>
+                  {c.name ?? c.city} · {c.startDate}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-2">

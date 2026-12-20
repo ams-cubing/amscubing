@@ -159,7 +159,7 @@ export function RegionMap({ regions }: RegionMapProps) {
   }
 
   return (
-    <div className="h-100 md:h-125 rounded-lg overflow-hidden border shadow-sm">
+    <div className="relative z-0 h-100 md:h-125 rounded-lg overflow-hidden border shadow-sm">
       <MapContainer
         center={[23.6345, -102.5528]}
         zoom={5}

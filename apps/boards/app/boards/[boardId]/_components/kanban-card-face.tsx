@@ -117,7 +117,7 @@ export function KanbanCardFace({
           </div>
         )}
         <div className="flex items-start gap-1">
-          <div className="min-w-0 flex-1 text-sm font-medium leading-snug">
+          <div className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">
             {card.title}
           </div>
           {dragHandle}

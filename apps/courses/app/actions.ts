@@ -320,7 +320,9 @@ export async function saveLesson(
 async function saveLessonData(data: FormData) {
   await requireManager();
   const courseId = id(data, "courseId");
-  const moduleId = data.get("moduleId") ? id(data, "moduleId") : null;
+  const rawModuleId = data.get("moduleId");
+  const moduleId =
+    rawModuleId && rawModuleId !== "none" ? id(data, "moduleId") : null;
   if (moduleId) {
     const [module] = await db
       .select()

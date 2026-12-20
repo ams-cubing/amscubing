@@ -1590,6 +1590,55 @@ export async function decideBudgetStage(
   return ensureCompetitionBudget(dbx, input.competitionId);
 }
 
+export function buildReopenClosedBudgetPatch(
+  status: BudgetStatus,
+  reviewNote: string | null | undefined,
+  now = new Date(),
+) {
+  const trimmedNote = reviewNote?.trim() || null;
+  if (!trimmedNote) {
+    throw new BudgetError(
+      "Escribe el motivo para reabrir el informe final",
+    );
+  }
+  if (status !== "closed") {
+    throw new BudgetError(
+      "Solo se puede reabrir un presupuesto que esté cerrado",
+    );
+  }
+  return {
+    status: "mid_approved" as const,
+    closedByUserId: null,
+    closedAt: null,
+    finalSubmittedByUserId: null,
+    finalSubmittedAt: null,
+    reviewNote: trimmedNote,
+    updatedAt: now,
+  };
+}
+
+export async function reopenClosedBudget(
+  dbx: DbOrTx,
+  input: {
+    competitionId: number;
+    actorUserId: string;
+    reviewNote: string;
+  },
+) {
+  const sheet = await ensureCompetitionBudget(dbx, input.competitionId);
+  const patch = buildReopenClosedBudgetPatch(
+    sheet.budget.status,
+    input.reviewNote,
+  );
+
+  await dbx
+    .update(competitionBudgets)
+    .set(patch)
+    .where(eq(competitionBudgets.id, sheet.budget.id));
+
+  return ensureCompetitionBudget(dbx, input.competitionId);
+}
+
 async function syncCashSponsorBudgetLine(
   dbx: DbOrTx,
   input: {

@@ -7,7 +7,13 @@ import { ActionForm } from "@workspace/ui/components/action-form";
 import { AmsField } from "@workspace/ui/components/ams-field";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
-import { NativeSelect } from "@workspace/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { brandColors, slugify } from "@/lib/content";
@@ -279,11 +285,16 @@ export function Editor({ post }: { post?: typeof blogPosts.$inferSelect }) {
             <Input name="tags" defaultValue={post?.tags.join(", ")} />
           </AmsField>
           <AmsField label="Estado">
-            <NativeSelect name="status" defaultValue={post?.status ?? "draft"}>
-              <option value="draft">Borrador</option>
-              <option value="published">Publicada</option>
-              <option value="archived">Archivada</option>
-            </NativeSelect>
+            <Select name="status" defaultValue={post?.status ?? "draft"}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft">Borrador</SelectItem>
+                <SelectItem value="published">Publicada</SelectItem>
+                <SelectItem value="archived">Archivada</SelectItem>
+              </SelectContent>
+            </Select>
           </AmsField>
           <label className="mb-4 flex items-center gap-2 text-sm font-semibold">
             <input
@@ -350,20 +361,27 @@ export function Editor({ post }: { post?: typeof blogPosts.$inferSelect }) {
                         />
                       ))}
                     </div>
-                    <NativeSelect
-                      aria-label={`Columnas sección ${si + 1}`}
-                      value={s.columns}
-                      className="h-8 w-auto max-w-45 text-xs md:text-xs"
-                      onChange={(e) =>
+                    <Select
+                      value={String(s.columns)}
+                      onValueChange={(value) =>
                         updateSection(s.id, {
-                          columns: Number(e.target.value) as 1 | 2 | 3,
+                          columns: Number(value) as 1 | 2 | 3,
                         })
                       }
                     >
-                      <option value={1}>Una columna</option>
-                      <option value={2}>Dos columnas</option>
-                      <option value={3}>Tres columnas</option>
-                    </NativeSelect>
+                      <SelectTrigger
+                        size="sm"
+                        aria-label={`Columnas sección ${si + 1}`}
+                        className="max-w-45 text-xs md:text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">Una columna</SelectItem>
+                        <SelectItem value="2">Dos columnas</SelectItem>
+                        <SelectItem value="3">Tres columnas</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <div className="flex gap-1.5">
                       <button
                         type="button"
@@ -498,18 +516,25 @@ export function Editor({ post }: { post?: typeof blogPosts.$inferSelect }) {
                             </AmsField>
                           )}
                           {b.type === "heading" && (
-                            <NativeSelect
-                              aria-label="Nivel de título"
-                              value={b.level ?? 2}
-                              onChange={(e) =>
+                            <Select
+                              value={String(b.level ?? 2)}
+                              onValueChange={(value) =>
                                 updateBlock(s.id, b.id, {
-                                  level: Number(e.target.value) as 2 | 3,
+                                  level: Number(value) as 2 | 3,
                                 })
                               }
                             >
-                              <option value={2}>Título de sección</option>
-                              <option value={3}>Subtítulo</option>
-                            </NativeSelect>
+                              <SelectTrigger
+                                aria-label="Nivel de título"
+                                className="w-full"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="2">Título de sección</SelectItem>
+                                <SelectItem value="3">Subtítulo</SelectItem>
+                              </SelectContent>
+                            </Select>
                           )}
                           {["image", "video", "button"].includes(b.type) && (
                             <AmsField

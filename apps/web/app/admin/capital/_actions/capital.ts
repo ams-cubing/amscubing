@@ -59,6 +59,12 @@ function parseOptionalString(raw: FormDataEntryValue | null): string | null {
   return s || null;
 }
 
+/** Select values where `"none"` means no choice. */
+function parseOptionalChoice(raw: FormDataEntryValue | null): string | null {
+  const s = parseOptionalString(raw);
+  return s === "none" ? null : s;
+}
+
 function revalidateCapital() {
   revalidatePath("/admin/capital");
   revalidatePath("/admin/capital/competencias");
@@ -100,7 +106,7 @@ function parseSettlementFormData(formData: FormData) {
     remanenteExpiresOn: parseOptionalString(
       formData.get("remanenteExpiresOn"),
     ),
-    holderUserId: parseOptionalString(formData.get("holderUserId")),
+    holderUserId: parseOptionalChoice(formData.get("holderUserId")),
     notes: parseOptionalString(formData.get("notes")),
   };
 }
@@ -189,7 +195,7 @@ function parseExpenseFormData(formData: FormData) {
     date: parseOptionalString(formData.get("date")),
     concept,
     amountCents,
-    holderUserId: parseOptionalString(formData.get("holderUserId")),
+    holderUserId: parseOptionalChoice(formData.get("holderUserId")),
     receiptLabel: parseOptionalString(formData.get("receiptLabel")),
     receiptUrl: parseOptionalString(formData.get("receiptUrl")),
     notes: parseOptionalString(formData.get("notes")),
