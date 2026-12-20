@@ -66,15 +66,20 @@ export async function submitPublicFormAction(
     }
 
     const answers = parseAnswersJson(formData.get("answers"));
+    const rawCompId = String(formData.get("competitionId") ?? "").trim();
+    const competitionId =
+      rawCompId && /^\d+$/.test(rawCompId) ? Number(rawCompId) : null;
 
     try {
       const result = await submitFormResponse(db, {
         slug,
+        competitionId,
         respondentUserId: session?.user?.id ?? null,
         answers,
       });
       log.info("web.form_submitted", {
         slug,
+        competitionId,
         responseId: result.responseId,
         userId: session?.user?.id ?? null,
       });

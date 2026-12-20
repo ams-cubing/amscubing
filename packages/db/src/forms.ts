@@ -5,21 +5,39 @@ import type { db } from "./index";
 import {
   type FormAnswers,
   type FormField,
+  type FormFieldCondition,
   type FormFieldOption,
-  type FormFileAnswer,
+  getVisibleFieldIds,
   isFormFieldType,
+  isFormFileAnswer,
+  isFormOtherAnswer,
 } from "./forms-types";
-import { amsFormResponses, amsForms, amsFormVersions } from "./schema";
+import {
+  amsFormResponses,
+  amsForms,
+  amsFormVersions,
+  competitions,
+} from "./schema";
 
 export type {
   FormAnswers,
   FormAnswerValue,
   FormField,
+  FormFieldCondition,
   FormFieldOption,
   FormFieldType,
   FormFileAnswer,
+  FormMatrixAnswer,
+  FormOtherAnswer,
 } from "./forms-types";
-export { FORM_FIELD_TYPES, isFormFieldType } from "./forms-types";
+export {
+  FORM_FIELD_TYPES,
+  getVisibleFieldIds,
+  isFormFieldType,
+  isFormFileAnswer,
+  isFormOtherAnswer,
+  matchesCondition,
+} from "./forms-types";
 
 export class FormsError extends Error {}
 
@@ -50,19 +68,43 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-function normalizeOption(value: unknown, index: number): FormFieldOption {
+function normalizeOption(
+  value: unknown,
+  index: number,
+  kind = "Opción",
+): FormFieldOption {
   const row = asRecord(value);
-  if (!row) throw new FormsError(`Opción ${index + 1} inválida`);
+  if (!row) throw new FormsError(`${kind} ${index + 1} inválida`);
   const id =
     typeof row.id === "string" && row.id.trim()
       ? row.id.trim()
       : randomUUID();
   const label = typeof row.label === "string" ? row.label.trim() : "";
-  if (!label) throw new FormsError(`La opción ${index + 1} necesita etiqueta`);
-  if (label.length > 200) {
-    throw new FormsError(`La opción ${index + 1} es demasiado larga`);
+  if (!label) throw new FormsError(`${kind} ${index + 1} necesita etiqueta`);
+  if (label.length > 300) {
+    throw new FormsError(`${kind} ${index + 1} es demasiado larga`);
   }
   return { id, label };
+}
+
+function normalizeCondition(value: unknown): FormFieldCondition | undefined {
+  if (value == null) return undefined;
+  const row = asRecord(value);
+  if (!row) return undefined;
+  const fieldId = typeof row.fieldId === "string" ? row.fieldId.trim() : "";
+  if (!fieldId) return undefined;
+  const optionIds = Array.isArray(row.optionIds)
+    ? [
+        ...new Set(
+          row.optionIds
+            .filter((v): v is string => typeof v === "string")
+            .map((v) => v.trim())
+            .filter(Boolean),
+        ),
+      ]
+    : [];
+  if (optionIds.length === 0) return undefined;
+  return { fieldId, optionIds };
 }
 
 /** Normalize and validate a draft/published field list. */
@@ -105,46 +147,71 @@ export function normalizeFormFields(value: unknown): FormField[] {
         ? row.helpText.trim().slice(0, 1000)
         : undefined;
 
-    const required = Boolean(row.required);
-    const needsOptions =
-      row.type === "single_choice" || row.type === "multi_choice";
+    const required = row.type === "section" ? false : Boolean(row.required);
+    const visibleWhen = normalizeCondition(row.visibleWhen);
 
-    let options: FormFieldOption[] | undefined;
-    if (needsOptions) {
-      if (!Array.isArray(row.options) || row.options.length === 0) {
-        throw new FormsError(
-          `El campo «${label}» necesita al menos una opción`,
-        );
-      }
-      options = row.options.map((option, optionIndex) =>
-        normalizeOption(option, optionIndex),
-      );
-    }
-
-    fields.push({
+    const field: FormField = {
       id,
       type: row.type,
       label,
       ...(helpText ? { helpText } : {}),
       required,
-      ...(options ? { options } : {}),
-    });
+      ...(visibleWhen ? { visibleWhen } : {}),
+    };
+
+    if (row.type === "single_choice" || row.type === "multi_choice") {
+      if (!Array.isArray(row.options) || row.options.length === 0) {
+        throw new FormsError(
+          `El campo «${label}» necesita al menos una opción`,
+        );
+      }
+      field.options = row.options.map((option, optionIndex) =>
+        normalizeOption(option, optionIndex),
+      );
+      if (row.type === "single_choice" && row.allowOther) {
+        field.allowOther = true;
+      }
+    }
+
+    if (row.type === "matrix") {
+      if (!Array.isArray(row.rows) || row.rows.length === 0) {
+        throw new FormsError(`La matriz «${label}» necesita al menos una fila`);
+      }
+      if (!Array.isArray(row.columns) || row.columns.length === 0) {
+        throw new FormsError(
+          `La matriz «${label}» necesita al menos una columna`,
+        );
+      }
+      field.rows = row.rows.map((r, idx) => normalizeOption(r, idx, "Fila"));
+      field.columns = row.columns.map((c, idx) =>
+        normalizeOption(c, idx, "Columna"),
+      );
+    }
+
+    if (row.type === "scale") {
+      const min =
+        typeof row.min === "number" && Number.isInteger(row.min) ? row.min : 1;
+      const max =
+        typeof row.max === "number" && Number.isInteger(row.max) ? row.max : 5;
+      if (min < 0 || max > 10 || min >= max) {
+        throw new FormsError(
+          `La escala «${label}» debe tener un rango válido (ej. 1 a 5)`,
+        );
+      }
+      field.min = min;
+      field.max = max;
+      if (typeof row.minLabel === "string" && row.minLabel.trim()) {
+        field.minLabel = row.minLabel.trim().slice(0, 100);
+      }
+      if (typeof row.maxLabel === "string" && row.maxLabel.trim()) {
+        field.maxLabel = row.maxLabel.trim().slice(0, 100);
+      }
+    }
+
+    fields.push(field);
   }
 
   return fields;
-}
-
-function isFileAnswer(value: unknown): value is FormFileAnswer {
-  const row = asRecord(value);
-  if (!row) return false;
-  return (
-    typeof row.key === "string" &&
-    row.key.trim().length > 0 &&
-    typeof row.url === "string" &&
-    row.url.trim().length > 0 &&
-    typeof row.name === "string" &&
-    row.name.trim().length > 0
-  );
 }
 
 /** Validate answers against a published field schema. */
@@ -155,7 +222,13 @@ export function validateFormAnswers(
   const input = asRecord(raw) ?? {};
   const answers: FormAnswers = {};
 
+  // Evaluate visibility sequentially using validated answers so far (and raw for forward refs).
+  const visibleIds = getVisibleFieldIds(fields, input as FormAnswers);
+
   for (const field of fields) {
+    if (field.type === "section") continue;
+    if (!visibleIds.has(field.id)) continue;
+
     const value = input[field.id];
 
     if (value === undefined || value === null || value === "") {
@@ -209,6 +282,20 @@ export function validateFormAnswers(
         break;
       }
       case "single_choice": {
+        if (field.allowOther && isFormOtherAnswer(value)) {
+          const text = value.other.trim();
+          if (!text) {
+            if (field.required) {
+              throw new FormsError(`Especifica «Otros» en «${field.label}»`);
+            }
+            break;
+          }
+          if (text.length > 500) {
+            throw new FormsError(`«${field.label}» es demasiado largo`);
+          }
+          answers[field.id] = { other: text };
+          break;
+        }
         if (typeof value !== "string") {
           throw new FormsError(`Elige una opción en «${field.label}»`);
         }
@@ -234,8 +321,57 @@ export function validateFormAnswers(
         answers[field.id] = [...new Set(selected)];
         break;
       }
+      case "scale": {
+        const min = field.min ?? 1;
+        const max = field.max ?? 5;
+        const num =
+          typeof value === "number"
+            ? value
+            : typeof value === "string" && /^\d+$/.test(value.trim())
+              ? Number(value.trim())
+              : NaN;
+        if (!Number.isInteger(num) || num < min || num > max) {
+          throw new FormsError(
+            `Elige un valor del ${min} al ${max} en «${field.label}»`,
+          );
+        }
+        answers[field.id] = num;
+        break;
+      }
+      case "matrix": {
+        const rowMap = asRecord(value);
+        if (!rowMap) {
+          throw new FormsError(`Respuesta inválida en «${field.label}»`);
+        }
+        const rows = field.rows ?? [];
+        const colIds = new Set((field.columns ?? []).map((c) => c.id));
+        const cleaned: Record<string, string> = {};
+
+        for (const row of rows) {
+          const colVal = rowMap[row.id];
+          if (colVal === undefined || colVal === null || colVal === "") {
+            if (field.required) {
+              throw new FormsError(
+                `Completa «${row.label}» en «${field.label}»`,
+              );
+            }
+            continue;
+          }
+          if (typeof colVal !== "string" || !colIds.has(colVal)) {
+            throw new FormsError(
+              `Opción inválida en «${row.label}» de «${field.label}»`,
+            );
+          }
+          cleaned[row.id] = colVal;
+        }
+
+        if (Object.keys(cleaned).length > 0) {
+          answers[field.id] = cleaned;
+        }
+        break;
+      }
       case "file": {
-        if (!isFileAnswer(value)) {
+        if (!isFormFileAnswer(value)) {
           throw new FormsError(`Archivo inválido en «${field.label}»`);
         }
         answers[field.id] = {
@@ -258,7 +394,7 @@ export function validateFormAnswers(
 export async function publishForm(
   dbOrTx: DbOrTx,
   formId: number,
-  actorUserId: string,
+  actorUserId: string | null,
 ): Promise<{ versionId: number; version: number }> {
   const form = await dbOrTx.query.amsForms.findFirst({
     where: eq(amsForms.id, formId),
@@ -317,6 +453,7 @@ export async function submitFormResponse(
   input: {
     formId?: number;
     slug?: string;
+    competitionId?: number | null;
     respondentUserId: string | null;
     answers: unknown;
   },
@@ -338,6 +475,16 @@ export async function submitFormResponse(
   }
   if (form.requireSignIn && !input.respondentUserId) {
     throw new FormsError("Inicia sesión para enviar este formulario");
+  }
+
+  let competitionId: number | null = null;
+  if (input.competitionId != null) {
+    const comp = await dbOrTx.query.competitions.findFirst({
+      where: eq(competitions.id, input.competitionId),
+      columns: { id: true },
+    });
+    if (!comp) throw new FormsError("Competencia no encontrada");
+    competitionId = comp.id;
   }
 
   const version = await dbOrTx.query.amsFormVersions.findFirst({
@@ -366,6 +513,7 @@ export async function submitFormResponse(
       .values({
         formId: form.id,
         formVersionId: version.id,
+        competitionId,
         respondentUserId: input.respondentUserId,
         answers,
       })

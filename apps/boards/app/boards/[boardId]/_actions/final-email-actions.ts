@@ -35,6 +35,7 @@ import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
+import { getWebUrl } from "@/lib/urls";
 import { wcaCompetitionIdFromUrl } from "@/lib/wca-authenticated-wcif";
 
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
@@ -147,6 +148,10 @@ function buildSeedDraft(input: {
 
   const competitionName =
     input.competition.name?.trim() || "la competencia";
+  const defaultSurveyUrl =
+    input.competition.finalEmailSurveyUrl?.trim() ||
+    `${getWebUrl()}/formularios/encuesta-de-calidad?competencia=${input.competition.id}`;
+
   const templateInput = {
     competitionName,
     dateLabel: formatCompetitionDateLabel(
@@ -160,7 +165,7 @@ function buildSeedDraft(input: {
     wcaCompetitionUrl,
     ilrUrl: competitionIlrUrl(wcaId),
     sponsorNames: input.sponsorNames,
-    surveyUrl: input.competition.finalEmailSurveyUrl,
+    surveyUrl: defaultSurveyUrl,
     certificatesUrl: input.competition.finalEmailCertificatesUrl,
     photosUrl: input.competition.finalEmailPhotosUrl,
     includeBudgetSummaryPlaceholder: true,
@@ -173,7 +178,7 @@ function buildSeedDraft(input: {
     body:
       input.competition.finalEmailBody?.trim() ||
       competitionThankYouMarkdownBody(templateInput),
-    surveyUrl: input.competition.finalEmailSurveyUrl ?? "",
+    surveyUrl: defaultSurveyUrl,
     certificatesUrl: input.competition.finalEmailCertificatesUrl ?? "",
     photosUrl: input.competition.finalEmailPhotosUrl ?? "",
   };

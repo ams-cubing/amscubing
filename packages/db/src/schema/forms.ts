@@ -15,6 +15,7 @@ import {
 
 import type { FormAnswers, FormField } from "../forms-types";
 import { user } from "./auth";
+import { competitions } from "./competitions";
 
 export const amsFormStatusEnum = pgEnum("ams_form_status", [
   "draft",
@@ -91,6 +92,9 @@ export const amsFormResponses = pgTable(
     formVersionId: integer("form_version_id")
       .notNull()
       .references(() => amsFormVersions.id, { onDelete: "restrict" }),
+    competitionId: integer("competition_id").references(() => competitions.id, {
+      onDelete: "set null",
+    }),
     respondentUserId: text("respondent_user_id").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -100,6 +104,7 @@ export const amsFormResponses = pgTable(
   (table) => [
     index("ams_form_response_form_idx").on(table.formId),
     index("ams_form_response_version_idx").on(table.formVersionId),
+    index("ams_form_response_competition_idx").on(table.competitionId),
     uniqueIndex("ams_form_response_form_user_uidx")
       .on(table.formId, table.respondentUserId)
       .where(sql`${table.respondentUserId} is not null`),
