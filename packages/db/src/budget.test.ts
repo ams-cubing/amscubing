@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   actualDuesCompetitorCount,
+  BudgetError,
+  buildReopenClosedBudgetPatch,
   countCompetitorsWithResults,
   countPayingCompetitors,
   duesCents,
@@ -357,5 +359,46 @@ describe("parseMxnToCents", () => {
     expect(parseMxnToCents("$1,200.50")).toBe(1200_50);
     expect(parseMxnToCents("")).toBe(0);
     expect(parseMxnToCents("-1")).toBeNull();
+  });
+});
+
+describe("buildReopenClosedBudgetPatch", () => {
+  it("transitions closed to mid_approved and clears close/final-submit fields", () => {
+    const now = new Date("2026-12-19T18:00:00Z");
+    const patch = buildReopenClosedBudgetPatch(
+      "closed",
+      "  Reembolso WCA aprobado  ",
+      now,
+    );
+    expect(patch).toEqual({
+      status: "mid_approved",
+      closedByUserId: null,
+      closedAt: null,
+      finalSubmittedByUserId: null,
+      finalSubmittedAt: null,
+      reviewNote: "Reembolso WCA aprobado",
+      updatedAt: now,
+    });
+  });
+
+  it("rejects empty or whitespace-only reviewNote", () => {
+    expect(() => buildReopenClosedBudgetPatch("closed", "   ")).toThrow(
+      BudgetError,
+    );
+    expect(() => buildReopenClosedBudgetPatch("closed", null)).toThrow(
+      BudgetError,
+    );
+  });
+
+  it("rejects non-closed statuses", () => {
+    expect(() =>
+      buildReopenClosedBudgetPatch("final_submitted", "Reembolso WCA"),
+    ).toThrow(BudgetError);
+    expect(() =>
+      buildReopenClosedBudgetPatch("mid_approved", "Reembolso WCA"),
+    ).toThrow(BudgetError);
+    expect(() =>
+      buildReopenClosedBudgetPatch("draft", "Reembolso WCA"),
+    ).toThrow(BudgetError);
   });
 });

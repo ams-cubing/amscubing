@@ -31,6 +31,7 @@ import { requireDelegate } from "@/lib/session";
 
 import {
   decideBudgetStageAction,
+  reopenClosedBudgetAction,
   setBudgetDriveUrlsAction,
 } from "../_actions/budget-actions";
 import { getCompetitionWithRelations } from "../_lib/queries";
@@ -454,9 +455,44 @@ export default async function CompetitionBudgetPage({
             </div>
           ) : null}
 
+          {sheet.budget.status === "closed" ? (
+            <ActionForm
+              action={reopenClosedBudgetAction}
+              className="space-y-3 rounded-md border border-dashed p-3"
+            >
+              <input
+                type="hidden"
+                name="competitionId"
+                value={competitionId}
+              />
+              <div className="space-y-1">
+                <Label htmlFor="reviewNote-reopen">
+                  Motivo para reabrir el informe final (obligatorio)
+                </Label>
+                <Textarea
+                  id="reviewNote-reopen"
+                  name="reviewNote"
+                  required
+                  rows={3}
+                  placeholder="Ej. Reembolso WCA aprobado…"
+                />
+                {capitalSettlements.length > 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    Esta competencia ya tiene liquidación en Capital AMS; si
+                    cambian los totales, actualízala ahí al volver a cerrar.
+                  </p>
+                ) : null}
+              </div>
+              <Button type="submit" size="sm" variant="outline">
+                Reabrir informe final
+              </Button>
+            </ActionForm>
+          ) : null}
+
           {sheet.budget.status !== "plan_submitted" &&
           sheet.budget.status !== "mid_submitted" &&
-          sheet.budget.status !== "final_submitted" ? (
+          sheet.budget.status !== "final_submitted" &&
+          sheet.budget.status !== "closed" ? (
             <p className="text-muted-foreground text-sm">
               No hay etapas pendientes de tu lado ahora.
             </p>

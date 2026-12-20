@@ -17,6 +17,7 @@ import {
 import {
   BudgetError,
   decideBudgetStage,
+  reopenClosedBudget,
   setBudgetDriveUrls,
 } from "@workspace/db/budget";
 import {
@@ -225,6 +226,66 @@ export async function decideBudgetStageAction(
             ? "Etapa aprobada"
             : "Devuelto a los organizadores",
       };
+    } catch (error) {
+      if (error instanceof BudgetError) throw new ActionError(error.message);
+      throw error;
+    }
+  });
+}
+
+export async function reopenClosedBudgetAction(
+  _state: ActionResult | null,
+  data: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const competitionId = Number(data.get("competitionId"));
+    const reviewNote = String(data.get("reviewNote") ?? "").trim();
+    const parsed = z
+      .object({
+        competitionId: z.number().int().positive(),
+        reviewNote: z.string().min(1, "Escribe el motivo").max(2000),
+      })
+      .safeParse({
+        competitionId,
+        reviewNote,
+      });
+    if (!parsed.success) {
+      throw new ActionError("Escribe el motivo para reabrir el informe final");
+    }
+    const actor = await requireBudgetDelegate(parsed.data.competitionId);
+
+    try {
+      const sheet = await reopenClosedBudget(db, {
+        competitionId: parsed.data.competitionId,
+        actorUserId: actor.id,
+        reviewNote: parsed.data.reviewNote,
+      });
+      const titles = [
+        BUDGET_FINAL_CARD_TITLE,
+        "Generar un resumen financiero del evento",
+      ];
+      await moveCompetitionCardToList(db, {
+        competitionId: parsed.data.competitionId,
+        titles,
+        listTitle: HACIENDO_LIST_TITLE,
+        allowDowngrade: true,
+        actorId: actor.id,
+      });
+      await notifyOrganizersOfStage({
+        actorId: actor.id,
+        competitionId: parsed.data.competitionId,
+        budgetId: sheet.budget.id,
+        city: sheet.competition.name?.trim() || sheet.competition.city,
+        statusLabel: "informe final reabierto",
+        budgetStage: "final",
+        cardTitles: titles,
+        reviewNote: parsed.data.reviewNote,
+      });
+      log.info("calendar.budget.final_reopened", {
+        competitionId: parsed.data.competitionId,
+        actorId: actor.id,
+      });
+      return { ok: true, message: "Informe final reabierto" };
     } catch (error) {
       if (error instanceof BudgetError) throw new ActionError(error.message);
       throw error;
