@@ -25,6 +25,7 @@ import {
   notifyCoursePublished,
 } from "@/lib/notifications";
 import { verifyQuizSession } from "@/lib/quiz-session";
+import { carryOverPriorProgress } from "@/lib/version-carryover";
 
 const id = (data: FormData, field: string) =>
   z.coerce.number().int().positive().parse(data.get(field));
@@ -234,6 +235,7 @@ async function createCourseVersionData(data: FormData) {
           .insert(courseModules)
           .values({
             courseId: created!.id,
+            sourceModuleId: mod.id,
             title: mod.title,
             position: mod.position,
           })
@@ -255,6 +257,7 @@ async function createCourseVersionData(data: FormData) {
               lesson.moduleId !== null
                 ? (moduleIdMap.get(lesson.moduleId) ?? null)
                 : null,
+            sourceLessonId: lesson.id,
             title: lesson.title,
             content: lesson.content,
             videoUrl: lesson.videoUrl,
@@ -394,10 +397,29 @@ async function enrollData(data: FormData) {
     .from(courses)
     .where(and(eq(courses.id, courseId), eq(courses.status, "published")));
   if (!course) throw new ActionError("Este curso ya no está disponible.");
-  await db
-    .insert(courseEnrollments)
-    .values({ courseId, userId: viewer.id })
-    .onConflictDoNothing();
+  let justCompleted = false;
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(courseEnrollments)
+      .values({ courseId, userId: viewer.id })
+      .onConflictDoNothing();
+    const carriedOver = await carryOverPriorProgress(tx, {
+      courseId: course.id,
+      supersedesCourseId: course.supersedesCourseId,
+      userId: viewer.id,
+    });
+    if (carriedOver > 0) {
+      const completed = await tx.execute(
+        sql`update course_enrollment set completed_at = now() where course_id = ${course.id} and user_id = ${viewer.id} and completed_at is null and exists (select 1 from course_lesson l where l.course_id = ${course.id}) and not exists (select 1 from course_lesson l where l.course_id = ${course.id} and not exists (select 1 from course_progress p where p.lesson_id = l.id and p.user_id = ${viewer.id})) returning course_id`,
+      );
+      justCompleted = completed.length > 0;
+    }
+  });
+  if (justCompleted) {
+    await notifyCourseCompleted({ course, recipientId: viewer.id });
+    const { issueCertificate } = await import("@/lib/certificates");
+    await issueCertificate(course.id, viewer.id);
+  }
   revalidatePath("/", "layout");
   redirect(`/cursos/${course.slug}`);
 }

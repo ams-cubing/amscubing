@@ -589,6 +589,13 @@
       "when": 1797821547398,
       "tag": "0083_ams_form_require_competition",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797822818188,
+      "tag": "0084_course_version_lineage",
+      "breakpoints": true
     }
   ]
 }
