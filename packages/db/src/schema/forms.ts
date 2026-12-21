@@ -35,6 +35,7 @@ export const amsForms = pgTable(
     oneResponsePerUser: boolean("one_response_per_user")
       .default(true)
       .notNull(),
+    requireCompetition: boolean("require_competition").default(false).notNull(),
     draftFields: jsonb("draft_fields")
       .$type<FormField[]>()
       .notNull()

@@ -400,6 +400,7 @@ async function main() {
         description,
         requireSignIn: false,
         oneResponsePerUser: false,
+        requireCompetition: true,
         draftFields: QUALITY_SURVEY_FIELDS,
         updatedAt: new Date(),
       })
@@ -413,6 +414,7 @@ async function main() {
         description,
         requireSignIn: false,
         oneResponsePerUser: false,
+        requireCompetition: true,
         draftFields: QUALITY_SURVEY_FIELDS,
       })
       .returning({ id: amsForms.id });

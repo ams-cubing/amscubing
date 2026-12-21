@@ -7,6 +7,7 @@ import { Suspense } from "react";
 
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
@@ -116,27 +117,39 @@ async function PageContent({ formId }: { formId: number }) {
               disabled={archived}
             />
           </div>
-          <div className="flex flex-wrap gap-6 text-sm">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="requireSignIn"
-                value="1"
-                defaultChecked={form.requireSignIn}
-                disabled={archived}
-              />
-              Requiere iniciar sesión
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="oneResponsePerUser"
-                value="1"
-                defaultChecked={form.oneResponsePerUser}
-                disabled={archived}
-              />
-              Una respuesta por usuario
-            </label>
+          <div className="flex flex-wrap gap-6">
+            {(
+              [
+                {
+                  name: "requireSignIn",
+                  label: "Requiere iniciar sesión",
+                  checked: form.requireSignIn,
+                },
+                {
+                  name: "oneResponsePerUser",
+                  label: "Una respuesta por usuario",
+                  checked: form.oneResponsePerUser,
+                },
+                {
+                  name: "requireCompetition",
+                  label: "Requiere competencia (?competencia=)",
+                  checked: form.requireCompetition,
+                },
+              ] as const
+            ).map((option) => (
+              <div key={option.name} className="flex items-center gap-2">
+                <Checkbox
+                  id={option.name}
+                  name={option.name}
+                  value="1"
+                  defaultChecked={option.checked}
+                  disabled={archived}
+                />
+                <Label htmlFor={option.name} className="font-normal">
+                  {option.label}
+                </Label>
+              </div>
+            ))}
           </div>
 
           <div className="space-y-3">

@@ -115,7 +115,17 @@ async function PageContent({ params, searchParams }: PageProps) {
       </section>
 
       <div className="ams-container max-w-3xl py-12 md:py-16">
-        {alreadySubmitted ? (
+        {form.requireCompetition && !competition ? (
+          <div className="rounded-5.5 border border-black/10 bg-white p-6 md:p-8">
+            <h2 className="ams-display text-2xl text-ams-navy">
+              Enlace de competencia requerido
+            </h2>
+            <p className="ams-copy mt-2 text-sm text-black/65">
+              Este formulario debe abrirse desde el enlace enviado para una
+              competencia específica.
+            </p>
+          </div>
+        ) : alreadySubmitted ? (
           <div className="rounded-5.5 border border-black/10 bg-white p-6 md:p-8">
             <h2 className="ams-display text-2xl text-ams-navy">
               Ya respondiste

@@ -1,0 +1,1 @@
+ALTER TABLE "ams_form" ADD COLUMN "require_competition" boolean DEFAULT false NOT NULL;
