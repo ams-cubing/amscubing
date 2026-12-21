@@ -2,7 +2,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
+import {
+  CheckboxGroup,
+  CheckboxGroupItem,
+  CheckboxGroupList,
+} from "@workspace/ui/components/checkbox-group";
 import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@workspace/ui/components/radio-group";
 import { AmsField } from "@workspace/ui/components/ams-field";
 import { cn } from "@workspace/ui/lib/utils";
 import { requireViewer } from "@/lib/auth";
@@ -216,24 +226,50 @@ export default async function LessonPage({
                         <AmsField label="Tu respuesta" className="mb-0">
                           <Input name={`question-${q.id}`} required />
                         </AmsField>
+                      ) : q.answers.length > 1 ? (
+                        <CheckboxGroup
+                          aria-label={q.prompt.replace(/<[^>]*>/g, "")}
+                        >
+                          <CheckboxGroupList className="gap-0">
+                            {q.options.map((option, j) => (
+                              <CheckboxGroupItem
+                                key={j}
+                                name={`question-${q.id}`}
+                                value={option}
+                                className="mt-2.5"
+                              >
+                                <span className="min-w-0 py-2 wrap-anywhere">
+                                  {option}
+                                </span>
+                              </CheckboxGroupItem>
+                            ))}
+                          </CheckboxGroupList>
+                        </CheckboxGroup>
                       ) : (
-                        q.options.map((option, j) => (
-                          <label
-                            className="flex cursor-pointer items-start gap-2.5 py-2"
-                            key={j}
-                          >
-                            <input
-                              type={q.answers.length > 1 ? "checkbox" : "radio"}
-                              name={`question-${q.id}`}
-                              value={option}
-                              required={q.answers.length === 1}
-                              className="mt-0.5 size-4.5 shrink-0 accent-ams-red"
-                            />
-                            <span className="min-w-0 wrap-anywhere">
-                              {option}
-                            </span>
-                          </label>
-                        ))
+                        <RadioGroup
+                          name={`question-${q.id}`}
+                          required
+                          className="gap-0"
+                        >
+                          {q.options.map((option, j) => (
+                            <div
+                              className="flex items-start gap-2.5 py-2"
+                              key={j}
+                            >
+                              <RadioGroupItem
+                                id={`question-${q.id}-${j}`}
+                                value={option}
+                                className="mt-0.5"
+                              />
+                              <Label
+                                htmlFor={`question-${q.id}-${j}`}
+                                className="min-w-0 cursor-pointer leading-snug font-normal wrap-anywhere"
+                              >
+                                {option}
+                              </Label>
+                            </div>
+                          ))}
+                        </RadioGroup>
                       )}
                     </fieldset>
                   ))}
