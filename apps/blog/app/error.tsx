@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 
 import { AmsStatusPage } from "@workspace/ui/components/ams-status-page";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button";
 
 export default function ErrorPage({
   error,
@@ -24,19 +24,12 @@ export default function ErrorPage({
       title="Algo salió mal"
       description="Ocurrió un error inesperado al cargar esta página."
     >
-      <button
-        type="button"
-        onClick={reset}
-        className={buttonVariants({ variant: "destructive", size: "lg" })}
-      >
+      <Button type="button" variant="destructive" size="lg" onClick={reset}>
         Intentar de nuevo
-      </button>
-      <Link
-        href="/"
-        className={buttonVariants({ variant: "brand", size: "lg" })}
-      >
-        Volver al blog
-      </Link>
+      </Button>
+      <Button asChild variant="brand" size="lg">
+        <Link href="/">Volver al blog</Link>
+      </Button>
     </AmsStatusPage>
   );
 }

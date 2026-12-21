@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { WCA_OAUTH_SCOPES } from "@workspace/auth/wca-scopes";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
 import { authClient } from "@/lib/auth-client";
 import { resetWcaLinkForReconnect, unlinkWca } from "@/app/cuenta/actions";
 export function ProfileSecurity({
@@ -92,75 +95,73 @@ export function ProfileSecurity({
       setBusy(false);
     }
   }
-  const button =
-    "rounded-xl border border-black/15 bg-white px-4 py-3 text-sm font-bold disabled:opacity-50";
-  const field =
-    "mt-2 w-full rounded-xl border border-black/15 bg-white px-4 py-3";
   return (
     <section className="ams-copy rounded-3xl border border-black/10 p-6">
       <h2 className="ams-display mb-4 text-3xl">Seguridad</h2>
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={() => void revoke()}
         disabled={busy}
-        className={button}
       >
         Cerrar las otras sesiones
-      </button>
+      </Button>
       {credential && (
         <form action={password} className="mt-6 space-y-4">
           <h3 className="font-bold">Cambiar contraseña</h3>
-          <label className="block text-sm">
-            Contraseña actual
-            <input
+          <div className="space-y-2">
+            <Label htmlFor="security-current-password">Contraseña actual</Label>
+            <Input
+              id="security-current-password"
               type="password"
               name="currentPassword"
               autoComplete="current-password"
               required
               maxLength={128}
-              className={field}
             />
-          </label>
-          <label className="block text-sm">
-            Nueva contraseña
-            <input
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="security-new-password">Nueva contraseña</Label>
+            <Input
+              id="security-new-password"
               type="password"
               name="newPassword"
               autoComplete="new-password"
               required
               minLength={12}
               maxLength={128}
-              className={field}
             />
-          </label>
-          <label className="block text-sm">
-            Repetir nueva contraseña
-            <input
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="security-confirm-password">
+              Repetir nueva contraseña
+            </Label>
+            <Input
+              id="security-confirm-password"
               type="password"
               name="confirmPassword"
               autoComplete="new-password"
               required
               minLength={12}
               maxLength={128}
-              className={field}
             />
-          </label>
-          <button disabled={busy} className={button}>
+          </div>
+          <Button type="submit" variant="outline" disabled={busy}>
             Actualizar contraseña
-          </button>
+          </Button>
         </form>
       )}
       {linked && (
         <div className="mt-6 space-y-4 border-t border-black/10 pt-5">
           <div>
-            <button
+            <Button
               type="button"
+              variant="outline"
               disabled={busy}
               onClick={() => void reconnectWca()}
-              className={button}
             >
               Volver a conectar WCA
-            </button>
+            </Button>
             <p className="mt-2 text-xs leading-5 text-black/60">
               Borra el enlace WCA local y te manda a autorizar de nuevo (hace
               falta para permisos nuevos, p. ej. correos a competidores).
@@ -169,32 +170,38 @@ export function ProfileSecurity({
           {credential && verified ? (
             <>
               {confirmUnlink ? (
-                <div>
-                  <p className="mb-3 text-sm">
+                <div className="flex flex-wrap items-center gap-4">
+                  <p className="w-full text-sm">
                     Entrarás con tu correo y contraseña AMS. Tus cursos y
                     comentarios se conservarán.
                   </p>
-                  <button
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-ams-red"
                     disabled={busy}
                     onClick={() => void unlink()}
-                    className={`${button} text-ams-red`}
                   >
                     Confirmar desvinculación
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-0 text-foreground underline"
                     onClick={() => setConfirmUnlink(false)}
-                    className="ml-4 text-sm underline"
                   >
                     Cancelar
-                  </button>
+                  </Button>
                 </div>
               ) : (
-                <button
+                <Button
+                  type="button"
+                  variant="link"
+                  className="px-0 text-ams-red underline"
                   onClick={() => setConfirmUnlink(true)}
-                  className="text-sm text-ams-red underline"
                 >
                   Desvincular cuenta WCA
-                </button>
+                </Button>
               )}
             </>
           ) : (

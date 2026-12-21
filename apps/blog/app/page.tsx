@@ -1,6 +1,7 @@
 import { AmsPageHero } from "@workspace/ui/components/ams-page-hero";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -55,9 +56,9 @@ export default async function Page({
             El blog de AMS
           </h2>
           <form className="flex w-full flex-wrap gap-2.5 sm:w-auto">
-            <label className="sr-only" htmlFor="search">
+            <Label className="sr-only" htmlFor="search">
               Buscar entradas
-            </label>
+            </Label>
             <Input
               id="search"
               name="q"
@@ -65,9 +66,9 @@ export default async function Page({
               placeholder="Buscar una historia"
               className="w-full bg-white sm:w-60"
             />
-            <label className="sr-only" htmlFor="category">
+            <Label className="sr-only" htmlFor="category">
               Categoría
-            </label>
+            </Label>
             <Select name="categoria" defaultValue={category || ALL_CATEGORIES}>
               <SelectTrigger
                 id="category"

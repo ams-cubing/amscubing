@@ -1,14 +1,18 @@
 "use client";
 import { useState } from "react";
+import type { ComponentProps } from "react";
+import { Button } from "@workspace/ui/components/button";
 import { authClient } from "@/lib/auth-client";
 
 export function ResendVerificationButton({
   email,
   callbackPath = "/cuenta",
+  variant = "brand",
   className,
 }: {
   email?: string;
   callbackPath?: string;
+  variant?: ComponentProps<typeof Button>["variant"];
   className?: string;
 }) {
   const [status, setStatus] = useState<"idle" | "busy" | "sent" | "error">(
@@ -34,17 +38,16 @@ export function ResendVerificationButton({
 
   return (
     <span className="inline-flex flex-wrap items-center gap-3">
-      <button
+      <Button
         type="button"
+        variant={variant}
+        size="sm"
         disabled={status === "busy" || status === "sent"}
         onClick={() => void resend()}
-        className={
-          className ??
-          "rounded-md bg-ams-navy px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-        }
+        className={className}
       >
         {status === "busy" ? "Enviando…" : "Reenviar correo"}
-      </button>
+      </Button>
       <span role="status" className="text-sm">
         {status === "sent"
           ? "Listo, revisa tu bandeja de entrada."

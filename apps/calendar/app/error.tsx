@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 
 import { AmsStatusPage } from "@workspace/ui/components/ams-status-page";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button";
 
 export default function ErrorPage({
   error,
@@ -24,19 +24,12 @@ export default function ErrorPage({
       title="Algo salió mal"
       description="Lo sentimos, ha ocurrido un error inesperado. Por favor, intenta de nuevo."
     >
-      <button
-        type="button"
-        onClick={reset}
-        className={buttonVariants({ variant: "default", size: "lg" })}
-      >
+      <Button type="button" variant="default" size="lg" onClick={reset}>
         Intentar de nuevo
-      </button>
-      <Link
-        href="/"
-        className={buttonVariants({ variant: "outline", size: "lg" })}
-      >
-        Ir al inicio
-      </Link>
+      </Button>
+      <Button asChild variant="outline" size="lg">
+        <Link href="/">Ir al inicio</Link>
+      </Button>
     </AmsStatusPage>
   );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 
 import { AmsStatusPage } from "@workspace/ui/components/ams-status-page";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button";
 
 export default function ErrorPage({
   error,
@@ -24,19 +24,12 @@ export default function ErrorPage({
       title="Algo salió mal"
       description="No pudimos cargar el tablero. Intenta de nuevo en unos segundos."
     >
-      <button
-        type="button"
-        onClick={reset}
-        className={buttonVariants({ variant: "default", size: "lg" })}
-      >
+      <Button type="button" variant="default" size="lg" onClick={reset}>
         Intentar de nuevo
-      </button>
-      <Link
-        href="/"
-        className={buttonVariants({ variant: "outline", size: "lg" })}
-      >
-        Volver a mis tableros
-      </Link>
+      </Button>
+      <Button asChild variant="outline" size="lg">
+        <Link href="/">Volver a mis tableros</Link>
+      </Button>
     </AmsStatusPage>
   );
 }

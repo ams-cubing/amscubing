@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, ExternalLink, Users } from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
+import { Label } from "@workspace/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -84,10 +85,18 @@ export default async function CompetitionsPage({
               className="ams-copy mb-10 flex flex-wrap items-end gap-4 rounded-3xl bg-ams-soft p-5"
               aria-label="Filtrar competencias"
             >
-              <label className="flex min-w-48 flex-col gap-1 text-sm font-bold text-ams-navy">
-                Estado
+              <div className="flex min-w-48 flex-col gap-1">
+                <Label
+                  htmlFor="filter-estado"
+                  className="font-bold text-ams-navy"
+                >
+                  Estado
+                </Label>
                 <Select name="estado" defaultValue={state ?? "all"}>
-                  <SelectTrigger className="w-full bg-white font-normal">
+                  <SelectTrigger
+                    id="filter-estado"
+                    className="w-full bg-white font-normal"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -99,11 +108,16 @@ export default async function CompetitionsPage({
                     ))}
                   </SelectContent>
                 </Select>
-              </label>
-              <label className="flex min-w-48 flex-col gap-1 text-sm font-bold text-ams-navy">
-                Mes
+              </div>
+              <div className="flex min-w-48 flex-col gap-1">
+                <Label htmlFor="filter-mes" className="font-bold text-ams-navy">
+                  Mes
+                </Label>
                 <Select name="mes" defaultValue={month ?? "all"}>
-                  <SelectTrigger className="w-full bg-white font-normal">
+                  <SelectTrigger
+                    id="filter-mes"
+                    className="w-full bg-white font-normal"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -115,13 +129,10 @@ export default async function CompetitionsPage({
                     ))}
                   </SelectContent>
                 </Select>
-              </label>
-              <button
-                type="submit"
-                className="rounded-md bg-ams-navy px-5 py-2.5 text-sm font-bold text-white"
-              >
+              </div>
+              <Button type="submit" variant="brand">
                 Filtrar
-              </button>
+              </Button>
               {hasFilters && (
                 <Link
                   href="/competencias"

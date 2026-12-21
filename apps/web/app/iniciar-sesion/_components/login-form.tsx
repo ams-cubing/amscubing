@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { WCA_OAUTH_SCOPES } from "@workspace/auth/wca-scopes";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
 import { authClient } from "@/lib/auth-client";
 import { ResendVerificationButton } from "@/components/resend-verification-button";
 
@@ -116,32 +119,29 @@ export function LoginForm({
           historial de cursos.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <a
-            href={callbackURL}
-            className="rounded-md bg-ams-red px-6 py-3 font-bold text-white"
-          >
-            Continuar
-          </a>
+          <Button asChild variant="destructive">
+            <a href={callbackURL}>Continuar</a>
+          </Button>
           <ResendVerificationButton
             email={registeredEmail}
-            className="rounded-md bg-white px-5 py-3 text-sm font-bold text-ams-navy disabled:opacity-50"
+            variant="outline"
           />
         </div>
       </div>
     );
   }
 
-  const field =
-    "mt-2 w-full rounded-md border border-ams-navy/20 bg-white p-3 text-ams-navy";
   return (
     <div className="rounded-3xl bg-ams-soft p-6 ams-copy sm:p-8">
       {wcaEnabled && (
         <>
-          <button
+          <Button
             type="button"
+            variant="brand"
+            size="lg"
             onClick={() => void wca()}
             disabled={busy}
-            className="flex w-full items-center justify-center gap-3 rounded-md bg-ams-navy px-6 py-4 font-bold text-white disabled:opacity-50"
+            className="w-full gap-3"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -152,7 +152,7 @@ export function LoginForm({
               height={28}
             />
             Continuar con WCA
-          </button>
+          </Button>
           <div className="my-7 flex items-center gap-4 text-sm text-ams-navy/60">
             <span className="h-px flex-1 bg-ams-navy/15" />
             o usa tu correo
@@ -162,15 +162,15 @@ export function LoginForm({
       )}
       <div className="mb-7 flex flex-wrap gap-3">
         {(["login", "register"] as const).map((v) => (
-          <button
+          <Button
             key={v}
             type="button"
+            variant={mode === v ? "brand" : "outline"}
             aria-pressed={mode === v}
             onClick={() => switchMode(v)}
-            className={`rounded-md px-5 py-3 text-sm font-bold ${mode === v ? "bg-ams-navy text-white" : "bg-white text-ams-navy"}`}
           >
             {v === "login" ? "Iniciar sesión" : "Crear cuenta"}
-          </button>
+          </Button>
         ))}
       </div>
       <h2 className="ams-heading text-xl font-bold">
@@ -192,36 +192,36 @@ export function LoginForm({
       )}
       <form onSubmit={submit} className="mt-6 space-y-5">
         {mode === "register" && (
-          <label className="block">
-            Nombre
-            <input
+          <div className="space-y-2">
+            <Label htmlFor="name">Nombre</Label>
+            <Input
+              id="name"
               name="name"
               autoComplete="name"
               required
               minLength={2}
               maxLength={100}
-              className={field}
+              className="bg-white"
             />
-          </label>
+          </div>
         )}
-        <label className="block">
-          Correo electrónico
-          <input
+        <div className="space-y-2">
+          <Label htmlFor="email">Correo electrónico</Label>
+          <Input
+            id="email"
             name="email"
             type="email"
             autoComplete="email"
             required
             maxLength={254}
-            className={field}
+            className="bg-white"
           />
-        </label>
+        </div>
         {mode !== "reset" && (
-          <div>
-            <label htmlFor="password" className="block">
-              Contraseña
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="password">Contraseña</Label>
             <div className="relative">
-              <input
+              <Input
                 id="password"
                 name="password"
                 type={showPassword ? "text" : "password"}
@@ -236,29 +236,31 @@ export function LoginForm({
                 aria-describedby={
                   mode === "register" ? "password-hint" : undefined
                 }
-                className={`${field} pr-12`}
+                className="bg-white pr-12"
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={
                   showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
                 }
                 aria-pressed={showPassword}
-                className="absolute right-2 top-1/2 mt-1 -translate-y-1/2 rounded p-2 text-ams-navy/60 hover:text-ams-navy"
+                className="absolute top-1/2 right-1 size-8 -translate-y-1/2 text-ams-navy/60 hover:text-ams-navy"
               >
                 {showPassword ? (
                   <EyeOff className="size-5" aria-hidden />
                 ) : (
                   <Eye className="size-5" aria-hidden />
                 )}
-              </button>
+              </Button>
             </div>
             {mode === "register" && (
               <span
                 id="password-hint"
                 aria-live="polite"
-                className={`mt-1 block text-sm ${password.length >= MIN_PASSWORD_LENGTH ? "text-ams-green" : "text-ams-navy/65"}`}
+                className={`block text-sm ${password.length >= MIN_PASSWORD_LENGTH ? "text-ams-green" : "text-ams-navy/65"}`}
               >
                 {Math.min(password.length, MIN_PASSWORD_LENGTH)}/
                 {MIN_PASSWORD_LENGTH} caracteres mínimos
@@ -267,9 +269,12 @@ export function LoginForm({
             )}
           </div>
         )}
-        <button
+        <Button
+          type="submit"
+          variant="destructive"
+          size="lg"
           disabled={busy}
-          className="w-full rounded-md bg-ams-red px-6 py-4 font-bold text-white disabled:opacity-50"
+          className="w-full"
         >
           {busy
             ? "Procesando…"
@@ -278,25 +283,27 @@ export function LoginForm({
               : mode === "reset"
                 ? "Enviar instrucciones"
                 : "Entrar con correo"}
-        </button>
+        </Button>
       </form>
       {mode === "login" && (
-        <button
+        <Button
           type="button"
-          className="mt-5 text-sm underline"
+          variant="link"
+          className="mt-5 px-0 font-normal text-ams-navy underline"
           onClick={() => switchMode("reset")}
         >
           Olvidé mi contraseña
-        </button>
+        </Button>
       )}
       {mode === "reset" && (
-        <button
+        <Button
           type="button"
-          className="mt-5 text-sm underline"
+          variant="link"
+          className="mt-5 px-0 font-normal text-ams-navy underline"
           onClick={() => switchMode("login")}
         >
           Volver al inicio de sesión
-        </button>
+        </Button>
       )}
       <p className="mt-6 text-sm text-ams-navy/65">
         Verifica tu correo para comentar y recuperar el historial de tus cursos
