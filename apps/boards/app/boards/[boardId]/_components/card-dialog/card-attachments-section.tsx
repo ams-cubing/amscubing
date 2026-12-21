@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 
+import { AmsFileUpload } from "@workspace/ui/components/ams-file-upload";
 import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -221,11 +222,20 @@ export function CardAttachmentsSection({
     number | null
   >(null);
 
+  const [showUpload, setShowUpload] = React.useState(false);
+  const [uploadFiles, setUploadFiles] = React.useState<File[]>([]);
+  const uploadProgress = React.useRef<((progress: number) => void) | null>(
+    null,
+  );
+
   React.useEffect(() => {
     setEditingAttachmentId(null);
+    setShowUpload(false);
+    setUploadFiles([]);
   }, [card.id]);
 
   const { startUpload, isUploading } = useUploadThing("cardAttachment", {
+    onUploadProgress: (progress) => uploadProgress.current?.(progress),
     onClientUploadComplete: () => {
       toast.success("Archivo(s) subido(s)");
       router.refresh();
@@ -264,22 +274,8 @@ export function CardAttachmentsSection({
               variant="ghost"
               className="h-7 shrink px-2 text-xs"
               disabled={busy}
-              onClick={() => {
-                const input = document.createElement("input");
-                input.type = "file";
-                input.accept =
-                  "image/*,application/pdf,.csv,.xls,.xlsx,.doc,.docx";
-                input.multiple = true;
-                input.onchange = async () => {
-                  const files = input.files ? Array.from(input.files) : [];
-                  if (files.length === 0) return;
-                  await startUpload(files.slice(0, 4), {
-                    boardId,
-                    cardId: card.id,
-                  });
-                };
-                input.click();
-              }}
+              aria-expanded={showUpload}
+              onClick={() => setShowUpload((open) => !open)}
             >
               <Upload className="mr-1 size-3.5" />
               {isUploading ? "Subiendo…" : "Subir archivo"}
@@ -297,6 +293,44 @@ export function CardAttachmentsSection({
           </div>
         )}
       </div>
+
+      {showUpload && !readOnly && (
+        <AmsFileUpload
+          value={uploadFiles}
+          onValueChange={setUploadFiles}
+          accept="image/*,application/pdf,.csv,.xls,.xlsx,.doc,.docx"
+          maxFiles={4}
+          maxSize={8 * 1024 * 1024}
+          disabled={busy}
+          dropLabel="Arrastra hasta 4 archivos aquí"
+          triggerLabel="Elegir archivos"
+          hint="Imágenes, PDF, Excel, CSV o Word, hasta 8 MB cada uno"
+          onFileReject={(_, message) => toast.error(message)}
+          onUpload={async (files, { onProgress, onSuccess, onError }) => {
+            uploadProgress.current = (progress) => {
+              for (const file of files) onProgress(file, progress);
+            };
+            try {
+              const uploaded = await startUpload(files, {
+                boardId,
+                cardId: card.id,
+              });
+              if (!uploaded) throw new Error("No se pudo subir el archivo");
+              for (const file of files) onSuccess(file);
+              setUploadFiles([]);
+              setShowUpload(false);
+            } catch (error) {
+              const failure =
+                error instanceof Error
+                  ? error
+                  : new Error("No se pudo subir el archivo");
+              for (const file of files) onError(file, failure);
+            } finally {
+              uploadProgress.current = null;
+            }
+          }}
+        />
+      )}
 
       {hasAttachments && (
         <ul className="space-y-2">

@@ -9,6 +9,15 @@ import {
   AvatarImage,
 } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
+import {
+  Timeline,
+  TimelineConnector,
+  TimelineContent,
+  TimelineDescription,
+  TimelineDot,
+  TimelineItem,
+  TimelineTime,
+} from "@workspace/ui/components/timeline";
 
 import { formatCommentTime, initials } from "../../_lib/card-format";
 import type { BoardCard } from "../../_lib/types";
@@ -30,7 +39,7 @@ type TimelineActivity = {
   activity: BoardCard["activities"][number];
 };
 
-type TimelineItem = TimelineComment | TimelineActivity;
+type TimelineEntry = TimelineComment | TimelineActivity;
 
 function activityCopy(
   activity: BoardCard["activities"][number],
@@ -127,7 +136,7 @@ export function CardCommentsSection({
   const [editBody, setEditBody] = React.useState("");
 
   const timeline = React.useMemo(() => {
-    const items: TimelineItem[] = [
+    const items: TimelineEntry[] = [
       ...card.comments.map(
         (comment): TimelineComment => ({
           kind: "comment",
@@ -161,28 +170,35 @@ export function CardCommentsSection({
             Aún no hay comentarios ni actividad.
           </p>
         ) : (
-          timeline.map((item) => {
+          <Timeline className="gap-0 [--timeline-dot-size:2rem]">
+          {timeline.map((item) => {
             if (item.kind === "activity") {
               return (
-                <div key={item.id} className="flex min-w-0 gap-3">
-                  <Avatar className="size-8 shrink-0">
-                    <AvatarImage
-                      src={item.activity.actor?.image || undefined}
-                      alt={item.activity.actor?.name || "Sistema"}
-                    />
-                    <AvatarFallback>
-                      {initials(item.activity.actor?.name || "?")}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="text-sm text-muted-foreground">
+                <TimelineItem key={item.id} className="min-w-0 pb-4">
+                  <TimelineDot className="border-0">
+                    <Avatar className="size-8 shrink-0">
+                      <AvatarImage
+                        src={item.activity.actor?.image || undefined}
+                        alt={item.activity.actor?.name || "Sistema"}
+                      />
+                      <AvatarFallback>
+                        {initials(item.activity.actor?.name || "?")}
+                      </AvatarFallback>
+                    </Avatar>
+                  </TimelineDot>
+                  <TimelineConnector />
+                  <TimelineContent className="min-w-0 space-y-0.5">
+                    <TimelineDescription>
                       {activityCopy(item.activity)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
+                    </TimelineDescription>
+                    <TimelineTime
+                      dateTime={new Date(item.activity.createdAt).toISOString()}
+                      className="block"
+                    >
                       {formatCommentTime(item.activity.createdAt)}
-                    </p>
-                  </div>
-                </div>
+                    </TimelineTime>
+                  </TimelineContent>
+                </TimelineItem>
               );
             }
 
@@ -190,17 +206,20 @@ export function CardCommentsSection({
             const canEdit = currentUserId === comment.author.id;
             const editing = editingId === comment.id;
             return (
-              <div key={item.id} className="flex min-w-0 gap-3">
-                <Avatar className="size-8 shrink-0">
-                  <AvatarImage
-                    src={comment.author.image || undefined}
-                    alt={comment.author.name}
-                  />
-                  <AvatarFallback>
-                    {initials(comment.author.name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1 space-y-1">
+              <TimelineItem key={item.id} className="min-w-0 pb-4">
+                <TimelineDot className="border-0">
+                  <Avatar className="size-8 shrink-0">
+                    <AvatarImage
+                      src={comment.author.image || undefined}
+                      alt={comment.author.name}
+                    />
+                    <AvatarFallback>
+                      {initials(comment.author.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                </TimelineDot>
+                <TimelineConnector />
+                <TimelineContent className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span className="min-w-0 wrap-break-word text-sm font-medium">
                       {comment.author.name}
@@ -277,10 +296,11 @@ export function CardCommentsSection({
                       </div>
                     </>
                   )}
-                </div>
-              </div>
+                </TimelineContent>
+              </TimelineItem>
             );
-          })
+          })}
+          </Timeline>
         )}
       </div>
       <form
