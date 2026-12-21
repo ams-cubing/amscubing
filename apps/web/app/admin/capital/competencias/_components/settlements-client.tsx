@@ -11,6 +11,7 @@ import {
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -163,14 +164,16 @@ export function SettlementsClient({
               ))}
             </SelectContent>
           </Select>
-          <label className="flex items-center gap-1.5 text-sm">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-1.5">
+            <Checkbox
+              id="settlements-only-expired"
               checked={onlyExpired}
-              onChange={(e) => setOnlyExpired(e.target.checked)}
+              onCheckedChange={(checked) => setOnlyExpired(checked === true)}
             />
-            Solo remanentes vencidos
-          </label>
+            <Label htmlFor="settlements-only-expired" className="font-normal">
+              Solo remanentes vencidos
+            </Label>
+          </div>
         </div>
 
         <Button type="button" size="sm" onClick={openCreate}>

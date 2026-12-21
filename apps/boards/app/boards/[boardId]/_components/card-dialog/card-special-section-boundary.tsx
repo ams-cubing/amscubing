@@ -154,13 +154,15 @@ export class CardSpecialSectionBoundary extends React.Component<Props, State> {
           links={links}
           note="Continúa con estos respaldos mientras se resuelve:"
         />
-        <button
+        <Button
           type="button"
-          className="text-primary text-sm underline-offset-4 hover:underline"
+          variant="link"
+          size="sm"
+          className="px-0"
           onClick={() => this.setState({ error: null })}
         >
           Reintentar
-        </button>
+        </Button>
       </section>
     );
   }

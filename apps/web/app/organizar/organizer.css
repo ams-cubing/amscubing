@@ -220,11 +220,7 @@
   align-items: start;
   cursor: pointer;
 }
-.organizer-guide input {
-  accent-color: #ba0c2f;
-  width: 18px;
-  height: 18px;
-  flex: none;
+.organizer-guide .checks [data-slot="checkbox"] {
   margin-top: 3px;
 }
 .organizer-guide .notice {
@@ -649,7 +645,7 @@
     background 0.2s,
     border-color 0.2s;
 }
-.organizer-guide .checks label:has(input:checked) {
+.organizer-guide .checks label:has([data-state="checked"]) {
   background: #093e2b;
   border-color: #53bb85;
 }
@@ -700,8 +696,7 @@
 }
 .organizer-guide .button:focus-visible,
 .organizer-guide .step:focus-visible,
-.organizer-guide a:focus-visible,
-.organizer-guide input:focus-visible {
+.organizer-guide a:focus-visible {
   outline: 3px solid #e8b23d;
   outline-offset: 4px;
 }

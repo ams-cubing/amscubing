@@ -384,7 +384,7 @@ export function CardCategoriesSection({
                 key={event.id}
                 className="space-y-2 rounded-md border px-3 py-2"
               >
-                <label className="flex items-center gap-2 text-sm">
+                <Label className="font-normal">
                   <Checkbox
                     checked={draft.selected}
                     disabled={!editable}
@@ -405,7 +405,7 @@ export function CardCategoriesSection({
                     }
                   />
                   <WcaEventLabel event={event} />
-                </label>
+                </Label>
                 {draft.selected ? (
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div className="space-y-1">

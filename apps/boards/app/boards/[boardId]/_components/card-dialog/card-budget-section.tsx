@@ -1545,9 +1545,10 @@ export function CardBudgetSection({
                     {wcaOverrideActive ? (
                       <>
                         {" "}
-                        <button
+                        <Button
                           type="button"
-                          className="underline underline-offset-2"
+                          variant="link"
+                          className="inline h-auto min-h-0 p-0 text-inherit font-normal underline underline-offset-2"
                           disabled={pending}
                           onClick={() => {
                             startTransition(async () => {
@@ -1567,7 +1568,7 @@ export function CardBudgetSection({
                           }}
                         >
                           Usar estimación
-                        </button>
+                        </Button>
                       </>
                     ) : null}
                   </p>

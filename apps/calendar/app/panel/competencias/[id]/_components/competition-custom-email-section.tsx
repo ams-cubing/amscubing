@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { competitionHasBoardsToolsBeta } from "@workspace/db/beta-features";
 import { competitions } from "@workspace/db/schema";
-import { Badge } from "@workspace/ui/components/badge";
+import { Status, StatusLabel } from "@workspace/ui/components/status";
 import { Button } from "@workspace/ui/components/button";
 
 import { requireDelegate } from "@/lib/session";
@@ -51,14 +51,18 @@ export async function CompetitionCustomEmailSection({
           </p>
         </div>
         {sentAt ? (
-          <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-900">
-            Enviado
-            {competition?.customEmailRecipientCount != null
-              ? ` (${competition.customEmailRecipientCount})`
-              : ""}
-          </Badge>
+          <Status variant="success">
+            <StatusLabel>
+              Enviado
+              {competition?.customEmailRecipientCount != null
+                ? ` (${competition.customEmailRecipientCount})`
+                : ""}
+            </StatusLabel>
+          </Status>
         ) : (
-          <Badge variant="outline">Sin envío</Badge>
+          <Status>
+            <StatusLabel>Sin envío</StatusLabel>
+          </Status>
         )}
       </div>
 

@@ -1,0 +1,4 @@
+ALTER TABLE "course_lesson" ADD COLUMN "source_lesson_id" integer;--> statement-breakpoint
+ALTER TABLE "course_module" ADD COLUMN "source_module_id" integer;--> statement-breakpoint
+ALTER TABLE "course_lesson" ADD CONSTRAINT "course_lesson_source_lesson_id_course_lesson_id_fk" FOREIGN KEY ("source_lesson_id") REFERENCES "public"."course_lesson"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "course_module" ADD CONSTRAINT "course_module_source_module_id_course_module_id_fk" FOREIGN KEY ("source_module_id") REFERENCES "public"."course_module"("id") ON DELETE set null ON UPDATE no action;

@@ -25,6 +25,19 @@ export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
   closed: "Cerrado",
 };
 
+export const BUDGET_STATUS_TONES: Record<
+  BudgetStatus,
+  "default" | "success" | "warning" | "info"
+> = {
+  draft: "default",
+  plan_submitted: "warning",
+  plan_approved: "success",
+  mid_submitted: "warning",
+  mid_approved: "success",
+  final_submitted: "warning",
+  closed: "info",
+};
+
 export const BUDGET_LINE_KIND_LABELS: Record<BudgetLineKind, string> = {
   expense: "Gasto",
   income: "Ingreso",

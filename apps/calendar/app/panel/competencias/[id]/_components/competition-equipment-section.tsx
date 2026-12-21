@@ -6,20 +6,22 @@ import {
   formatEquipmentDateTime,
   type EquipmentRequestStatus,
 } from "@workspace/db/equipment-labels";
-import { Badge } from "@workspace/ui/components/badge";
+import { Status, StatusLabel } from "@workspace/ui/components/status";
 import { Button } from "@workspace/ui/components/button";
-import { cn } from "@workspace/ui/lib/utils";
 
 import { getWebUrl } from "@/lib/urls";
 
 import { getCompetitionEquipment } from "../_lib/equipment-queries";
 import { CancelRequestForm } from "./cancel-request-form";
 
-const REQUEST_BADGE_CLASSES: Record<EquipmentRequestStatus, string> = {
-  draft: "bg-zinc-100 text-zinc-700 border-zinc-200",
-  submitted: "bg-amber-100 text-amber-900 border-amber-200",
-  fulfilled: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  cancelled: "bg-zinc-100 text-zinc-500 border-zinc-200",
+const REQUEST_TONE: Record<
+  EquipmentRequestStatus,
+  "default" | "success" | "warning"
+> = {
+  draft: "default",
+  submitted: "warning",
+  fulfilled: "success",
+  cancelled: "default",
 };
 
 export async function CompetitionEquipmentSection({
@@ -52,12 +54,11 @@ export async function CompetitionEquipmentSection({
           </p>
         </div>
         {request ? (
-          <Badge
-            variant="outline"
-            className={cn(REQUEST_BADGE_CLASSES[request.status])}
-          >
-            {EQUIPMENT_REQUEST_STATUS_LABELS[request.status]}
-          </Badge>
+          <Status variant={REQUEST_TONE[request.status]}>
+            <StatusLabel>
+              {EQUIPMENT_REQUEST_STATUS_LABELS[request.status]}
+            </StatusLabel>
+          </Status>
         ) : null}
       </div>
 

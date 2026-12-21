@@ -154,6 +154,7 @@ export async function updateFormAction(
     const draftFields = parseDraftFields(formData.get("draftFields"));
     const requireSignIn = formData.get("requireSignIn") === "1";
     const oneResponsePerUser = formData.get("oneResponsePerUser") === "1";
+    const requireCompetition = formData.get("requireCompetition") === "1";
 
     await db
       .update(amsForms)
@@ -163,6 +164,7 @@ export async function updateFormAction(
         description: parsed.data.description || null,
         requireSignIn,
         oneResponsePerUser,
+        requireCompetition,
         draftFields,
         updatedAt: new Date(),
       })

@@ -8,6 +8,17 @@ import {
   type EquipmentStatus,
 } from "@workspace/db/equipment-labels";
 import type { EquipmentEventRow } from "@workspace/db/equipment";
+import {
+  Timeline,
+  TimelineConnector,
+  TimelineContent,
+  TimelineDescription,
+  TimelineDot,
+  TimelineHeader,
+  TimelineItem,
+  TimelineTime,
+  TimelineTitle,
+} from "@workspace/ui/components/timeline";
 
 import { formatEquipmentDateTime } from "@workspace/db/equipment-labels";
 
@@ -93,46 +104,54 @@ export function EventTimeline({
   }
 
   return (
-    <ol className="space-y-3">
+    <Timeline activeIndex={0} className="gap-0">
       {events.map((event) => (
-        <li key={event.id} className="border-l-2 pl-4 text-sm">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-medium">
-              {EQUIPMENT_EVENT_LABELS[event.action]}
-            </span>
-            {showSku && event.sku ? (
-              <Link
-                href={`/admin/equipo/${encodeURIComponent(event.sku)}` as Route}
-                className="font-mono text-xs hover:underline"
-              >
-                {event.sku}
-              </Link>
+        <TimelineItem key={event.id} className="pb-4">
+          <TimelineDot />
+          <TimelineConnector />
+          <TimelineContent>
+            <TimelineHeader className="flex-row flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <TimelineTitle className="text-sm">
+                {EQUIPMENT_EVENT_LABELS[event.action]}
+              </TimelineTitle>
+              {showSku && event.sku ? (
+                <Link
+                  href={
+                    `/admin/equipo/${encodeURIComponent(event.sku)}` as Route
+                  }
+                  className="font-mono text-xs hover:underline"
+                >
+                  {event.sku}
+                </Link>
+              ) : null}
+              {event.loanId ? (
+                <Link
+                  href={`/admin/equipo/prestamos/${event.loanId}` as Route}
+                  className="text-xs text-amber-700 hover:underline"
+                >
+                  Préstamo #{event.loanId}
+                </Link>
+              ) : null}
+              {requestCompetitionId(event) ? (
+                <a
+                  href={competitionPanelUrl(requestCompetitionId(event)!)}
+                  className="text-xs text-amber-700 hover:underline"
+                >
+                  Ver competencia
+                </a>
+              ) : null}
+              <TimelineTime dateTime={new Date(event.createdAt).toISOString()}>
+                {formatEquipmentDateTime(event.createdAt)} · {event.actor.name}
+              </TimelineTime>
+            </TimelineHeader>
+            {describe(event) ? (
+              <TimelineDescription className="mt-0.5">
+                {describe(event)}
+              </TimelineDescription>
             ) : null}
-            {event.loanId ? (
-              <Link
-                href={`/admin/equipo/prestamos/${event.loanId}` as Route}
-                className="text-xs text-amber-700 hover:underline"
-              >
-                Préstamo #{event.loanId}
-              </Link>
-            ) : null}
-            {requestCompetitionId(event) ? (
-              <a
-                href={competitionPanelUrl(requestCompetitionId(event)!)}
-                className="text-xs text-amber-700 hover:underline"
-              >
-                Ver competencia
-              </a>
-            ) : null}
-            <span className="text-muted-foreground text-xs">
-              {formatEquipmentDateTime(event.createdAt)} · {event.actor.name}
-            </span>
-          </div>
-          {describe(event) ? (
-            <p className="text-muted-foreground mt-0.5">{describe(event)}</p>
-          ) : null}
-        </li>
+          </TimelineContent>
+        </TimelineItem>
       ))}
-    </ol>
+    </Timeline>
   );
 }

@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import {
   courses,
   courseEnrollments,
+  courseModules,
   courseProgress,
   courseLessons,
   user,
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui";
 import { createCourseVersion, saveModule } from "@/app/actions";
 import { calculateCourseScore, formatCourseScore } from "@/lib/course-score";
+import { diffCourseModules } from "@/lib/version-carryover";
 
 const sectionTitleClass = "ams-heading mb-5 text-2xl font-bold";
 const detailsClass = "border-b border-ams-navy/10 py-3.5";
@@ -50,6 +52,38 @@ export default async function EditCourse({
     .where(eq(courses.id, numericId));
   if (!base) notFound();
   const course = await getCourse(base.slug, true);
+  const moduleDiff = base.supersedesCourseId
+    ? await (async () => {
+        const [priorModules, priorLessons] = await Promise.all([
+          db
+            .select({
+              id: courseModules.id,
+              sourceModuleId: courseModules.sourceModuleId,
+              title: courseModules.title,
+            })
+            .from(courseModules)
+            .where(eq(courseModules.courseId, base.supersedesCourseId!)),
+          db
+            .select({
+              id: courseLessons.id,
+              moduleId: courseLessons.moduleId,
+              sourceLessonId: courseLessons.sourceLessonId,
+              title: courseLessons.title,
+              content: courseLessons.content,
+              videoUrl: courseLessons.videoUrl,
+              quiz: courseLessons.quiz,
+              passPercent: courseLessons.passPercent,
+              quizQuestionCount: courseLessons.quizQuestionCount,
+            })
+            .from(courseLessons)
+            .where(eq(courseLessons.courseId, base.supersedesCourseId!)),
+        ]);
+        return diffCourseModules(
+          { modules: priorModules, lessons: priorLessons },
+          { modules: course.modules, lessons: course.lessons },
+        );
+      })()
+    : null;
   const students = await db
     .select({
       name: user.name,
@@ -347,8 +381,23 @@ export default async function EditCourse({
           <h2 className={sectionTitleClass}>Módulos</h2>
           {course.modules.map((m) => (
             <details key={m.id} className={detailsClass}>
-              <summary className={summaryClass}>
-                {m.position + 1}. {m.title}
+              <summary className={cn(summaryClass, "flex flex-wrap items-center gap-2")}>
+                <span>
+                  {m.position + 1}. {m.title}
+                </span>
+                {moduleDiff && (
+                  <Pill
+                    tone={
+                      moduleDiff.unchangedModules.has(m.id)
+                        ? "success"
+                        : "neutral"
+                    }
+                  >
+                    {moduleDiff.unchangedModules.has(m.id)
+                      ? "Sin cambios (conserva avance)"
+                      : "Modificado (requiere volver a cursar)"}
+                  </Pill>
+                )}
               </summary>
               <ActionForm action={saveModule} className="pt-4">
                 <input type="hidden" name="courseId" value={course.id} />

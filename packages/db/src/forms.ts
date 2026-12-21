@@ -486,6 +486,11 @@ export async function submitFormResponse(
     if (!comp) throw new FormsError("Competencia no encontrada");
     competitionId = comp.id;
   }
+  if (form.requireCompetition && competitionId == null) {
+    throw new FormsError(
+      "Este formulario solo puede enviarse desde el enlace de una competencia.",
+    );
+  }
 
   const version = await dbOrTx.query.amsFormVersions.findFirst({
     where: eq(amsFormVersions.id, form.publishedVersionId),

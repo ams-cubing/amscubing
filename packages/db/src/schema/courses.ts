@@ -90,6 +90,10 @@ export const courseModules = pgTable(
     courseId: integer("course_id")
       .notNull()
       .references(() => courses.id, { onDelete: "cascade" }),
+    sourceModuleId: integer("source_module_id").references(
+      (): AnyPgColumn => courseModules.id,
+      { onDelete: "set null" },
+    ),
     title: text("title").notNull(),
     position: integer("position").notNull().default(0),
   },
@@ -106,6 +110,10 @@ export const courseLessons = pgTable(
     moduleId: integer("module_id").references(() => courseModules.id, {
       onDelete: "set null",
     }),
+    sourceLessonId: integer("source_lesson_id").references(
+      (): AnyPgColumn => courseLessons.id,
+      { onDelete: "set null" },
+    ),
     title: text("title").notNull(),
     content: text("content").notNull().default(""),
     videoUrl: text("video_url"),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -13,14 +13,27 @@ import {
   type FormMatrixAnswer,
 } from "@workspace/db/forms";
 import { ActionForm } from "@workspace/ui/components/action-form";
+import { AmsFileUpload } from "@workspace/ui/components/ams-file-upload";
 import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
+import {
+  CheckboxGroup,
+  CheckboxGroupItem,
+  CheckboxGroupList,
+} from "@workspace/ui/components/checkbox-group";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@workspace/ui/components/radio-group";
 import { Textarea } from "@workspace/ui/components/textarea";
 
 import { useUploadThing } from "@/lib/uploadthing-client";
 
 import { submitPublicFormAction } from "../actions";
+
+const OTHER_OPTION_VALUE = "__other__";
 
 export function FormFill({
   slug,
@@ -33,7 +46,11 @@ export function FormFill({
 }) {
   const [answers, setAnswers] = useState<FormAnswers>({});
   const [submitted, setSubmitted] = useState(false);
+  const uploadProgress = useRef<((progress: number) => void) | null>(null);
   const { startUpload, isUploading } = useUploadThing("formFile", {
+    onUploadProgress(progress) {
+      uploadProgress.current?.(progress);
+    },
     onUploadError(error) {
       toast.error(error.message || "No se pudo subir el archivo.");
     },
@@ -71,7 +88,11 @@ export function FormFill({
     >
       <input type="hidden" name="slug" value={slug} />
       {competitionId != null ? (
-        <input type="hidden" name="competitionId" value={String(competitionId)} />
+        <input
+          type="hidden"
+          name="competitionId"
+          value={String(competitionId)}
+        />
       ) : null}
       <input type="hidden" name="answers" value={payload} />
 
@@ -112,10 +133,13 @@ export function FormFill({
               onChange={(value) =>
                 setAnswers((prev) => ({ ...prev, [field.id]: value }))
               }
-              onUpload={async (file) => {
-                const uploaded = await startUpload([file]);
+              onUpload={async (file, onProgress) => {
+                uploadProgress.current = onProgress;
+                const uploaded = await startUpload([file]).finally(() => {
+                  uploadProgress.current = null;
+                });
                 const first = uploaded?.[0];
-                if (!file || !first) return;
+                if (!first) throw new Error("No se pudo subir el archivo.");
                 const serverData = first.serverData as
                   | { url?: string; key?: string; name?: string }
                   | undefined;
@@ -149,7 +173,10 @@ function FieldControl({
   value: FormAnswers[string] | undefined;
   disabled?: boolean;
   onChange: (value: FormAnswers[string]) => void;
-  onUpload: (file: File) => Promise<void>;
+  onUpload: (
+    file: File,
+    onProgress: (progress: number) => void,
+  ) => Promise<void>;
 }) {
   switch (field.type) {
     case "short_text":
@@ -175,57 +202,73 @@ function FieldControl({
       );
     case "checkbox":
       return (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={`${field.id}-accept`}
             checked={value === true}
             required={field.required}
             disabled={disabled}
-            onChange={(e) => onChange(e.target.checked)}
+            onCheckedChange={(checked) => onChange(checked === true)}
           />
-          Acepto
-        </label>
+          <Label htmlFor={`${field.id}-accept`} className="font-normal">
+            Acepto
+          </Label>
+        </div>
       );
     case "single_choice": {
       const otherSelected = isFormOtherAnswer(value);
+      const selectedValue = otherSelected
+        ? OTHER_OPTION_VALUE
+        : typeof value === "string"
+          ? value
+          : "";
       return (
-        <div className="space-y-2">
+        <RadioGroup
+          value={selectedValue}
+          required={field.required}
+          disabled={disabled}
+          className="gap-2"
+          onValueChange={(next) => {
+            if (next === OTHER_OPTION_VALUE) {
+              onChange({ other: otherSelected ? value.other : "" });
+            } else {
+              onChange(next);
+            }
+          }}
+        >
           {(field.options ?? []).map((option) => (
-            <label key={option.id} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name={field.id}
+            <div key={option.id} className="flex items-center gap-2">
+              <RadioGroupItem
+                id={`${field.id}-${option.id}`}
                 value={option.id}
-                checked={value === option.id}
-                required={field.required && !otherSelected}
-                disabled={disabled}
-                onChange={() => onChange(option.id)}
               />
-              {option.label}
-            </label>
+              <Label
+                htmlFor={`${field.id}-${option.id}`}
+                className="font-normal leading-snug"
+              >
+                {option.label}
+              </Label>
+            </div>
           ))}
           {field.allowOther ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name={field.id}
-                  value="__other__"
-                  checked={otherSelected}
-                  required={field.required && !otherSelected}
-                  disabled={disabled}
-                  onChange={() =>
-                    onChange({ other: otherSelected ? value.other : "" })
-                  }
-                />
+            <div className="flex flex-wrap items-center gap-2">
+              <RadioGroupItem
+                id={`${field.id}-${OTHER_OPTION_VALUE}`}
+                value={OTHER_OPTION_VALUE}
+              />
+              <Label
+                htmlFor={`${field.id}-${OTHER_OPTION_VALUE}`}
+                className="font-normal"
+              >
                 Otros:
-              </label>
+              </Label>
               <Input
                 type="text"
+                aria-label={`${field.label}: otros`}
                 value={otherSelected ? value.other : ""}
                 placeholder="Especificar"
                 required={field.required && otherSelected}
-                disabled={disabled || !otherSelected}
+                disabled={disabled}
                 className="max-w-sm flex-1"
                 onFocus={() => {
                   if (!otherSelected) onChange({ other: "" });
@@ -234,37 +277,26 @@ function FieldControl({
               />
             </div>
           ) : null}
-        </div>
+        </RadioGroup>
       );
     }
     case "multi_choice": {
       const selected = Array.isArray(value) ? value : [];
       return (
-        <div className="space-y-2">
-          {(field.options ?? []).map((option) => {
-            const checked = selected.includes(option.id);
-            return (
-              <label
-                key={option.id}
-                className="flex items-center gap-2 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      onChange([...selected, option.id]);
-                    } else {
-                      onChange(selected.filter((id) => id !== option.id));
-                    }
-                  }}
-                />
+        <CheckboxGroup
+          value={selected}
+          onValueChange={onChange}
+          disabled={disabled}
+          aria-label={field.label}
+        >
+          <CheckboxGroupList className="gap-2">
+            {(field.options ?? []).map((option) => (
+              <CheckboxGroupItem key={option.id} value={option.id}>
                 {option.label}
-              </label>
-            );
-          })}
-        </div>
+              </CheckboxGroupItem>
+            ))}
+          </CheckboxGroupList>
+        </CheckboxGroup>
       );
     }
     case "scale": {
@@ -279,27 +311,29 @@ function FieldControl({
               {field.minLabel}
             </span>
           ) : null}
-          <div className="flex flex-1 items-center justify-around gap-2">
+          <RadioGroup
+            value={typeof value === "number" ? String(value) : ""}
+            required={field.required}
+            disabled={disabled}
+            aria-label={field.label}
+            className="flex flex-1 items-center justify-around gap-2"
+            onValueChange={(next) => onChange(Number(next))}
+          >
             {steps.map((step) => (
-              <label
-                key={step}
-                className="flex cursor-pointer flex-col items-center gap-1.5 text-sm"
-              >
-                <span className="text-xs font-semibold text-ams-navy">
+              <div key={step} className="flex flex-col items-center gap-1.5">
+                <Label
+                  htmlFor={`${field.id}-${step}`}
+                  className="text-xs font-semibold text-ams-navy"
+                >
                   {step}
-                </span>
-                <input
-                  type="radio"
-                  name={field.id}
+                </Label>
+                <RadioGroupItem
+                  id={`${field.id}-${step}`}
                   value={String(step)}
-                  checked={value === step}
-                  required={field.required}
-                  disabled={disabled}
-                  onChange={() => onChange(step)}
                 />
-              </label>
+              </div>
             ))}
-          </div>
+          </RadioGroup>
           {field.maxLabel ? (
             <span className="text-xs font-medium text-black/65">
               {field.maxLabel}
@@ -320,10 +354,6 @@ function FieldControl({
           ? (value as FormMatrixAnswer)
           : {};
 
-      const setRow = (rowId: string, colId: string) => {
-        onChange({ ...current, [rowId]: colId });
-      };
-
       return (
         <div className="overflow-x-auto rounded-2xl border border-black/10">
           <table className="w-full min-w-[520px] border-collapse text-sm">
@@ -339,50 +369,98 @@ function FieldControl({
             </thead>
             <tbody className="divide-y divide-black/10">
               {rows.map((row) => (
-                <tr key={row.id} className="bg-white">
-                  <td className="p-3 text-black/80">{row.label}</td>
-                  {columns.map((col) => (
-                    <td key={col.id} className="p-3 text-center">
-                      <input
-                        type="radio"
-                        name={`${field.id}__${row.id}`}
-                        aria-label={`${row.label} - ${col.label}`}
-                        value={col.id}
-                        checked={current[row.id] === col.id}
-                        required={field.required}
-                        disabled={disabled}
-                        onChange={() => setRow(row.id, col.id)}
-                      />
-                    </td>
-                  ))}
-                </tr>
+                <RadioGroup
+                  key={row.id}
+                  asChild
+                  value={current[row.id] ?? ""}
+                  required={field.required}
+                  disabled={disabled}
+                  aria-label={row.label}
+                  className="table-row bg-white"
+                  onValueChange={(colId) =>
+                    onChange({ ...current, [row.id]: colId })
+                  }
+                >
+                  <tr>
+                    <td className="p-3 text-black/80">{row.label}</td>
+                    {columns.map((col) => (
+                      <td key={col.id} className="p-3 text-center">
+                        <RadioGroupItem
+                          value={col.id}
+                          aria-label={`${row.label} - ${col.label}`}
+                          className="mx-auto"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                </RadioGroup>
               ))}
             </tbody>
           </table>
         </div>
       );
     }
-    case "file": {
-      const file = isFormFileAnswer(value) ? value : null;
+    case "file":
       return (
-        <div className="space-y-2">
-          <Input
-            type="file"
-            accept="image/*,application/pdf"
-            required={field.required && !file}
-            disabled={disabled}
-            onChange={(e) => {
-              const next = e.target.files?.[0];
-              if (next) void onUpload(next);
-            }}
-          />
-          {file ? (
-            <p className="text-xs text-black/55">Archivo: {file.name}</p>
-          ) : null}
-        </div>
+        <FileFieldControl
+          value={isFormFileAnswer(value) ? value : null}
+          disabled={disabled}
+          onChange={onChange}
+          onUpload={onUpload}
+        />
       );
-    }
     default:
       return null;
   }
+}
+
+function FileFieldControl({
+  value,
+  disabled,
+  onChange,
+  onUpload,
+}: {
+  value: FormFileAnswer | null;
+  disabled?: boolean;
+  onChange: (value: FormAnswers[string]) => void;
+  onUpload: (
+    file: File,
+    onProgress: (progress: number) => void,
+  ) => Promise<void>;
+}) {
+  const [files, setFiles] = useState<File[]>([]);
+  return (
+    <div className="space-y-2">
+      <AmsFileUpload
+        value={files}
+        onValueChange={(next) => {
+          setFiles(next);
+          if (next.length === 0) onChange(null);
+        }}
+        accept="image/*,application/pdf"
+        maxSize={8 * 1024 * 1024}
+        disabled={disabled}
+        hint="Imagen o PDF, hasta 8 MB"
+        onFileReject={(_, message) => toast.error(message)}
+        onUpload={async (selected, { onProgress, onSuccess, onError }) => {
+          const file = selected[0];
+          if (!file) return;
+          try {
+            await onUpload(file, (progress) => onProgress(file, progress));
+            onSuccess(file);
+          } catch (error) {
+            onError(
+              file,
+              error instanceof Error
+                ? error
+                : new Error("No se pudo subir el archivo."),
+            );
+          }
+        }}
+      />
+      {value && files.length === 0 ? (
+        <p className="text-xs text-black/55">Archivo: {value.name}</p>
+      ) : null}
+    </div>
+  );
 }

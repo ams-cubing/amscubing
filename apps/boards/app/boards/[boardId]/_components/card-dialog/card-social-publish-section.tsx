@@ -10,6 +10,7 @@ import {
   classifyCompetitionSocialStatus,
   facebookPostHref,
 } from "@workspace/social/status";
+import { AmsFileUpload } from "@workspace/ui/components/ams-file-upload";
 import { Button } from "@workspace/ui/components/button";
 import { CompetitionSocialStatusPanel } from "@workspace/ui/components/competition-social-status-panel";
 import { Input } from "@workspace/ui/components/input";
@@ -37,7 +38,6 @@ type PreviewState =
   | { status: "error"; message: string; reason?: string };
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
-
 
 function checklistItem(ok: boolean, okLabel: string, missingLabel: string) {
   return {
@@ -139,7 +139,10 @@ export function CardSocialPublishSection({
     [board.id, cardId, hasCompetition, readOnly],
   );
 
+  const [flyerFiles, setFlyerFiles] = React.useState<File[]>([]);
+  const flyerProgress = React.useRef<((progress: number) => void) | null>(null);
   const { startUpload, isUploading } = useUploadThing("socialFlyer", {
+    onUploadProgress: (progress) => flyerProgress.current?.(progress),
     onClientUploadComplete: (files) => {
       const url =
         files[0]?.serverData?.url ?? files[0]?.ufsUrl ?? files[0]?.url;
@@ -286,11 +289,7 @@ export function CardSocialPublishSection({
       "Texto personalizado guardado",
       "Sin texto personalizado (se usará intro WCA)",
     ),
-    checklistItem(
-      hasTags,
-      "Etiquetas guardadas",
-      "Sin etiquetas (opcional)",
-    ),
+    checklistItem(hasTags, "Etiquetas guardadas", "Sin etiquetas (opcional)"),
     checklistItem(
       hasFlyer,
       "Flyer guardado",
@@ -350,9 +349,7 @@ export function CardSocialPublishSection({
           {checklist.map((item) => (
             <li
               key={item.label}
-              className={
-                item.ok ? "text-foreground" : "text-muted-foreground"
-              }
+              className={item.ok ? "text-foreground" : "text-muted-foreground"}
             >
               {item.ok ? "✓" : "·"} {item.label}
             </li>
@@ -448,26 +445,43 @@ export function CardSocialPublishSection({
           <p className="text-muted-foreground text-xs">Sin flyer todavía</p>
         )}
         {!readOnly ? (
+          <AmsFileUpload
+            value={flyerFiles}
+            onValueChange={setFlyerFiles}
+            accept="image/*"
+            maxSize={8 * 1024 * 1024}
+            disabled={isUploading || saveStatus === "saving"}
+            dropLabel={
+              flyerUrl ? "Arrastra un flyer nuevo" : "Arrastra el flyer"
+            }
+            triggerLabel="Elegir imagen"
+            hint="Imagen, hasta 8 MB"
+            onFileReject={(_, message) => toast.error(message)}
+            onUpload={async ([file], { onProgress, onSuccess, onError }) => {
+              if (!file) return;
+              flyerProgress.current = (progress) => onProgress(file, progress);
+              try {
+                const uploaded = await startUpload([file], {
+                  boardId: board.id,
+                });
+                if (!uploaded) throw new Error("Error al subir el flyer");
+                onSuccess(file);
+                setFlyerFiles([]);
+              } catch (error) {
+                onError(
+                  file,
+                  error instanceof Error
+                    ? error
+                    : new Error("Error al subir el flyer"),
+                );
+              } finally {
+                flyerProgress.current = null;
+              }
+            }}
+          />
+        ) : null}
+        {!readOnly ? (
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isUploading || saveStatus === "saving"}
-              onClick={() => {
-                const input = document.createElement("input");
-                input.type = "file";
-                input.accept = "image/*";
-                input.onchange = async () => {
-                  const file = input.files?.[0];
-                  if (!file) return;
-                  await startUpload([file], { boardId: board.id });
-                };
-                input.click();
-              }}
-            >
-              {isUploading ? "Subiendo…" : "Subir flyer"}
-            </Button>
             {flyerUrl ? (
               <Button
                 type="button"

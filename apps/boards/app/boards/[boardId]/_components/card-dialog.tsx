@@ -16,6 +16,12 @@ import * as React from "react";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
+  Editable,
+  EditableArea,
+  EditableInput,
+  EditablePreview,
+} from "@workspace/ui/components/editable";
+import {
   Dialog,
   DialogClose,
   DialogContent,
@@ -262,16 +268,22 @@ export function CardDialog({
     });
   }
 
-  function persistTitle() {
+  function persistTitle(nextTitle: string) {
     if (readOnly) return;
-    if (title.trim() && title !== card!.title) {
+    const trimmed = nextTitle.trim();
+    if (!trimmed) {
+      setTitle(card!.title);
+      return;
+    }
+    if (trimmed !== card!.title) {
+      setTitle(trimmed);
       run(
         "No se pudo actualizar el título",
         () =>
           updateCardAction({
             boardId: board.id,
             cardId: card!.id,
-            title: title.trim(),
+            title: trimmed,
           }),
         { refresh: true },
       );
@@ -535,14 +547,20 @@ export function CardDialog({
               </div>
             )}
             <div className="space-y-3">
-              <Input
+              <Editable
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onBlur={persistTitle}
-                className="h-auto border-transparent bg-transparent px-0 text-xl font-semibold shadow-none focus-visible:border-input focus-visible:bg-background"
+                onValueChange={setTitle}
+                onSubmit={persistTitle}
                 disabled={!canEdit}
                 readOnly={readOnly}
-              />
+                placeholder="Título de la tarjeta"
+                aria-label="Título de la tarjeta"
+              >
+                <EditableArea className="w-full">
+                  <EditablePreview className="-mx-1 w-full text-clip whitespace-normal text-xl font-semibold wrap-anywhere md:text-xl" />
+                  <EditableInput className="-mx-1 h-auto px-1 text-xl font-semibold md:text-xl" />
+                </EditableArea>
+              </Editable>
 
               {(team.length > 0 || !readOnly) && (
                 <div className="flex flex-wrap gap-2">

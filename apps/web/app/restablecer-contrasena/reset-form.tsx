@@ -1,5 +1,8 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
 import { authClient } from "@/lib/auth-client";
 export function ResetForm({ token }: { token: string }) {
   const [message, setMessage] = useState(""),
@@ -33,36 +36,39 @@ export function ResetForm({ token }: { token: string }) {
         }
       }}
     >
-      <label className="block">
-        Nueva contraseña
-        <input
+      <div className="space-y-2">
+        <Label htmlFor="reset-password">Nueva contraseña</Label>
+        <Input
+          id="reset-password"
           required
           minLength={12}
           maxLength={128}
           name="password"
           type="password"
           autoComplete="new-password"
-          className="mt-2 w-full rounded border p-3"
         />
-      </label>
-      <label className="mt-5 block">
-        Confirma la contraseña
-        <input
+      </div>
+      <div className="mt-5 space-y-2">
+        <Label htmlFor="reset-confirm">Confirma la contraseña</Label>
+        <Input
+          id="reset-confirm"
           required
           minLength={12}
           maxLength={128}
           name="confirm"
           type="password"
           autoComplete="new-password"
-          className="mt-2 w-full rounded border p-3"
         />
-      </label>
-      <button
+      </div>
+      <Button
+        type="submit"
+        variant="destructive"
+        size="lg"
+        className="mt-6"
         disabled={busy || !token}
-        className="mt-6 rounded bg-ams-red p-4 font-bold text-white"
       >
         Guardar contraseña
-      </button>
+      </Button>
       <p role="status" className="mt-4">
         {message}
       </p>

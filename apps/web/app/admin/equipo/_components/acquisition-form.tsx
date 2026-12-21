@@ -4,7 +4,11 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
-import { Checkbox } from "@workspace/ui/components/checkbox";
+import {
+  CheckboxGroup,
+  CheckboxGroupItem,
+  CheckboxGroupList,
+} from "@workspace/ui/components/checkbox-group";
 import {
   Combobox,
   ComboboxAnchor,
@@ -275,34 +279,36 @@ export function AcquisitionForm({
                 </Button>
               </div>
               {pickUnits ? (
-                <div className="flex flex-wrap gap-2">
-                  {removableUnits.length === 0 ? (
-                    <span className="text-muted-foreground text-sm">
-                      No hay unidades disponibles de este tipo.
-                    </span>
-                  ) : null}
-                  {removableUnits.map((unit) => (
-                    <label
-                      key={unit.id}
-                      className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
-                    >
-                      <Checkbox
-                        checked={line.itemIds.includes(unit.id)}
-                        onCheckedChange={(checked) =>
-                          update(line.key, {
-                            itemIds: checked
-                              ? [...line.itemIds, unit.id]
-                              : line.itemIds.filter((id) => id !== unit.id),
-                          })
-                        }
-                      />
-                      <span className="font-mono">{unit.sku}</span>
-                      <span className="text-muted-foreground">
-                        {unit.guardian?.name}
-                      </span>
-                    </label>
-                  ))}
-                </div>
+                removableUnits.length === 0 ? (
+                  <span className="text-muted-foreground text-sm">
+                    No hay unidades disponibles de este tipo.
+                  </span>
+                ) : (
+                  <CheckboxGroup
+                    orientation="horizontal"
+                    aria-label="Unidades a dar de baja"
+                    value={line.itemIds.map(String)}
+                    onValueChange={(selected) =>
+                      update(line.key, { itemIds: selected.map(Number) })
+                    }
+                  >
+                    <CheckboxGroupList className="flex-wrap gap-2">
+                      {removableUnits.map((unit) => (
+                        <CheckboxGroupItem
+                          key={unit.id}
+                          value={String(unit.id)}
+                          className="mt-0"
+                          labelClassName="items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
+                        >
+                          <span className="font-mono">{unit.sku}</span>
+                          <span className="text-muted-foreground">
+                            {unit.guardian?.name}
+                          </span>
+                        </CheckboxGroupItem>
+                      ))}
+                    </CheckboxGroupList>
+                  </CheckboxGroup>
+                )
               ) : null}
               {!removal && type?.tracking === "serialized" ? (
                 <p className="text-muted-foreground text-xs">

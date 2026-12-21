@@ -2,6 +2,9 @@
 import { useActionState, useState } from "react";
 import { saveProfile, setPermission } from "@/app/cuenta/actions";
 import { roleLabel } from "@workspace/auth/permissions";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -9,12 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select";
+import { Textarea } from "@workspace/ui/components/textarea";
 const initial = { ok: false, message: "" };
-const field =
-  "mt-2 w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-ams-navy";
-const selectField = `${field} h-auto data-[size=default]:h-auto`;
-const button =
-  "rounded-xl bg-ams-red px-5 py-3 text-sm font-bold text-white disabled:opacity-50";
+const fieldClass = "space-y-2";
+const labelClass = "font-bold";
 export function ProfileForm({
   name,
   email,
@@ -29,58 +30,67 @@ export function ProfileForm({
   const [state, action, pending] = useActionState(saveProfile, initial);
   return (
     <form action={action} className="ams-copy space-y-5">
-      <label className="block text-sm font-bold">
-        Nombre para mostrar
-        <input
+      <div className={fieldClass}>
+        <Label htmlFor="profile-name" className={labelClass}>
+          Nombre para mostrar
+        </Label>
+        <Input
+          id="profile-name"
           name="name"
           autoComplete="name"
           defaultValue={name}
           required
           minLength={2}
           maxLength={120}
-          className={field}
         />
-      </label>
-      <label className="block text-sm font-bold">
-        Correo de acceso
-        <input
+      </div>
+      <div className={fieldClass}>
+        <Label htmlFor="profile-email" className={labelClass}>
+          Correo de acceso
+        </Label>
+        <Input
+          id="profile-email"
           value={email}
           readOnly
           type="email"
-          className={`${field} bg-ams-soft`}
+          className="bg-ams-soft"
         />
-        <span className="mt-2 block text-xs font-normal text-black/60">
+        <p className="text-xs text-black/60">
           Este correo identifica tu cuenta y se utiliza para verificarla y
           recuperar el acceso.
-        </span>
-      </label>
-      <label className="block text-sm font-bold">
-        Ciudad
-        <input
+        </p>
+      </div>
+      <div className={fieldClass}>
+        <Label htmlFor="profile-city" className={labelClass}>
+          Ciudad
+        </Label>
+        <Input
+          id="profile-city"
           name="city"
           autoComplete="address-level2"
           defaultValue={city}
           maxLength={120}
-          className={field}
         />
-      </label>
-      <label className="block text-sm font-bold">
-        Sobre ti
-        <textarea
+      </div>
+      <div className={fieldClass}>
+        <Label htmlFor="profile-biography" className={labelClass}>
+          Sobre ti
+        </Label>
+        <Textarea
+          id="profile-biography"
           name="biography"
           defaultValue={biography}
           maxLength={1000}
           rows={4}
-          className={field}
         />
-      </label>
+      </div>
       <p className="text-xs text-black/60">
         Tu ciudad y presentación se conservan en tu perfil privado. El nombre
         aparece en tus comentarios y publicaciones nuevas.
       </p>
-      <button disabled={pending} className={button}>
+      <Button type="submit" variant="destructive" disabled={pending}>
         {pending ? "Guardando…" : "Guardar datos"}
-      </button>
+      </Button>
       {state.message && (
         <p
           role={state.ok ? "status" : "alert"}
@@ -97,25 +107,29 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
   const [scope, setScope] = useState(scopes[0] ?? "blog");
   return (
     <form action={action} className="ams-copy grid gap-4 md:grid-cols-2">
-      <label className="text-sm font-bold">
-        Correo de la persona
-        <input
+      <div className={fieldClass}>
+        <Label htmlFor="permission-email" className={labelClass}>
+          Correo de la persona
+        </Label>
+        <Input
+          id="permission-email"
           name="email"
           type="email"
           required
           maxLength={254}
           placeholder="persona@ejemplo.com"
-          className={field}
         />
-      </label>
-      <label className="text-sm font-bold">
-        Aplicación
+      </div>
+      <div className={fieldClass}>
+        <Label htmlFor="permission-scope" className={labelClass}>
+          Aplicación
+        </Label>
         <Select
           name="scope"
           value={scope}
           onValueChange={(value) => setScope(value as "blog" | "courses")}
         >
-          <SelectTrigger className={selectField}>
+          <SelectTrigger id="permission-scope" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -126,11 +140,13 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
             ))}
           </SelectContent>
         </Select>
-      </label>
-      <label className="text-sm font-bold">
-        Permiso
+      </div>
+      <div className={fieldClass}>
+        <Label htmlFor="permission-role" className={labelClass}>
+          Permiso
+        </Label>
         <Select key={scope} name="role" defaultValue="none">
-          <SelectTrigger className={selectField}>
+          <SelectTrigger id="permission-role" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -144,11 +160,11 @@ export function PermissionForm({ scopes }: { scopes: ("blog" | "courses")[] }) {
             )}
           </SelectContent>
         </Select>
-      </label>
+      </div>
       <div className="flex items-end">
-        <button disabled={pending} className={button}>
+        <Button type="submit" variant="destructive" disabled={pending}>
           {pending ? "Actualizando…" : "Actualizar permiso"}
-        </button>
+        </Button>
       </div>
       <p className="text-xs leading-5 text-black/60 md:col-span-2">
         La persona debe verificar su correo. Cada aplicación tiene permisos

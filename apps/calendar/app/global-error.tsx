@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 
 import { AmsStatusPage } from "@workspace/ui/components/ams-status-page";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button";
 
 import "@workspace/ui/globals.css";
 
@@ -27,13 +27,9 @@ export default function GlobalError({
           title="Algo salió mal"
           description="Lo sentimos, ha ocurrido un error inesperado. Por favor, intenta de nuevo."
         >
-          <button
-            type="button"
-            onClick={reset}
-            className={buttonVariants({ variant: "default", size: "lg" })}
-          >
+          <Button type="button" variant="default" size="lg" onClick={reset}>
             Intentar de nuevo
-          </button>
+          </Button>
         </AmsStatusPage>
       </body>
     </html>

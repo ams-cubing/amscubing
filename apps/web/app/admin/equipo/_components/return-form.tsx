@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -134,7 +135,7 @@ export function ReturnForm({
                   </span>
                 </span>
                 <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1 text-xs">
+                  <Label className="gap-1 text-xs font-normal">
                     Devueltos
                     <Input
                       type="number"
@@ -144,8 +145,8 @@ export function ReturnForm({
                       value={value.returned}
                       onChange={(e) => set("returned", e.target.value)}
                     />
-                  </label>
-                  <label className="flex items-center gap-1 text-xs">
+                  </Label>
+                  <Label className="gap-1 text-xs font-normal">
                     Extraviados
                     <Input
                       type="number"
@@ -155,7 +156,7 @@ export function ReturnForm({
                       value={value.lost}
                       onChange={(e) => set("lost", e.target.value)}
                     />
-                  </label>
+                  </Label>
                 </div>
               </div>
             );

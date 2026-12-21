@@ -1,4 +1,4 @@
-import { Badge } from "@workspace/ui/components/badge";
+import { Status, StatusLabel } from "@workspace/ui/components/status";
 import {
   Table,
   TableBody,
@@ -10,38 +10,39 @@ import {
 import type { InventorySummaryRow } from "@workspace/db/equipment";
 
 import {
-  LOAN_BADGE_CLASSES,
-  STATUS_BADGE_CLASSES,
+  LOAN_STATUS_TONES,
+  STATUS_TONES,
+  type StatusTone,
 } from "@workspace/db/equipment-labels";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Unavailable({ row }: { row: InventorySummaryRow }) {
-  const parts = [
+  const parts: { count: number; label: string; tone: StatusTone }[] = [
     {
       count: row.onLoan,
       label: plural(row.onLoan, "prestado"),
-      className: LOAN_BADGE_CLASSES.active,
+      tone: LOAN_STATUS_TONES.active,
     },
     {
       count: row.reserved,
       label: plural(row.reserved, "reservado"),
-      className: "border-sky-200 bg-sky-100 text-sky-900",
+      tone: "info" as const,
     },
     {
       count: row.faulty,
       label: plural(row.faulty, "defectuoso"),
-      className: STATUS_BADGE_CLASSES.faulty,
+      tone: STATUS_TONES.faulty,
     },
     {
       count: row.inRepair,
       label: `${row.inRepair} en reparación`,
-      className: STATUS_BADGE_CLASSES.in_repair,
+      tone: STATUS_TONES.in_repair,
     },
     {
       count: row.lost,
       label: plural(row.lost, "extraviado"),
-      className: STATUS_BADGE_CLASSES.lost,
+      tone: STATUS_TONES.lost,
     },
   ].filter((part) => part.count > 0);
 
@@ -51,9 +52,9 @@ function Unavailable({ row }: { row: InventorySummaryRow }) {
   return (
     <div className="flex flex-wrap gap-1">
       {parts.map((part) => (
-        <Badge key={part.label} variant="outline" className={part.className}>
-          {part.label}
-        </Badge>
+        <Status key={part.label} variant={part.tone}>
+          <StatusLabel>{part.label}</StatusLabel>
+        </Status>
       ))}
     </div>
   );
@@ -86,7 +87,9 @@ export function SummaryTable({ rows }: { rows: InventorySummaryRow[] }) {
                 <div className="flex flex-wrap items-center gap-2 font-medium">
                   {row.type.name}
                   {row.type.obsoleteAt ? (
-                    <Badge variant="outline">Obsoleto</Badge>
+                    <Status>
+                      <StatusLabel>Obsoleto</StatusLabel>
+                    </Status>
                   ) : null}
                 </div>
                 <div className="text-muted-foreground text-xs">

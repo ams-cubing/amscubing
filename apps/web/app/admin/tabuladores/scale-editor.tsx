@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AmsCompetitionTierStored } from "@workspace/db/ams-competition-scale";
 import { Button } from "@workspace/ui/components/button";
 import { ActionForm } from "@workspace/ui/components/action-form";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 
@@ -222,19 +223,25 @@ export function ScaleEditor({ initial }: { initial: ScaleConfigView }) {
                           }
                           className="w-20"
                         />
-                        <label className="ams-copy flex items-center gap-1 text-xs text-black/60">
-                          <input
-                            type="checkbox"
+                        <div className="flex items-center gap-1">
+                          <Checkbox
+                            id={`delegates-open-${row.key}`}
+                            aria-label="Delegados sin límite superior"
                             checked={isLast ? true : row.delegatesOpenEnded}
                             disabled={isLast}
-                            onChange={(event) =>
+                            onCheckedChange={(checked) =>
                               updateRow(index, {
-                                delegatesOpenEnded: event.target.checked,
+                                delegatesOpenEnded: checked === true,
                               })
                             }
                           />
-                          +
-                        </label>
+                          <Label
+                            htmlFor={`delegates-open-${row.key}`}
+                            className="ams-copy text-xs font-normal text-black/60"
+                          >
+                            +
+                          </Label>
+                        </div>
                       </div>
                     </td>
                     <td className="px-2 py-2">

@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
+import { ColorSwatch } from "@workspace/ui/components/color-swatch";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import {
@@ -64,27 +65,33 @@ function ColorSwatches({
       {LABEL_COLORS.map((swatch) => {
         const selected = isColorSelected(swatch, value);
         return (
-          <button
+          <ColorSwatch
             key={swatch}
-            type="button"
+            asChild
+            color={swatch}
             disabled={disabled}
+            withoutTransparency
             className={cn(
-              "flex h-8 w-full items-center justify-center rounded-md transition hover:opacity-90",
+              "flex h-8 w-full items-center justify-center rounded-md border-0 transition hover:opacity-90",
               selected &&
                 "ring-2 ring-primary ring-offset-2 ring-offset-popover",
             )}
-            style={{ backgroundColor: swatch }}
-            aria-label={`Color ${swatch}`}
-            aria-pressed={selected}
-            onClick={() => onChange(swatch)}
           >
-            {selected && (
-              <Check
-                className="size-4 text-white drop-shadow-sm"
-                strokeWidth={3}
-              />
-            )}
-          </button>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={`Color ${swatch}`}
+              aria-pressed={selected}
+              onClick={() => onChange(swatch)}
+            >
+              {selected && (
+                <Check
+                  className="size-4 text-white drop-shadow-sm"
+                  strokeWidth={3}
+                />
+              )}
+            </button>
+          </ColorSwatch>
         );
       })}
     </div>

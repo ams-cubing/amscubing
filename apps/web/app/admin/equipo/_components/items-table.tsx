@@ -3,7 +3,15 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Button } from "@workspace/ui/components/button";
+import { ArrowRightLeft, X } from "lucide-react";
+import {
+  ActionBar,
+  ActionBarClose,
+  ActionBarGroup,
+  ActionBarItem,
+  ActionBarSelection,
+  ActionBarSeparator,
+} from "@workspace/ui/components/action-bar";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
@@ -188,44 +196,6 @@ export function ItemsTable({
           {filtered.length} de {items.length} unidades
           {selected.size > 0 ? ` · ${selected.size} seleccionadas` : ""}
         </span>
-        {selected.size > 0 ? (
-          <FormDialog
-            title={`Transferir ${selected.size} unidad(es)`}
-            description="El nuevo guardián recibirá una notificación."
-            action={async (state, data) => {
-              const result = await transferItemsAction(state, data);
-              if (result.ok) setSelected(new Set());
-              return result;
-            }}
-            submitLabel="Transferir"
-            trigger={<Button size="sm">Transferir seleccionadas</Button>}
-          >
-            <input
-              type="hidden"
-              name="itemIds"
-              value={JSON.stringify([...selected])}
-            />
-            <div className="space-y-2">
-              <Label>Nuevo guardián</Label>
-              <Select name="toUserId" required>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecciona un delegado" />
-                </SelectTrigger>
-                <SelectContent>
-                  {guardians.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Nota (opcional)</Label>
-              <Input name="note" />
-            </div>
-          </FormDialog>
-        ) : null}
       </div>
 
       <div className="bg-card overflow-x-auto rounded-lg border">
@@ -319,6 +289,70 @@ export function ItemsTable({
           </TableBody>
         </Table>
       </div>
+
+      <ActionBar
+        open={selected.size > 0}
+        onOpenChange={(open) => {
+          if (!open) setSelected(new Set());
+        }}
+        onEscapeKeyDown={(event) => {
+          if (document.querySelector('[role="dialog"]')) event.preventDefault();
+        }}
+      >
+        <ActionBarSelection>
+          {selected.size} seleccionada(s)
+          <ActionBarSeparator />
+          <ActionBarClose aria-label="Limpiar selección">
+            <X />
+          </ActionBarClose>
+        </ActionBarSelection>
+        <ActionBarGroup>
+          <FormDialog
+            title={`Transferir ${selected.size} unidad(es)`}
+            description="El nuevo guardián recibirá una notificación."
+            action={async (state, data) => {
+              const result = await transferItemsAction(state, data);
+              if (result.ok) setSelected(new Set());
+              return result;
+            }}
+            submitLabel="Transferir"
+            trigger={
+              <ActionBarItem
+                variant="default"
+                onSelect={(event) => event.preventDefault()}
+              >
+                <ArrowRightLeft />
+                Transferir
+              </ActionBarItem>
+            }
+          >
+            <input
+              type="hidden"
+              name="itemIds"
+              value={JSON.stringify([...selected])}
+            />
+            <div className="space-y-2">
+              <Label>Nuevo guardián</Label>
+              <Select name="toUserId" required>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Selecciona un delegado" />
+                </SelectTrigger>
+                <SelectContent>
+                  {guardians.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Nota (opcional)</Label>
+              <Input name="note" />
+            </div>
+          </FormDialog>
+        </ActionBarGroup>
+      </ActionBar>
     </div>
   );
 }

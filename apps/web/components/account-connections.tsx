@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { WCA_OAUTH_SCOPES } from "@workspace/auth/wca-scopes";
+import { Button } from "@workspace/ui/components/button";
 import { authClient } from "@/lib/auth-client";
 export function AccountConnections({
   verified,
@@ -70,30 +71,29 @@ export function AccountConnections({
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         {!verified && (
-          <button
+          <Button
+            type="button"
+            variant="secondary"
             disabled={busy}
             onClick={() => void verify()}
-            className="rounded-md bg-white px-4 py-3 text-sm font-bold text-ams-navy"
           >
             Verificar correo
-          </button>
+          </Button>
         )}
         {!linked && (
-          <button
+          <Button
+            type="button"
+            variant="destructive"
             disabled={busy}
             onClick={() => void link()}
-            className="rounded-md bg-ams-red px-4 py-3 text-sm font-bold text-white"
           >
             Vincular cuenta WCA ↗
-          </button>
+          </Button>
         )}
         {url && (
-          <a
-            href={url}
-            className="rounded-md bg-ams-green px-4 py-3 text-sm font-bold text-white"
-          >
-            Abrir verificación local
-          </a>
+          <Button asChild>
+            <a href={url}>Abrir verificación local</a>
+          </Button>
         )}
       </div>
       {message && (
