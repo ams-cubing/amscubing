@@ -2,6 +2,17 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
+
+import { Checkbox } from "@workspace/ui/components/checkbox";
+import { Label } from "@workspace/ui/components/label";
+import {
+  Stepper,
+  StepperContent,
+  StepperItem,
+  StepperList,
+  StepperTrigger,
+} from "@workspace/ui/components/stepper";
+
 import { documents, preparationItems, stages } from "./content";
 
 export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
@@ -11,6 +22,7 @@ export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
     preparationItems.map(() => false),
   );
   const heading = useRef<HTMLHeadingElement>(null);
+  const stageSection = useRef<HTMLElement>(null);
   const stage = stages[current]!;
   const count = checked.filter(Boolean).length;
 
@@ -22,7 +34,7 @@ export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
     // Focus remains stable while React replaces the stage content.
     heading.current?.focus({ preventScroll: true });
     if (window.matchMedia("(max-width: 760px)").matches) {
-      document.getElementById("organizer-stage")?.scrollIntoView({
+      stageSection.current?.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? "instant"
           : "smooth",
@@ -106,22 +118,34 @@ export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
             No es un examen ni una autorización.
           </p>
         </div>
-        <div className="layout">
+        <Stepper
+          value={stage.number}
+          onValueChange={(value) => {
+            const index = stages.findIndex((item) => item.number === value);
+            if (index >= 0 && index !== current) goTo(index);
+          }}
+          orientation="vertical"
+          activationMode="manual"
+          className="layout"
+        >
           <nav className="steps" aria-label="Etapas de la guía">
             <div className="rail-label">EL CAMINO COMPLETO</div>
-            {stages.map((item, index) => (
-              <button
-                type="button"
-                key={item.number}
-                className={`step ${current === index ? "active" : ""} ${visited.includes(index) ? "seen" : ""}`}
-                onClick={() => goTo(index)}
-                aria-current={current === index ? "step" : undefined}
-                aria-controls="organizer-stage"
-              >
-                <em>{item.number}</em>
-                <span>{item.title}</span>
-              </button>
-            ))}
+            <StepperList className="contents">
+              {stages.map((item, index) => (
+                <StepperItem
+                  key={item.number}
+                  value={item.number}
+                  className="contents"
+                >
+                  <StepperTrigger
+                    className={`step justify-start focus-visible:ring-0 ${current === index ? "active" : ""} ${visited.includes(index) ? "seen" : ""}`}
+                  >
+                    <em>{item.number}</em>
+                    <span>{item.title}</span>
+                  </StepperTrigger>
+                </StepperItem>
+              ))}
+            </StepperList>
             <div className="rail-foot">
               Conoce el proceso.
               <br />
@@ -130,87 +154,89 @@ export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
               Conversa con tu delegado.
             </div>
           </nav>
-          <section
-            className="lesson"
-            id="organizer-stage"
+          <StepperContent
+            value={stage.number}
+            asChild
             aria-labelledby="stage-title"
           >
-            <div className="lesson-top">
-              <span className="status">ESTÁS EXPLORANDO</span>
-              <span className="counter">
-                {stage.number} <span style={{ color: "#a5adb7" }}>/ 06</span>
-              </span>
-            </div>
-            <div
-              className="progress"
-              role="progressbar"
-              aria-label="Posición en el recorrido"
-              aria-valuenow={current + 1}
-              aria-valuemin={1}
-              aria-valuemax={6}
-            >
-              <span style={{ width: `${((current + 1) / 6) * 100}%` }} />
-            </div>
-            <div className="stage-header">
-              <div>
-                <p className="eyebrow">{stage.kicker}</p>
-                <h2 ref={heading} tabIndex={-1} id="stage-title">
-                  {stage.title}
-                </h2>
-                <p>{stage.intro}</p>
-              </div>
-              <div className="stage-art">
-                <Image
-                  src={`/organizar/paso-${current + 1}.svg`}
-                  alt=""
-                  width={240}
-                  height={180}
-                />
-              </div>
-            </div>
-            <div className="tips" key={stage.number}>
-              {stage.items.map((item, index) => (
-                <div
-                  className="tip"
-                  key={item}
-                  style={{ animationDelay: `${index * 70}ms` }}
-                >
-                  <i aria-hidden="true">0{index + 1}</i>
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-            <p className="source">{stage.source}</p>
-            <div className="actions">
-              {current > 0 ? (
-                <button
-                  type="button"
-                  className="button outline"
-                  onClick={() => goTo(current - 1)}
-                >
-                  ← Anterior
-                </button>
-              ) : (
-                <span className="reading-note">
-                  Buen comienzo. Tu equipo es la base.
+            <section className="lesson" ref={stageSection}>
+              <div className="lesson-top">
+                <span className="status">ESTÁS EXPLORANDO</span>
+                <span className="counter">
+                  {stage.number} <span style={{ color: "#a5adb7" }}>/ 06</span>
                 </span>
-              )}
-              {current < stages.length - 1 ? (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => goTo(current + 1)}
-                >
-                  Siguiente etapa →
-                </button>
-              ) : (
-                <a className="button" href="#preparacion">
-                  Revisar mi preparación ↓
-                </a>
-              )}
-            </div>
-          </section>
-        </div>
+              </div>
+              <div
+                className="progress"
+                role="progressbar"
+                aria-label="Posición en el recorrido"
+                aria-valuenow={current + 1}
+                aria-valuemin={1}
+                aria-valuemax={6}
+              >
+                <span style={{ width: `${((current + 1) / 6) * 100}%` }} />
+              </div>
+              <div className="stage-header">
+                <div>
+                  <p className="eyebrow">{stage.kicker}</p>
+                  <h2 ref={heading} tabIndex={-1} id="stage-title">
+                    {stage.title}
+                  </h2>
+                  <p>{stage.intro}</p>
+                </div>
+                <div className="stage-art">
+                  <Image
+                    src={`/organizar/paso-${current + 1}.svg`}
+                    alt=""
+                    width={240}
+                    height={180}
+                  />
+                </div>
+              </div>
+              <div className="tips" key={stage.number}>
+                {stage.items.map((item, index) => (
+                  <div
+                    className="tip"
+                    key={item}
+                    style={{ animationDelay: `${index * 70}ms` }}
+                  >
+                    <i aria-hidden="true">0{index + 1}</i>
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="source">{stage.source}</p>
+              <div className="actions">
+                {current > 0 ? (
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() => goTo(current - 1)}
+                  >
+                    ← Anterior
+                  </button>
+                ) : (
+                  <span className="reading-note">
+                    Buen comienzo. Tu equipo es la base.
+                  </span>
+                )}
+                {current < stages.length - 1 ? (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => goTo(current + 1)}
+                  >
+                    Siguiente etapa →
+                  </button>
+                ) : (
+                  <a className="button" href="#preparacion">
+                    Revisar mi preparación ↓
+                  </a>
+                )}
+              </div>
+            </section>
+          </StepperContent>
+        </Stepper>
         <section className="next" id="preparacion">
           <div>
             <p className="eyebrow">Tu siguiente paso</p>
@@ -236,11 +262,10 @@ export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
           <div>
             <div className="checks">
               {preparationItems.map((item, index) => (
-                <label key={item}>
-                  <input
-                    type="checkbox"
+                <Label key={item} className="leading-[inherit] font-normal">
+                  <Checkbox
                     checked={checked[index]}
-                    onChange={() =>
+                    onCheckedChange={() =>
                       setChecked((previous) =>
                         previous.map((value, i) =>
                           i === index ? !value : value,
@@ -249,7 +274,7 @@ export function OrganizerGuide({ calendarUrl }: { calendarUrl: string }) {
                     }
                   />
                   <span>{item}</span>
-                </label>
+                </Label>
               ))}
             </div>
             <div className="checktrack" aria-hidden="true">
