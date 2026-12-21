@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import { Label } from "@workspace/ui/components/label";
 import { cn } from "@workspace/ui/lib/utils";
 
 export function AmsField({
@@ -12,10 +13,15 @@ export function AmsField({
   className?: string;
 }) {
   return (
-    <label className={cn("mb-4 block text-sm font-semibold", className)}>
+    <Label
+      className={cn(
+        "mb-4 block text-sm leading-normal font-semibold select-auto",
+        className,
+      )}
+    >
       <span className="mb-2 block">{label}</span>
       {children}
-    </label>
+    </Label>
   );
 }
 
