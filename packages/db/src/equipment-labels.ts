@@ -149,6 +149,23 @@ export const STATUS_BADGE_CLASSES: Record<EquipmentStatus, string> = {
   retired: "bg-zinc-100 text-zinc-600 border-zinc-200",
 };
 
+export type StatusTone = "default" | "success" | "warning" | "info" | "error";
+
+export const STATUS_TONES: Record<EquipmentStatus, StatusTone> = {
+  functional: "success",
+  faulty: "warning",
+  in_repair: "info",
+  lost: "error",
+  retired: "default",
+};
+
+export const LOAN_STATUS_TONES: Record<LoanStatus, StatusTone> = {
+  active: "warning",
+  partial: "info",
+  overdue: "error",
+  returned: "success",
+};
+
 export const LOAN_BADGE_CLASSES: Record<LoanStatus, string> = {
   active: "bg-amber-100 text-amber-900 border-amber-200",
   partial: "bg-sky-100 text-sky-900 border-sky-200",

@@ -3,7 +3,16 @@ import { Suspense } from "react";
 import { db } from "@workspace/db";
 import { getCapitalSummary } from "@workspace/db/capital";
 import { formatMxnFromCents } from "@workspace/db/capital-labels";
+import { Landmark, PiggyBank, Wallet } from "lucide-react";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import {
+  Stat,
+  StatDescription,
+  StatIndicator,
+  StatLabel,
+  StatValue,
+} from "@workspace/ui/components/stat";
+import { cn } from "@workspace/ui/lib/utils";
 
 async function CapitalSummaryContent() {
   const summary = await getCapitalSummary(db);
@@ -11,42 +20,46 @@ async function CapitalSummaryContent() {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-black/10 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-black/60">
-            Total Capital AMS
-          </p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-ams-navy">
+        <Stat>
+          <StatLabel>Total Capital AMS</StatLabel>
+          <StatIndicator variant="icon" color="success">
+            <Landmark />
+          </StatIndicator>
+          <StatValue
+            className={cn(
+              "text-2xl tabular-nums",
+              summary.totals.capitalCents < 0 && "text-destructive",
+            )}
+          >
             {formatMxnFromCents(summary.totals.capitalCents)}
-          </p>
-          <p className="mt-1 text-xs text-black/60">
+          </StatValue>
+          <StatDescription>
             Ingresos {formatMxnFromCents(summary.totals.reserveInCents)} − Egresos{" "}
             {formatMxnFromCents(summary.totals.expensesOutCents)}
-          </p>
-        </div>
+          </StatDescription>
+        </Stat>
 
-        <div className="rounded-xl border border-black/10 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-black/60">
-            Total Remanentes
-          </p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-ams-navy">
+        <Stat>
+          <StatLabel>Total Remanentes</StatLabel>
+          <StatIndicator variant="icon" color="info">
+            <PiggyBank />
+          </StatIndicator>
+          <StatValue className="text-2xl tabular-nums">
             {formatMxnFromCents(summary.totals.remanentesCents)}
-          </p>
-          <p className="mt-1 text-xs text-black/60">
-            Saldos de organizadores en resguardo
-          </p>
-        </div>
+          </StatValue>
+          <StatDescription>Saldos de organizadores en resguardo</StatDescription>
+        </Stat>
 
-        <div className="rounded-xl border border-black/10 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-black/60">
-            Total Dinero en Resguardo
-          </p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-ams-navy">
+        <Stat>
+          <StatLabel>Total Dinero en Resguardo</StatLabel>
+          <StatIndicator variant="icon" color="warning">
+            <Wallet />
+          </StatIndicator>
+          <StatValue className="text-2xl tabular-nums">
             {formatMxnFromCents(summary.totals.totalCents)}
-          </p>
-          <p className="mt-1 text-xs text-black/60">
-            Capital AMS + Remanentes
-          </p>
-        </div>
+          </StatValue>
+          <StatDescription>Capital AMS + Remanentes</StatDescription>
+        </Stat>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-black/10 bg-white shadow-xs">
@@ -134,10 +147,7 @@ function CapitalSummarySkeleton() {
       <span className="sr-only">Cargando resumen de Capital AMS…</span>
       <div className="grid gap-4 sm:grid-cols-3" aria-hidden>
         {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="rounded-xl border border-black/10 bg-white p-5 shadow-xs"
-          >
+          <div key={i} className="rounded-2xl border bg-card p-5 shadow-xs">
             <Skeleton className="h-3.5 w-32" />
             <Skeleton className="mt-2 h-8 w-36" />
             <Skeleton className="mt-2 h-3.5 w-48" />

@@ -9,25 +9,14 @@ import { competitionHasBoardsToolsBeta } from "@workspace/db/beta-features";
 import { getCompetitionBudgetSheet } from "@workspace/db/budget";
 import {
   BUDGET_STATUS_LABELS,
+  BUDGET_STATUS_TONES,
   formatMxnCents,
-  type BudgetStatus,
 } from "@workspace/db/budget-labels";
 import { competitions } from "@workspace/db/schema";
-import { Badge } from "@workspace/ui/components/badge";
+import { Status, StatusLabel } from "@workspace/ui/components/status";
 import { Button } from "@workspace/ui/components/button";
-import { cn } from "@workspace/ui/lib/utils";
 
 import { requireDelegate } from "@/lib/session";
-
-const STATUS_BADGE: Record<BudgetStatus, string> = {
-  draft: "bg-zinc-100 text-zinc-700 border-zinc-200",
-  plan_submitted: "bg-amber-100 text-amber-900 border-amber-200",
-  plan_approved: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  mid_submitted: "bg-amber-100 text-amber-900 border-amber-200",
-  mid_approved: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  final_submitted: "bg-amber-100 text-amber-900 border-amber-200",
-  closed: "bg-sky-100 text-sky-900 border-sky-200",
-};
 
 export async function CompetitionBudgetSection({
   competitionId,
@@ -65,14 +54,15 @@ export async function CompetitionBudgetSection({
           </p>
         </div>
         {sheet ? (
-          <Badge
-            variant="outline"
-            className={cn(STATUS_BADGE[sheet.budget.status])}
-          >
-            {BUDGET_STATUS_LABELS[sheet.budget.status]}
-          </Badge>
+          <Status variant={BUDGET_STATUS_TONES[sheet.budget.status]}>
+            <StatusLabel>
+              {BUDGET_STATUS_LABELS[sheet.budget.status]}
+            </StatusLabel>
+          </Status>
         ) : (
-          <Badge variant="outline">Sin presupuesto</Badge>
+          <Status>
+            <StatusLabel>Sin presupuesto</StatusLabel>
+          </Status>
         )}
       </div>
 

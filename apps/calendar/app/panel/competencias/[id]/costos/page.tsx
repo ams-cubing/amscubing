@@ -9,6 +9,8 @@ import {
   competitionHasBoardsToolsBeta,
 } from "@workspace/db/beta-features";
 import { ensureCompetitionBudget } from "@workspace/db/budget";
+import { formatEquipmentDateTime } from "@workspace/db/equipment-labels";
+import type { CompetitionBudget } from "@workspace/db/schema";
 import { getSettlementForCompetition } from "@workspace/db/capital";
 import { AMS_SETTLEMENT_STATUS_LABELS } from "@workspace/db/capital-labels";
 import { getWebUrl } from "@workspace/auth/urls";
@@ -16,11 +18,22 @@ import {
   BUDGET_LINE_KIND_LABELS,
   BUDGET_RECEIPT_STATUS_LABELS,
   BUDGET_STATUS_LABELS,
+  BUDGET_STATUS_TONES,
   formatMxnCents,
   formatUsdCents,
 } from "@workspace/db/budget-labels";
 import { competitionBudgetSummaryTableHtml } from "@workspace/email";
-import { Badge } from "@workspace/ui/components/badge";
+import { Status, StatusLabel } from "@workspace/ui/components/status";
+import {
+  Timeline,
+  TimelineConnector,
+  TimelineContent,
+  TimelineDot,
+  TimelineHeader,
+  TimelineItem,
+  TimelineTime,
+  TimelineTitle,
+} from "@workspace/ui/components/timeline";
 import { Button } from "@workspace/ui/components/button";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Input } from "@workspace/ui/components/input";
@@ -124,9 +137,11 @@ export default async function CompetitionBudgetPage({
                 en Drive.
               </p>
             </div>
-            <Badge variant="outline">
-              {BUDGET_STATUS_LABELS[sheet.budget.status]}
-            </Badge>
+            <Status variant={BUDGET_STATUS_TONES[sheet.budget.status]}>
+              <StatusLabel>
+                {BUDGET_STATUS_LABELS[sheet.budget.status]}
+              </StatusLabel>
+            </Status>
           </div>
         </div>
 
@@ -305,6 +320,8 @@ export default async function CompetitionBudgetPage({
             ))}
           </ul>
         </section>
+
+        <ReviewHistory budget={sheet.budget} />
 
         <section className="bg-card space-y-4 rounded-lg border p-4 shadow-sm md:p-5">
           <h2 className="font-semibold">Decisiones de etapa</h2>
@@ -522,11 +539,15 @@ export default async function CompetitionBudgetPage({
                       <span className="font-medium">
                         {s.date ?? "Sin fecha"}
                       </span>
-                      <Badge variant="outline">
-                        {AMS_SETTLEMENT_STATUS_LABELS[s.status]}
-                      </Badge>
+                      <Status>
+                        <StatusLabel>
+                          {AMS_SETTLEMENT_STATUS_LABELS[s.status]}
+                        </StatusLabel>
+                      </Status>
                       {s.isExpiredRemanente ? (
-                        <Badge variant="destructive">Remanente vencido</Badge>
+                        <Status variant="error">
+                          <StatusLabel>Remanente vencido</StatusLabel>
+                        </Status>
                       ) : null}
                     </div>
                     <p className="text-muted-foreground text-xs">
@@ -558,5 +579,47 @@ export default async function CompetitionBudgetPage({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function ReviewHistory({ budget }: { budget: CompetitionBudget }) {
+  const stages = [
+    { status: "plan_submitted", at: budget.planSubmittedAt },
+    { status: "plan_approved", at: budget.planApprovedAt },
+    { status: "mid_submitted", at: budget.midSubmittedAt },
+    { status: "mid_approved", at: budget.midApprovedAt },
+    { status: "final_submitted", at: budget.finalSubmittedAt },
+    { status: "closed", at: budget.closedAt },
+  ] as const;
+  const reached = stages.filter((stage) => stage.at != null).length;
+
+  return (
+    <section className="bg-card space-y-4 rounded-lg border p-4 shadow-sm md:p-5">
+      <h2 className="font-semibold">Historial de revisión</h2>
+      <Timeline activeIndex={reached} className="gap-0">
+        {stages.map((stage) => (
+          <TimelineItem key={stage.status} className="pb-4">
+            <TimelineDot />
+            <TimelineConnector />
+            <TimelineContent>
+              <TimelineHeader className="gap-0.5">
+                <TimelineTitle className="text-sm">
+                  {BUDGET_STATUS_LABELS[stage.status]}
+                </TimelineTitle>
+                {stage.at ? (
+                  <TimelineTime dateTime={stage.at.toISOString()}>
+                    {formatEquipmentDateTime(stage.at)}
+                  </TimelineTime>
+                ) : (
+                  <span className="text-muted-foreground text-xs">
+                    Pendiente
+                  </span>
+                )}
+              </TimelineHeader>
+            </TimelineContent>
+          </TimelineItem>
+        ))}
+      </Timeline>
+    </section>
   );
 }
