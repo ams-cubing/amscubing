@@ -3,7 +3,11 @@
 import { useMemo, useState } from "react";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
-import { Checkbox } from "@workspace/ui/components/checkbox";
+import {
+  CheckboxGroup,
+  CheckboxGroupItem,
+  CheckboxGroupList,
+} from "@workspace/ui/components/checkbox-group";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import {
@@ -197,11 +201,11 @@ export function ConfirmationForm({
     (type) => requested[type.id] || confirmedByType.get(type.id),
   );
 
-  const togglePicked = (id: number) =>
+  const setPickedFor = (unitIds: number[], selected: string[]) =>
     setPicked((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      for (const id of unitIds) next.delete(id);
+      for (const id of selected) next.add(Number(id));
       return next;
     });
 
@@ -326,23 +330,33 @@ export function ConfirmationForm({
                   </div>
                 </div>
                 {isOpen ? (
-                  <div className="flex flex-wrap gap-2">
-                    {units.map((unit) => (
-                      <label
-                        key={unit.id}
-                        className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
-                      >
-                        <Checkbox
-                          checked={picked.has(unit.id)}
-                          onCheckedChange={() => togglePicked(unit.id)}
-                        />
-                        <span className="font-mono">{unit.sku}</span>
-                        {unit.status !== "functional" ? (
-                          <EquipmentStatusBadge status={unit.status} />
-                        ) : null}
-                      </label>
-                    ))}
-                  </div>
+                  <CheckboxGroup
+                    orientation="horizontal"
+                    aria-label={`SKUs de ${type.name}`}
+                    value={pickedHere.map((unit) => String(unit.id))}
+                    onValueChange={(selected) =>
+                      setPickedFor(
+                        units.map((unit) => unit.id),
+                        selected,
+                      )
+                    }
+                  >
+                    <CheckboxGroupList className="flex-wrap gap-2">
+                      {units.map((unit) => (
+                        <CheckboxGroupItem
+                          key={unit.id}
+                          value={String(unit.id)}
+                          className="mt-0"
+                          labelClassName="items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
+                        >
+                          <span className="font-mono">{unit.sku}</span>
+                          {unit.status !== "functional" ? (
+                            <EquipmentStatusBadge status={unit.status} />
+                          ) : null}
+                        </CheckboxGroupItem>
+                      ))}
+                    </CheckboxGroupList>
+                  </CheckboxGroup>
                 ) : null}
               </div>
             );
