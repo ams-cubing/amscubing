@@ -135,6 +135,10 @@ async function loadCompetitionForBoard(boardId: number) {
   });
 }
 
+function qualitySurveyUrl(competitionId: number) {
+  return `${getWebUrl()}/formularios/encuesta-de-calidad?competencia=${competitionId}`;
+}
+
 function buildSeedDraft(input: {
   competition: NonNullable<Awaited<ReturnType<typeof loadCompetitionForBoard>>>;
   sponsorNames: string[];
@@ -148,9 +152,7 @@ function buildSeedDraft(input: {
 
   const competitionName =
     input.competition.name?.trim() || "la competencia";
-  const defaultSurveyUrl =
-    input.competition.finalEmailSurveyUrl?.trim() ||
-    `${getWebUrl()}/formularios/encuesta-de-calidad?competencia=${input.competition.id}`;
+  const defaultSurveyUrl = qualitySurveyUrl(input.competition.id);
 
   const templateInput = {
     competitionName,
@@ -178,7 +180,6 @@ function buildSeedDraft(input: {
     body:
       input.competition.finalEmailBody?.trim() ||
       competitionThankYouMarkdownBody(templateInput),
-    surveyUrl: defaultSurveyUrl,
     certificatesUrl: input.competition.finalEmailCertificatesUrl ?? "",
     photosUrl: input.competition.finalEmailPhotosUrl ?? "",
   };
@@ -271,13 +272,12 @@ async function renderFinalEmailDocument(input: {
   competition: NonNullable<Awaited<ReturnType<typeof loadCompetitionForBoard>>>;
   subject: string;
   body: string;
-  surveyUrl: string | null;
   certificatesUrl: string | null;
   photosUrl: string | null;
   budgetSummary: BudgetSummaryEmailInput | null;
 }) {
   const bodyWithOptionalLinks = appendOptionalLinksToBody(input.body, {
-    surveyUrl: input.surveyUrl,
+    surveyUrl: qualitySurveyUrl(input.competition.id),
     certificatesUrl: input.certificatesUrl,
     photosUrl: input.photosUrl,
   });
@@ -301,7 +301,6 @@ async function renderFinalEmailDocument(input: {
 export type FinalEmailDraftData = {
   subject: string;
   body: string;
-  surveyUrl: string;
   certificatesUrl: string;
   photosUrl: string;
   sponsorNames: string[];
@@ -389,7 +388,6 @@ const draftSchema = z.object({
   cardId: z.number().int().positive(),
   subject: z.string().trim().min(1).max(300),
   body: z.string().trim().min(1).max(20000),
-  surveyUrl: optionalUrl,
   certificatesUrl: optionalUrl,
   photosUrl: optionalUrl,
 });
@@ -441,7 +439,6 @@ export async function saveFinalEmailDraft(
     .set({
       finalEmailSubject: input.subject,
       finalEmailBody: input.body,
-      finalEmailSurveyUrl: input.surveyUrl,
       finalEmailCertificatesUrl: input.certificatesUrl,
       finalEmailPhotosUrl: input.photosUrl,
       updatedAt: new Date(),
@@ -529,7 +526,6 @@ const sendSchema = z.object({
   cardId: z.number().int().positive(),
   subject: z.string().trim().min(1).max(300),
   body: z.string().trim().min(1).max(20000),
-  surveyUrl: optionalUrl,
   certificatesUrl: optionalUrl,
   photosUrl: optionalUrl,
   confirmResend: z.boolean().optional(),
@@ -627,7 +623,6 @@ export async function sendFinalEmail(
     .set({
       finalEmailSubject: input.subject,
       finalEmailBody: input.body,
-      finalEmailSurveyUrl: input.surveyUrl,
       finalEmailCertificatesUrl: input.certificatesUrl,
       finalEmailPhotosUrl: input.photosUrl,
       updatedAt: new Date(),
@@ -638,7 +633,6 @@ export async function sendFinalEmail(
     competition,
     subject: input.subject,
     body: input.body,
-    surveyUrl: input.surveyUrl,
     certificatesUrl: input.certificatesUrl,
     photosUrl: input.photosUrl,
     budgetSummary,
@@ -757,7 +751,6 @@ export async function previewFinalEmail(
     competition,
     subject: input.subject,
     body: input.body,
-    surveyUrl: input.surveyUrl,
     certificatesUrl: input.certificatesUrl,
     photosUrl: input.photosUrl,
     budgetSummary,
@@ -847,7 +840,6 @@ export async function markFinalEmailSentManually(
     .set({
       finalEmailSubject: input.subject,
       finalEmailBody: input.body,
-      finalEmailSurveyUrl: input.surveyUrl,
       finalEmailCertificatesUrl: input.certificatesUrl,
       finalEmailPhotosUrl: input.photosUrl,
       finalEmailSentAt: new Date(),
