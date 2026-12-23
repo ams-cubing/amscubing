@@ -43,7 +43,7 @@ const GENERIC_ERROR =
 
 export default function Page(props: { searchParams: SearchParams }) {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <PageHero
         eyebrow="COMUNIDAD AMS"

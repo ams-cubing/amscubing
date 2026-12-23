@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function AccountPage() {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <PageHero
         eyebrow="Comunidad AMS"

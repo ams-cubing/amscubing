@@ -96,7 +96,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body
-        className={`${fontSans.variable} ${fontCopy.variable} ${fontMono.variable} ams-copy bg-ams-soft text-lg leading-relaxed text-ams-navy antialiased`}
+        className={`${fontSans.variable} ${fontCopy.variable} ${fontMono.variable} ams-copy flex min-h-dvh flex-col bg-ams-soft text-lg leading-relaxed text-ams-navy antialiased`}
       >
         <AppProviders>
           <Suspense fallback={null}>
@@ -118,7 +118,7 @@ export default function RootLayout({
             publicLinks={publicLinks}
             staffLinks={[{ label: "Administrar", href: "/admin" }]}
           />
-          <main>{children}</main>
+          <main className="flex-1">{children}</main>
           <AmsSiteFooter
             webUrl={getWebUrl()}
             calendarUrl={getCalendarUrl()}

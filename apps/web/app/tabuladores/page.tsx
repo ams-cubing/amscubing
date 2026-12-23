@@ -31,7 +31,7 @@ function ScaleTablesFallback() {
 
 export default function TabuladoresPage() {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <PageHero
         eyebrow="Referencia AMS"

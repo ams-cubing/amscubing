@@ -8,7 +8,7 @@ type SearchParams = Promise<{ token?: string }>;
 
 export default function Page(props: { searchParams: SearchParams }) {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <section className="ams-container max-w-xl py-20">
         <h1 className="ams-display text-4xl text-ams-navy">

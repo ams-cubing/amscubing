@@ -61,7 +61,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <Suspense fallback={<AdminShellFallback />}>
         <AdminShell>{children}</AdminShell>
       </Suspense>

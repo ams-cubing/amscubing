@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function OrganizePage() {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <OrganizerGuide calendarUrl={`${getCalendarUrl()}/solicitar-fecha`} />
       <SiteFooter />

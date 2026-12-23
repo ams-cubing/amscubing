@@ -44,7 +44,7 @@ export function AmsSiteFooter({
 
   return (
     <footer
-      className="ams-texture relative overflow-hidden bg-ams-navy px-0 py-17.5 pb-10 text-white"
+      className="ams-texture relative mt-auto overflow-hidden bg-ams-navy px-0 py-17.5 pb-10 text-white"
       style={{ fontFamily: "var(--font-sans), sans-serif" }}
     >
       <div className="absolute inset-0 bg-ams-navy/78" />

@@ -55,7 +55,6 @@ export function CardFinalEmailSection({
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [subject, setSubject] = React.useState("");
   const [body, setBody] = React.useState("");
-  const [surveyUrl, setSurveyUrl] = React.useState("");
   const [certificatesUrl, setCertificatesUrl] = React.useState("");
   const [photosUrl, setPhotosUrl] = React.useState("");
   const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle");
@@ -88,7 +87,6 @@ export function CardFinalEmailSection({
       setData(result.data);
       setSubject(result.data.subject);
       setBody(result.data.body);
-      setSurveyUrl(result.data.surveyUrl);
       setCertificatesUrl(result.data.certificatesUrl);
       setPhotosUrl(result.data.photosUrl);
       setRecipientCount(null);
@@ -104,11 +102,10 @@ export function CardFinalEmailSection({
     () => ({
       subject,
       body,
-      surveyUrl,
       certificatesUrl,
       photosUrl,
     }),
-    [subject, body, surveyUrl, certificatesUrl, photosUrl],
+    [subject, body, certificatesUrl, photosUrl],
   );
 
   const persistDraft = React.useCallback(async () => {
@@ -229,7 +226,6 @@ export function CardFinalEmailSection({
         cardId,
         subject,
         body,
-        surveyUrl,
         certificatesUrl,
         photosUrl,
         confirmResend,
@@ -427,19 +423,6 @@ export function CardFinalEmailSection({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor={`final-email-survey-${cardId}`}>
-            Encuesta de calidad (opcional)
-          </Label>
-          <Input
-            id={`final-email-survey-${cardId}`}
-            type="url"
-            value={surveyUrl}
-            onChange={(event) => setSurveyUrl(event.target.value)}
-            disabled={!editable || sendPending}
-            placeholder="https://"
-          />
-        </div>
-        <div className="space-y-2">
           <Label htmlFor={`final-email-certs-${cardId}`}>
             Reconocimientos / Drive (opcional)
           </Label>
@@ -452,7 +435,7 @@ export function CardFinalEmailSection({
             placeholder="https://"
           />
         </div>
-        <div className="space-y-2 sm:col-span-2">
+        <div className="space-y-2">
           <Label htmlFor={`final-email-photos-${cardId}`}>
             Fotos (opcional)
           </Label>
@@ -541,7 +524,6 @@ export function CardFinalEmailSection({
               cardId,
               subject,
               body,
-              surveyUrl,
               certificatesUrl,
               photosUrl,
             });
@@ -554,7 +536,6 @@ export function CardFinalEmailSection({
               cardId,
               subject,
               body,
-              surveyUrl,
               certificatesUrl,
               photosUrl,
               confirmResend,

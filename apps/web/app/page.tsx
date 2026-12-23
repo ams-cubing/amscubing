@@ -22,7 +22,7 @@ export default async function HomePage() {
   ]);
 
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <Hero spotlights={spotlights} stats={stats} />
       <UpcomingCompetitions competitions={competitions} />
