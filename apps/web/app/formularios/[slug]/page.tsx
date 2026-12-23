@@ -96,7 +96,7 @@ async function PageContent({ params, searchParams }: PageProps) {
   const signInHref = getCrossAppSignInUrl(`${getWebUrl()}${returnPath}`);
 
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav />
       <section className="border-b border-black/10 bg-ams-navy py-12 text-white">
         <div className="ams-container max-w-3xl">

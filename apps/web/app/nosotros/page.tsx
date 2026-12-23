@@ -15,7 +15,7 @@ export default async function AboutPage() {
   const delegates = await getPublicDelegates();
 
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav active="Nosotros" />
       <AboutUs delegates={delegates} />
       <SiteCta />

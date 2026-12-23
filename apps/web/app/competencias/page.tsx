@@ -53,7 +53,7 @@ export default async function CompetitionsPage({
   const calendarUrl = getCalendarUrl();
 
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav active="Competencias" />
       <PageHero
         eyebrow="Calendario"

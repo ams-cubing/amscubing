@@ -36,7 +36,7 @@ const courseTracks = [
 
 export default function CoursesPage() {
   return (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <SiteNav active="Cursos" />
       <PageHero
         eyebrow="Capacitación"

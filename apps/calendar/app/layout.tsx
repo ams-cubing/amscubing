@@ -83,7 +83,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body
-        className={`${fontSans.variable} ${fontCopy.variable} ${fontMono.variable} font-sans antialiased`}
+        className={`${fontSans.variable} ${fontCopy.variable} ${fontMono.variable} flex min-h-dvh flex-col font-sans antialiased`}
       >
         <AppProviders nuqs>
           <Suspense fallback={null}>
