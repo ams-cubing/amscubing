@@ -120,8 +120,14 @@ export const DEFAULT_EQUIPMENT_CATALOG: readonly CatalogEntry[] = [
   },
   { name: "Cubreweas", prefix: "CUB", category: "accessory", tracking: "bulk" },
   {
-    name: "Reglamento para jueces",
+    name: "Manual de jueces 2026",
     prefix: "REG",
+    category: "other",
+    tracking: "bulk",
+  },
+  {
+    name: "Manual de jueces 2027",
+    prefix: "MJ27",
     category: "other",
     tracking: "bulk",
   },

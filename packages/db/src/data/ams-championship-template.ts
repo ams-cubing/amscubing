@@ -297,8 +297,8 @@ export const CHAMPIONSHIP_TEMPLATE_CARDS: ChampionshipCard[] = [
     description: `**Objetivo:** Capacitar al staff nuevo y preparar los beneficios de staff.\n\nTodos los voluntarios deben estar capacitados y certificados por la AMS. Revisa en la sección **Staff** de esta tarjeta quién ya completó el curso de [**Capacitación de Staff**](${STAFF_COURSE_URL}) y documenta los beneficios acordados (comida, hidratación, registro gratuito, regalo, etc.).`,
     attachments: [
       {
-        name: "Instrucciones para jueces",
-        url: "https://drive.google.com/file/d/1tfG-t7P9VvF90ZdXMX5nJkQkxAcVm_2t/view?usp=sharing",
+        name: "Instrucciones para jueces 2027",
+        url: "https://2dsdvtk2a5.ufs.sh/f/ql51TmbzsEwcumGwFALkt9eXvK1sCY5jicIZlTEafmwWpGSU",
       },
     ],
   },

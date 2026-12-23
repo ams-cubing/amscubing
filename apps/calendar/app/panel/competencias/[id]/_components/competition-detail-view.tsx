@@ -334,12 +334,13 @@ export function CompetitionDetailView({
 
       <section className="bg-card border rounded-lg p-4 md:p-5 shadow-sm space-y-4">
         <h2 className="font-semibold">Tablero</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="space-y-3">
           <BoardAssignControls
             competitionId={competition.id}
             boardId={competition.boardId}
             isChampionship={competition.isChampionship}
             boardState={boardState}
+            embedded
           />
           {!competition.boardId && competition.trelloUrl && (
             <Button asChild variant="outline" size="sm">

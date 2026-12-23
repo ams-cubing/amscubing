@@ -272,11 +272,7 @@ describe("competitionThankYouEmail", () => {
           actualCents: 5000,
         },
       ],
-      summary: {
-        actualIncomeCents: 12000,
-        actualExpenseCents: 5000,
-        actualNetCents: 7000,
-      },
+      stage: "final",
       mxnPerUsd: 20,
     });
     const html = markdownEmailBodyToHtml(
@@ -314,11 +310,7 @@ describe("competitionThankYouEmail", () => {
           actualCents: 500,
         },
       ],
-      summary: {
-        actualIncomeCents: 0,
-        actualExpenseCents: 1500,
-        actualNetCents: -1500,
-      },
+      stage: "final",
       mxnPerUsd: 20,
     });
 
@@ -328,6 +320,32 @@ describe("competitionThankYouEmail", () => {
     expect(table).not.toContain("Band 2");
     expect(table).not.toContain("máx. 5%");
     expect(table).not.toContain("3.6%");
+  });
+
+  it("totals expected amounts when actuals are missing and labels the stage", () => {
+    const table = competitionBudgetSummaryTableHtml({
+      lines: [
+        {
+          kind: "income",
+          label: "Inscripciones",
+          expectedCents: 800000,
+          actualCents: null,
+        },
+        {
+          kind: "expense",
+          label: "Sede",
+          expectedCents: 26700,
+          actualCents: 30000,
+        },
+      ],
+      stage: "plan",
+      mxnPerUsd: 20,
+    });
+
+    expect(table).toContain("Costos previos a la competencia (presupuesto)");
+    expect(table).toContain("$8,000.00");
+    expect(table).toContain("$300.00");
+    expect(table).toContain("$7,700.00");
   });
 });
 

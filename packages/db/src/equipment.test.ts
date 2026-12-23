@@ -13,6 +13,7 @@ import {
   isReservationActive,
   maxSkuSequence,
   nextRequestStatus,
+  normalizeDocumentUrl,
   normalizeRequestLines,
   parseSku,
   pickUnits,
@@ -509,5 +510,26 @@ describe("isReservationActive", () => {
         ),
       ).toBe(false);
     }
+  });
+});
+
+describe("type documents", () => {
+  it("accepts http(s) links and trims them", () => {
+    expect(
+      normalizeDocumentUrl(
+        "  https://docs.google.com/document/d/1_Fg29Q6vKbBBB745bcJ6wgcxVnGuHBXm/edit ",
+      ),
+    ).toBe(
+      "https://docs.google.com/document/d/1_Fg29Q6vKbBBB745bcJ6wgcxVnGuHBXm/edit",
+    );
+  });
+
+  it("rejects malformed links and other protocols", () => {
+    expect(() => normalizeDocumentUrl("manual de jueces")).toThrow(
+      EquipmentError,
+    );
+    expect(() => normalizeDocumentUrl("javascript:alert(1)")).toThrow(
+      EquipmentError,
+    );
   });
 });

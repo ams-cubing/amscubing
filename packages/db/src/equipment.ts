@@ -31,10 +31,12 @@ import {
   equipmentRequests,
   equipmentSkuCounters,
   equipmentStock,
+  equipmentTypeDocuments,
   equipmentTypes,
   states,
   user,
   type EquipmentType,
+  type EquipmentTypeDocument,
 } from "./schema";
 
 import {
@@ -674,6 +676,99 @@ export async function setEquipmentTypeObsolete(
     },
   });
   return { ...type, obsoleteAt };
+}
+
+export async function renameEquipmentType(
+  tx: EquipmentDb,
+  input: { actorId: string; typeId: number; name: string },
+) {
+  const type = await getTypeOrThrow(tx, input.typeId);
+  const name = input.name.trim();
+  if (!name) throw new EquipmentError("Escribe un nombre");
+  if (name === type.name) return type;
+  await tx
+    .update(equipmentTypes)
+    .set({ name })
+    .where(eq(equipmentTypes.id, type.id));
+  await tx.insert(equipmentEvents).values({
+    action: "item_updated",
+    actorId: input.actorId,
+    typeId: type.id,
+    details: { name: { before: type.name, after: name } },
+  });
+  return { ...type, name };
+}
+
+/** Trimmed `http(s)` URL; throws for anything else. */
+export function normalizeDocumentUrl(value: string) {
+  const trimmed = value.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new EquipmentError("El enlace no es válido");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new EquipmentError("El enlace debe empezar con https://");
+  }
+  return url.toString();
+}
+
+export async function addEquipmentTypeDocument(
+  tx: EquipmentDb,
+  input: {
+    actorId: string;
+    typeId: number;
+    name: string;
+    url: string;
+    uploadKey?: string | null;
+  },
+) {
+  const type = await getTypeOrThrow(tx, input.typeId);
+  const name = input.name.trim();
+  if (!name) throw new EquipmentError("Escribe un nombre para el documento");
+  const url = normalizeDocumentUrl(input.url);
+  const [document] = await tx
+    .insert(equipmentTypeDocuments)
+    .values({
+      typeId: type.id,
+      name,
+      url,
+      uploadKey: input.uploadKey ?? null,
+      createdByUserId: input.actorId,
+    })
+    .returning();
+  await tx.insert(equipmentEvents).values({
+    action: "item_updated",
+    actorId: input.actorId,
+    typeId: type.id,
+    details: { documentAdded: { id: document!.id, name, url } },
+  });
+  return document!;
+}
+
+export async function removeEquipmentTypeDocument(
+  tx: EquipmentDb,
+  input: { actorId: string; documentId: number },
+) {
+  const [document] = await tx
+    .delete(equipmentTypeDocuments)
+    .where(eq(equipmentTypeDocuments.id, input.documentId))
+    .returning();
+  if (!document) throw new EquipmentError("Documento no encontrado");
+  await tx.insert(equipmentEvents).values({
+    action: "item_updated",
+    actorId: input.actorId,
+    typeId: document.typeId,
+    details: {
+      documentRemoved: {
+        id: document.id,
+        name: document.name,
+        url: document.url,
+      },
+    },
+  });
+  return document;
 }
 
 export type AcquisitionLineInput =
@@ -1885,6 +1980,41 @@ export async function listEquipmentTypes(dbx: EquipmentDb) {
     .from(equipmentTypes)
     .where(isNull(equipmentTypes.archivedAt))
     .orderBy(asc(equipmentTypes.sortOrder), asc(equipmentTypes.name));
+}
+
+export type EquipmentTypeDocumentLink = Pick<
+  EquipmentTypeDocument,
+  "id" | "typeId" | "name" | "url"
+>;
+
+/** All type documents, oldest first. */
+export async function listEquipmentTypeDocuments(
+  dbx: EquipmentDb,
+): Promise<EquipmentTypeDocumentLink[]> {
+  return dbx
+    .select({
+      id: equipmentTypeDocuments.id,
+      typeId: equipmentTypeDocuments.typeId,
+      name: equipmentTypeDocuments.name,
+      url: equipmentTypeDocuments.url,
+    })
+    .from(equipmentTypeDocuments)
+    .orderBy(
+      asc(equipmentTypeDocuments.createdAt),
+      asc(equipmentTypeDocuments.id),
+    );
+}
+
+export function groupDocumentsByType(
+  documents: readonly EquipmentTypeDocumentLink[],
+) {
+  const byType = new Map<number, EquipmentTypeDocumentLink[]>();
+  for (const document of documents) {
+    const list = byType.get(document.typeId) ?? [];
+    list.push(document);
+    byType.set(document.typeId, list);
+  }
+  return byType;
 }
 
 /** Delegates who can act as guardians. */

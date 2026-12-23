@@ -45,11 +45,13 @@ export function BoardAssignControls({
   boardId,
   isChampionship,
   boardState,
+  embedded = false,
 }: {
   competitionId: number;
   boardId: number | null;
   isChampionship: boolean;
   boardState: BoardTemplateState | null;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -103,8 +105,8 @@ export function BoardAssignControls({
   }
 
   return (
-    <div className="space-y-2 rounded-lg border p-4">
-      <div className="text-sm font-medium">Tablero AMS</div>
+    <div className={embedded ? "space-y-3" : "space-y-2 rounded-lg border p-4"}>
+      {!embedded && <div className="text-sm font-medium">Tablero AMS</div>}
       <p className="text-sm text-muted-foreground">
         {boardId
           ? `Plantilla: ${currentTemplate ? BOARD_TEMPLATE_LABELS[currentTemplate] : "personalizada"}.`

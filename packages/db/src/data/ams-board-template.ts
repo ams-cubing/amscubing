@@ -240,8 +240,8 @@ export const ORGANIZER_RESOURCES_CARD: TemplateCard = {
       url: STAFF_COURSE_URL,
     },
     {
-      name: "Instrucciones para jueces",
-      url: "https://drive.google.com/file/d/1tfG-t7P9VvF90ZdXMX5nJkQkxAcVm_2t/view?usp=sharing",
+      name: "Instrucciones para jueces 2027",
+      url: "https://2dsdvtk2a5.ufs.sh/f/ql51TmbzsEwcumGwFALkt9eXvK1sCY5jicIZlTEafmwWpGSU",
     },
     {
       name: "Plantilla Cubre Cubos",

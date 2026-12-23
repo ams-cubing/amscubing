@@ -259,11 +259,7 @@ async function loadBudgetSummaryForEmail(
       expectedCents: line.expectedCents,
       actualCents: line.actualCents,
     })),
-    summary: {
-      actualIncomeCents: sheet.summary.actualIncomeCents,
-      actualExpenseCents: sheet.summary.actualExpenseCents,
-      actualNetCents: sheet.summary.actualNetCents,
-    },
+    stage: "final",
     mxnPerUsd: sheet.wcaDuesEstimate.mxnPerUsd,
   };
 }

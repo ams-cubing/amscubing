@@ -80,6 +80,29 @@ export const equipmentTypes = pgTable("equipment_type", {
 
 export type EquipmentType = InferSelectModel<typeof equipmentTypes>;
 
+/** Reference documents for a type (printable PDF, editable source). `uploadKey` is set for UploadThing files. */
+export const equipmentTypeDocuments = pgTable(
+  "equipment_type_document",
+  {
+    id: serial("id").primaryKey(),
+    typeId: integer("type_id")
+      .notNull()
+      .references(() => equipmentTypes.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    uploadKey: text("upload_key"),
+    createdByUserId: text("created_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("equipment_type_document_type_idx").on(table.typeId)],
+);
+
+export type EquipmentTypeDocument = InferSelectModel<
+  typeof equipmentTypeDocuments
+>;
+
 export const equipmentAcquisitions = pgTable(
   "equipment_acquisition",
   {

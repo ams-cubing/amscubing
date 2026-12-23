@@ -7,13 +7,19 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table";
-import type { InventorySummaryRow } from "@workspace/db/equipment";
+import {
+  groupDocumentsByType,
+  type EquipmentTypeDocumentLink,
+  type InventorySummaryRow,
+} from "@workspace/db/equipment";
 
 import {
   LOAN_STATUS_TONES,
   STATUS_TONES,
   type StatusTone,
 } from "@workspace/db/equipment-labels";
+
+import { TypeDocumentLinks } from "./type-documents";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -60,7 +66,14 @@ function Unavailable({ row }: { row: InventorySummaryRow }) {
   );
 }
 
-export function SummaryTable({ rows }: { rows: InventorySummaryRow[] }) {
+export function SummaryTable({
+  rows,
+  documents,
+}: {
+  rows: InventorySummaryRow[];
+  documents: readonly EquipmentTypeDocumentLink[];
+}) {
+  const documentsByType = groupDocumentsByType(documents);
   if (rows.length === 0) {
     return (
       <p className="text-muted-foreground rounded-lg border p-6 text-sm">
@@ -98,6 +111,9 @@ export function SummaryTable({ rows }: { rows: InventorySummaryRow[] }) {
                     ? "por unidad"
                     : "por cantidad"}
                 </div>
+                <TypeDocumentLinks
+                  documents={documentsByType.get(row.type.id) ?? []}
+                />
               </TableCell>
               <TableCell className="text-right font-semibold">
                 {row.total}
