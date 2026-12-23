@@ -25,6 +25,15 @@ export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
   closed: "Cerrado",
 };
 
+/** Latest budget version reflected by the public cost summary table. */
+export function budgetSummaryStage(
+  status: BudgetStatus,
+): "plan" | "mid" | "final" {
+  if (status === "final_submitted" || status === "closed") return "final";
+  if (status === "mid_submitted" || status === "mid_approved") return "mid";
+  return "plan";
+}
+
 export const BUDGET_STATUS_TONES: Record<
   BudgetStatus,
   "default" | "success" | "warning" | "info"

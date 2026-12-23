@@ -19,6 +19,7 @@ import {
   listEquipmentItems,
   listEquipmentLoans,
   listEquipmentStock,
+  listEquipmentTypeDocuments,
   listEquipmentTypes,
   summarizeInventory,
   todayInMexico,
@@ -35,15 +36,17 @@ function tag() {
 
 export async function getInventoryOverview() {
   tag();
-  const [types, items, stock] = await Promise.all([
+  const [types, items, stock, documents] = await Promise.all([
     listEquipmentTypes(db),
     listEquipmentItems(db),
     listEquipmentStock(db),
+    listEquipmentTypeDocuments(db),
   ]);
   return {
     types,
     items,
     stock,
+    documents,
     summary: summarizeInventory(types, items, stock),
     guardians: groupByGuardian(items, stock),
   };

@@ -7,6 +7,7 @@ import { recordUpload } from "@workspace/db/uploads";
 import { log } from "@workspace/server/log";
 
 import { auth } from "@/lib/auth";
+import { requireDelegate } from "@/lib/session";
 
 const f = createUploadthing();
 
@@ -48,6 +49,36 @@ export const webFileRouter = {
           error,
         });
       }
+      return { url, key: file.key, name: file.name };
+    }),
+  /** Equipment reference PDFs; the admin action attaches the recorded key to a type. */
+  equipmentDocument: f({
+    pdf: { maxFileSize: "16MB", maxFileCount: 1 },
+  })
+    .middleware(async () => {
+      const result = await requireDelegate();
+      if (!result.ok) throw new UploadThingError(result.message);
+      const userId = result.session.user.id;
+      const { allowed } = await consumeRateLimit({
+        key: `web:equipment-document:user:${userId}`,
+        windowMs: 10 * 60 * 1000,
+        max: 20,
+      });
+      if (!allowed) {
+        throw new UploadThingError("Demasiadas cargas. Espera unos minutos.");
+      }
+      return { userId };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      const url = file.ufsUrl ?? file.url;
+      await recordUpload({
+        key: file.key,
+        url,
+        name: file.name,
+        app: "web",
+        route: "equipmentDocument",
+        userId: metadata.userId,
+      });
       return { url, key: file.key, name: file.name };
     }),
 } satisfies FileRouter;

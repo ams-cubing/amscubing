@@ -808,13 +808,18 @@ export type BudgetSummaryEmailLine = {
   actualCents: number | null;
 };
 
+/** Which budget version the table reflects: presupuesto, primer avance or informe final. */
+export type BudgetSummaryStage = "plan" | "mid" | "final";
+
+export const BUDGET_SUMMARY_STAGE_LABELS: Record<BudgetSummaryStage, string> = {
+  plan: "Costos previos a la competencia (presupuesto)",
+  mid: "Costos durante la competencia (primer avance)",
+  final: "Costos después de la competencia (informe final)",
+};
+
 export type BudgetSummaryEmailInput = {
   lines: BudgetSummaryEmailLine[];
-  summary: {
-    actualIncomeCents: number;
-    actualExpenseCents: number;
-    actualNetCents: number;
-  };
+  stage: BudgetSummaryStage;
   /** MXN per 1 USD reference rate used for the USD column. */
   mxnPerUsd: number;
 };
@@ -844,13 +849,15 @@ export function competitionBudgetSummaryTableHtml(
     return { mxnLabel, usdLabel };
   };
 
+  let incomeCents = 0;
+  let expenseCents = 0;
   const rowHtml = input.lines
     .map((line) => {
       const useExpected = line.actualCents == null;
-      const { mxnLabel, usdLabel } = formatPair(
-        useExpected ? line.expectedCents : (line.actualCents as number),
-        useExpected,
-      );
+      const amountCents = line.actualCents ?? line.expectedCents;
+      if (line.kind === "income") incomeCents += amountCents;
+      else expenseCents += amountCents;
+      const { mxnLabel, usdLabel } = formatPair(amountCents, useExpected);
       return `<tr>
         <td style="${cell}">${escapeHtml(line.kind === "expense" ? "Gasto" : "Ingreso")}</td>
         <td style="${cell}">${escapeHtml(budgetSummaryPublicLabel(line.label))}</td>
@@ -860,12 +867,14 @@ export function competitionBudgetSummaryTableHtml(
     })
     .join("");
 
-  const income = formatPair(input.summary.actualIncomeCents);
-  const expense = formatPair(input.summary.actualExpenseCents);
-  const net = formatPair(input.summary.actualNetCents);
+  const income = formatPair(incomeCents);
+  const expense = formatPair(expenseCents);
+  const net = formatPair(incomeCents - expenseCents);
   const rateLabel = `${mxnPerUsd.toFixed(2)} MXN/USD`;
+  const stageLabel = BUDGET_SUMMARY_STAGE_LABELS[input.stage];
 
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 8px;border-collapse:collapse;background-color:${soft};border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
+  return `<p style="margin:12px 0 0;font-family:${fontStack};font-size:13px;font-weight:700;line-height:1.45;color:${navy};">${escapeHtml(stageLabel)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 8px;border-collapse:collapse;background-color:${soft};border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
   <thead>
     <tr>
       <th align="left" style="padding:10px;background-color:${navy};color:#ffffff;font-family:${fontStack};font-size:12px;font-weight:700;">Tipo</th>

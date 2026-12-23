@@ -12,12 +12,12 @@ import Loading from "./loading";
 
 async function PageContent() {
   await connection();
-  const [, { summary }] = await Promise.all([
+  const [, { summary, documents }] = await Promise.all([
     requireDelegate(),
     getInventoryOverview(),
   ]);
 
-  return <SummaryTable rows={summary} />;
+  return <SummaryTable rows={summary} documents={documents} />;
 }
 
 export default function Page() {

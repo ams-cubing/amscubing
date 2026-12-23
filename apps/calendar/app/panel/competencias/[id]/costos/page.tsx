@@ -19,6 +19,7 @@ import {
   BUDGET_RECEIPT_STATUS_LABELS,
   BUDGET_STATUS_LABELS,
   BUDGET_STATUS_TONES,
+  budgetSummaryStage,
   formatMxnCents,
   formatUsdCents,
 } from "@workspace/db/budget-labels";
@@ -104,11 +105,7 @@ export default async function CompetitionBudgetPage({
             expectedCents: line.expectedCents,
             actualCents: line.actualCents,
           })),
-          summary: {
-            actualIncomeCents: sheet.summary.actualIncomeCents,
-            actualExpenseCents: sheet.summary.actualExpenseCents,
-            actualNetCents: sheet.summary.actualNetCents,
-          },
+          stage: budgetSummaryStage(sheet.budget.status),
           mxnPerUsd: sheet.wcaDuesEstimate.mxnPerUsd,
         })
       : null;

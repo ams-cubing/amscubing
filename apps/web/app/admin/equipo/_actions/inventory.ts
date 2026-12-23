@@ -1,16 +1,26 @@
 "use server";
 
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { db } from "@workspace/db";
 import {
+  addEquipmentTypeDocument,
   adjustStock,
   createEquipmentType,
+  removeEquipmentTypeDocument,
+  renameEquipmentType,
   setEquipmentTypeObsolete,
   setStockNotes,
   transferItems,
   transferStock,
   updateItem,
 } from "@workspace/db/equipment";
-import { runAction, type ActionResult } from "@workspace/server/action";
+import { uploadedFiles } from "@workspace/db/schema";
+import {
+  ActionError,
+  runAction,
+  type ActionResult,
+} from "@workspace/server/action";
 import { log } from "@workspace/server/log";
 
 import {
@@ -238,5 +248,106 @@ export async function setTypeObsoleteAction(
         ? `${type.name} marcado como obsoleto`
         : `${type.name} se puede volver a solicitar`,
     };
+  });
+}
+
+export async function renameTypeAction(
+  _state: ActionResult | null,
+  data: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireEquipmentActor();
+    const typeId = formId(data, "typeId");
+    const type = await inEquipmentTx((tx) =>
+      renameEquipmentType(tx, {
+        actorId: actor.id,
+        typeId,
+        name: formText(data, "name", 120),
+      }),
+    );
+    log.info("web.equipment.type_renamed", { typeId, actorId: actor.id });
+    return { ok: true, message: `Tipo renombrado a ${type.name}` };
+  });
+}
+
+export async function addTypeDocumentLinkAction(
+  _state: ActionResult | null,
+  data: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireEquipmentActor();
+    const typeId = formId(data, "typeId");
+    const document = await inEquipmentTx((tx) =>
+      addEquipmentTypeDocument(tx, {
+        actorId: actor.id,
+        typeId,
+        name: formText(data, "name", 160),
+        url: formText(data, "url", 2000),
+      }),
+    );
+    log.info("web.equipment.type_document_added", {
+      typeId,
+      documentId: document.id,
+      actorId: actor.id,
+    });
+    return { ok: true, message: `Documento ${document.name} agregado` };
+  });
+}
+
+/** Attaches a PDF already uploaded through the `equipmentDocument` route by this delegate. */
+export async function addUploadedTypeDocumentAction(
+  _state: ActionResult | null,
+  data: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireEquipmentActor();
+    const typeId = formId(data, "typeId");
+    const key = formText(data, "uploadKey", 200);
+    const [upload] = await db
+      .select({ url: uploadedFiles.url })
+      .from(uploadedFiles)
+      .where(
+        and(
+          eq(uploadedFiles.key, key),
+          eq(uploadedFiles.route, "equipmentDocument"),
+          eq(uploadedFiles.uploaderUserId, actor.id),
+        ),
+      );
+    if (!upload) throw new ActionError("No se encontró el archivo subido");
+    const document = await inEquipmentTx((tx) =>
+      addEquipmentTypeDocument(tx, {
+        actorId: actor.id,
+        typeId,
+        name: formText(data, "name", 160),
+        url: upload.url,
+        uploadKey: key,
+      }),
+    );
+    log.info("web.equipment.type_document_uploaded", {
+      typeId,
+      documentId: document.id,
+      key,
+      actorId: actor.id,
+    });
+    return { ok: true, message: `Documento ${document.name} agregado` };
+  });
+}
+
+export async function removeTypeDocumentAction(
+  _state: ActionResult | null,
+  data: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireEquipmentActor();
+    const documentId = formId(data, "documentId");
+    const document = await inEquipmentTx((tx) =>
+      removeEquipmentTypeDocument(tx, { actorId: actor.id, documentId }),
+    );
+    log.info("web.equipment.type_document_removed", {
+      documentId,
+      typeId: document.typeId,
+      actorId: actor.id,
+    });
+    return { ok: true, message: `Documento ${document.name} quitado` };
   });
 }
