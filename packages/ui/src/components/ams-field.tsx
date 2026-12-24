@@ -7,18 +7,27 @@ export function AmsField({
   label,
   children,
   className,
+  as = "label",
 }: {
   label: ReactNode;
   children: ReactNode;
   className?: string;
+  as?: "label" | "div";
 }) {
+  const classes = cn(
+    "mb-4 block text-sm leading-normal font-semibold select-auto",
+    className,
+  );
+  if (as === "div") {
+    return (
+      <div className={classes}>
+        <span className="mb-2 block">{label}</span>
+        {children}
+      </div>
+    );
+  }
   return (
-    <Label
-      className={cn(
-        "mb-4 block text-sm leading-normal font-semibold select-auto",
-        className,
-      )}
-    >
+    <Label className={classes}>
       <span className="mb-2 block">{label}</span>
       {children}
     </Label>
