@@ -41,7 +41,7 @@ export function CourseEditor({
           />{" "}
         </AmsField>
       </div>
-      <AmsField label="Descripción">
+      <AmsField as="div" label="Descripción">
         <RichTextEditor
           name="description"
           label="Descripción del curso"
