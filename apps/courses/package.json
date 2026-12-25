@@ -17,6 +17,8 @@
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
     "@sentry/nextjs": "^11.28.0",
+    "@uploadthing/react": "^7.3.3",
+    "@uploadthing/shared": "^7.1.10",
     "@vercel/analytics": "^1.6.1",
     "@workspace/auth": "workspace:*",
     "@workspace/db": "workspace:*",
@@ -32,6 +34,7 @@
     "react-dom": "catalog:",
     "sanitize-html": "^2.17.0",
     "sonner": "^2.0.7",
+    "uploadthing": "^7.7.4",
     "zod": "catalog:"
   },
   "devDependencies": {

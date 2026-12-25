@@ -1,0 +1,1 @@
+ALTER TYPE "public"."uploaded_file_app" ADD VALUE 'courses' BEFORE 'web';

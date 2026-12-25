@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical, ImagePlus, RefreshCw, Trash2 } from "lucide-react";
 import type { CourseQuestion } from "@workspace/db/schema";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -19,13 +19,45 @@ import {
   SortableItem,
   SortableItemHandle,
 } from "@workspace/ui/components/sortable";
+import { useImageUpload } from "@/lib/use-image-upload";
+import { ImagePickerButton } from "./image-picker";
 import { smallClass, textLinkClass } from "./ui";
+
+type QuestionImage = NonNullable<CourseQuestion["images"]>[number];
 
 export function QuizEditor({ initial = [] }: { initial?: CourseQuestion[] }) {
   const [questions, setQuestions] = useState(initial);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const { upload } = useImageUpload();
   function update(index: number, changes: Partial<CourseQuestion>) {
     setQuestions((current) =>
       current.map((q, i) => (i === index ? { ...q, ...changes } : q)),
+    );
+  }
+  function updateImages(
+    id: string,
+    change: (images: QuestionImage[]) => QuestionImage[],
+  ) {
+    setQuestions((current) =>
+      current.map((q) => {
+        if (q.id !== id) return q;
+        const { images, ...rest } = q;
+        const next = change(images ?? []);
+        return next.length ? { ...rest, images: next } : rest;
+      }),
+    );
+  }
+  async function pickImage(id: string, file: File, replaceIndex?: number) {
+    setUploadingId(id);
+    const src = await upload(file);
+    setUploadingId(null);
+    if (!src) return;
+    updateImages(id, (images) =>
+      replaceIndex === undefined
+        ? [...images, { src, alt: "" }]
+        : images.map((image, k) =>
+            k === replaceIndex ? { ...image, src } : image,
+          ),
     );
   }
   return (
@@ -96,6 +128,75 @@ export function QuizEditor({ initial = [] }: { initial?: CourseQuestion[] }) {
                     </SelectContent>
                   </Select>{" "}
                 </AmsField>
+              </div>
+              <div className="mb-5">
+                {q.images?.map((image, k) => (
+                  <div
+                    key={`${image.src}-${k}`}
+                    className="mb-3 flex flex-col gap-4 rounded-xl border border-ams-navy/10 bg-white p-3 sm:flex-row sm:items-start"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- uploaded or legacy question image */}
+                    <img
+                      src={image.src}
+                      alt={image.alt || `Imagen de la pregunta ${i + 1}`}
+                      className="max-h-56 w-auto max-w-full self-center rounded-lg object-contain sm:max-w-64"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <AmsField label="Descripción de la imagen (opcional)">
+                        <Input
+                          value={image.alt}
+                          maxLength={500}
+                          placeholder="Ej. Competidor con una pieza fuera de lugar"
+                          onChange={(e) =>
+                            updateImages(q.id, (images) =>
+                              images.map((img, n) =>
+                                n === k ? { ...img, alt: e.target.value } : img,
+                              ),
+                            )
+                          }
+                        />
+                      </AmsField>
+                      <div className="flex flex-wrap gap-2">
+                        <ImagePickerButton
+                          variant="outline"
+                          size="sm"
+                          disabled={uploadingId === q.id}
+                          onPick={(file) => pickImage(q.id, file, k)}
+                        >
+                          <RefreshCw />
+                          Reemplazar
+                        </ImagePickerButton>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-ams-red"
+                          onClick={() =>
+                            updateImages(q.id, (images) =>
+                              images.filter((_, n) => n !== k),
+                            )
+                          }
+                        >
+                          <Trash2 />
+                          Quitar imagen
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <ImagePickerButton
+                  variant="outline"
+                  size="sm"
+                  disabled={uploadingId === q.id}
+                  onPick={(file) => pickImage(q.id, file)}
+                >
+                  <ImagePlus />
+                  {uploadingId === q.id
+                    ? "Subiendo imagen…"
+                    : q.images?.length
+                      ? "Agregar otra imagen"
+                      : "Agregar imagen"}
+                </ImagePickerButton>
               </div>
               {q.type === "text" ? (
                 <AmsField label="Respuesta correcta">
