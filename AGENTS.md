@@ -25,7 +25,7 @@ La home sigue la estructura visual del rediseño: hero, próximos torneos, ranki
   - `apps/web` (3000): sitio público Next.js y host canónico de auth.
   - `apps/calendar` (3001): calendario y panel de competencias.
   - `apps/boards` (3002): tableros de organización.
-  - `apps/courses` (3003): cursos, lecciones, evaluaciones e inscripción; importador Sensei (`import:sensei`).
+  - `apps/courses` (3003): cursos, lecciones, evaluaciones e inscripción; importador Sensei (`import:sensei`). Imágenes del editor de lecciones y de las preguntas (`CourseQuestion.images`) en UploadThing (`apps/courses/lib/uploadthing.ts`, ruta `courseImage`, requiere `UPLOADTHING_TOKEN`).
   - `apps/blog` (3004): entradas, editor visual, comentarios moderados; importador WordPress (`import:wordpress`). Imágenes del editor en UploadThing (`apps/blog/lib/uploadthing.ts`, requiere `UPLOADTHING_TOKEN`).
 - Paquetes:
   - `@workspace/db`: Drizzle, schema y datos compartidos.

@@ -446,6 +446,12 @@ importers:
       '@sentry/nextjs':
         specifier: ^11.28.0
         version: 11.28.0(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(vite@7.3.6(@types/node@20.19.33)(jiti@2.6.1)(lightningcss@1.30.2)(tsx@4.21.0))
+      '@uploadthing/react':
+        specifier: ^7.3.3
+        version: 7.3.3(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(uploadthing@7.7.4(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(tailwindcss@4.1.18))
+      '@uploadthing/shared':
+        specifier: ^7.1.10
+        version: 7.1.10
       '@vercel/analytics':
         specifier: ^1.6.1
         version: 1.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
@@ -491,6 +497,9 @@ importers:
       sonner:
         specifier: ^2.0.7
         version: 2.0.7(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      uploadthing:
+        specifier: ^7.7.4
+        version: 7.7.4(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(tailwindcss@4.1.18)
       zod:
         specifier: 'catalog:'
         version: 4.3.6
