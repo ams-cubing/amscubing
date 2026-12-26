@@ -126,6 +126,11 @@ export function normalizeStaffMemberInput(
   if (email && (email.length > 254 || !EMAIL_RE.test(email))) {
     throw new CompetitionStaffError("Correo inválido");
   }
+  if (!wcaId && !email) {
+    throw new CompetitionStaffError(
+      "Sin WCA ID hace falta el nombre y el correo",
+    );
+  }
 
   if (input.activities.some((activity) => !isStaffActivity(activity))) {
     throw new CompetitionStaffError("Actividad de staff inválida");

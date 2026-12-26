@@ -187,15 +187,36 @@ describe("normalizeStaffMemberInput", () => {
     });
   });
 
-  it("treats blank identifiers as missing", () => {
+  it("treats blank identifiers as missing when the other identifier is present", () => {
     expect(
+      normalizeStaffMemberInput({
+        name: "Ana",
+        wcaId: "  ",
+        email: "ana@example.com",
+        activities: [],
+      }),
+    ).toMatchObject({ wcaId: null, email: "ana@example.com" });
+    expect(
+      normalizeStaffMemberInput({
+        name: "Ana",
+        wcaId: "2016TORO03",
+        email: "",
+        activities: [],
+      }),
+    ).toMatchObject({ wcaId: "2016TORO03", email: null });
+  });
+
+  it("requires email when there is no WCA ID", () => {
+    expect(() =>
       normalizeStaffMemberInput({
         name: "Ana",
         wcaId: "  ",
         email: "",
         activities: [],
       }),
-    ).toMatchObject({ wcaId: null, email: null });
+    ).toThrow(
+      new CompetitionStaffError("Sin WCA ID hace falta el nombre y el correo"),
+    );
   });
 
   it.each([
@@ -205,7 +226,12 @@ describe("normalizeStaffMemberInput", () => {
     [{ activities: ["dj"] }, "Actividad de staff inválida"],
   ])("rejects invalid input %#", (override, message) => {
     expect(() =>
-      normalizeStaffMemberInput({ name: "Ana", activities: [], ...override }),
+      normalizeStaffMemberInput({
+        name: "Ana",
+        email: "ana@example.com",
+        activities: [],
+        ...override,
+      }),
     ).toThrow(new CompetitionStaffError(message));
   });
 });
