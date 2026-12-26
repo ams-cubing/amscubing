@@ -17,7 +17,7 @@ import {
 } from "@workspace/db/competition-staff";
 import { recommendedStaffMinimum } from "@workspace/db/competition-format-rules";
 import { consumeRateLimit } from "@workspace/db/rate-limit";
-import { boards, competitions, notifications } from "@workspace/db/schema";
+import { boards, competitions, notifications, user } from "@workspace/db/schema";
 import { STAFF_ACTIVITIES } from "@workspace/db/staff-labels";
 import {
   isDeliverableEmail,
@@ -30,6 +30,10 @@ import { log } from "@workspace/server/log";
 import { canAccessBoard } from "@/lib/boards";
 import { requireSessionOrUnauthorized } from "@/lib/session";
 import { getCoursesUrl } from "@/lib/urls";
+import {
+  fetchWcaPersonName,
+  normalizeStaffWcaId,
+} from "@/lib/wca-person";
 import { autoMoveCardToHecho } from "../_lib/auto-move-card";
 import {
   assertCardOnBoard,
@@ -54,6 +58,10 @@ export type StaffRosterResult =
 
 export type StaffRosterMutationResult =
   | { ok: true; message: string; data: StaffRosterData }
+  | { ok: false; message: string };
+
+export type StaffWcaLookupResult =
+  | { ok: true; wcaId: string; name: string }
   | { ok: false; message: string };
 
 async function staffCardCompetition(boardId: number, cardId: number) {
@@ -144,10 +152,14 @@ const cardSchema = z.object({
 
 const saveSchema = cardSchema.extend({
   memberId: z.number().int().positive().optional(),
-  name: z.string().max(200),
+  name: z.string().max(200).optional(),
   wcaId: z.string().max(20).optional(),
   email: z.string().max(254).optional(),
   activities: z.array(z.enum(STAFF_ACTIVITIES)).max(STAFF_ACTIVITIES.length),
+});
+
+const lookupSchema = cardSchema.extend({
+  wcaId: z.string().max(20),
 });
 
 const removeSchema = cardSchema.extend({
@@ -181,6 +193,67 @@ async function prepareMutation(boardId: number, cardId: number) {
   return { ok: true as const, actor, competitionId };
 }
 
+async function resolveStaffNameFromWcaId(
+  wcaId: string,
+): Promise<StaffWcaLookupResult> {
+  const lookup = await fetchWcaPersonName(wcaId);
+  if (lookup.ok) return lookup;
+  if (lookup.reason === "invalid") {
+    return { ok: false, message: "WCA ID inválido (ej. 2016TORO03)" };
+  }
+  if (lookup.reason === "not_found") {
+    return { ok: false, message: "No se encontró esa persona en la WCA" };
+  }
+
+  const normalized = normalizeStaffWcaId(wcaId);
+  if (!normalized) {
+    return { ok: false, message: "WCA ID inválido (ej. 2016TORO03)" };
+  }
+  const local = await db.query.user.findFirst({
+    where: eq(user.wcaId, normalized),
+    columns: { name: true },
+  });
+  const localName = local?.name?.trim().replace(/\s+/g, " ");
+  if (localName) {
+    return { ok: true, wcaId: normalized, name: localName };
+  }
+  return { ok: false, message: "No se pudo consultar la WCA" };
+}
+
+export async function lookupStaffWcaPerson(
+  raw: z.input<typeof lookupSchema>,
+): Promise<StaffWcaLookupResult> {
+  const parsed = lookupSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "WCA ID inválido (ej. 2016TORO03)" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) return { ok: false, message: betaDenied };
+  const competitionId = await staffCardCompetition(input.boardId, input.cardId);
+  if (!competitionId) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const { allowed } = await consumeRateLimit({
+    key: `boards:staff-wca-lookup:user:${actor.id}`,
+    windowMs: 10 * 60 * 1000,
+    max: 60,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de seguir buscando WCA IDs",
+    };
+  }
+
+  return resolveStaffNameFromWcaId(input.wcaId);
+}
+
 export async function saveStaffMemberFromCard(
   raw: z.input<typeof saveSchema>,
 ): Promise<StaffRosterMutationResult> {
@@ -193,9 +266,17 @@ export async function saveStaffMemberFromCard(
   if (!prepared.ok) return prepared;
   const { actor, competitionId } = prepared;
 
+  const wcaId = input.wcaId?.trim() || "";
+  let name = input.name ?? "";
+  if (wcaId) {
+    const resolved = await resolveStaffNameFromWcaId(wcaId);
+    if (!resolved.ok) return resolved;
+    name = resolved.name;
+  }
+
   const member = {
-    name: input.name,
-    wcaId: input.wcaId,
+    name,
+    wcaId: wcaId || undefined,
     email: input.email,
     activities: input.activities,
   };
@@ -220,6 +301,7 @@ export async function saveStaffMemberFromCard(
     throw error;
   }
 
+  const savedName = name.trim() || "una persona";
   await recordCardActivity(db, {
     cardId: input.cardId,
     actorId: actor.id,
@@ -227,8 +309,8 @@ export async function saveStaffMemberFromCard(
     details: {
       tool: "staff_roster",
       summary: input.memberId
-        ? `actualizó a ${input.name.trim()} en la lista de staff`
-        : `agregó a ${input.name.trim()} a la lista de staff`,
+        ? `actualizó a ${savedName} en la lista de staff`
+        : `agregó a ${savedName} a la lista de staff`,
     },
   });
 

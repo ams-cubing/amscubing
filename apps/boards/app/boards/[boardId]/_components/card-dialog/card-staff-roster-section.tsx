@@ -29,6 +29,7 @@ import { Label } from "@workspace/ui/components/label";
 
 import {
   loadStaffRosterCard,
+  lookupStaffWcaPerson,
   notifyIncompleteStaffFromCard,
   removeStaffMemberFromCard,
   saveStaffMemberFromCard,
@@ -38,15 +39,35 @@ import {
 import type { StaffCardMode } from "../../_lib/staff-cards";
 import type { BoardDetail } from "../../_lib/types";
 
+const STAFF_WCA_ID_RE = /^\d{4}[A-Z]{4}\d{2}$/;
+
 type Draft = {
   memberId?: number;
+  entry: "wca" | "manual";
   name: string;
   wcaId: string;
   email: string;
   activities: StaffActivity[];
 };
 
-const EMPTY_DRAFT: Draft = { name: "", wcaId: "", email: "", activities: [] };
+const EMPTY_DRAFT: Draft = {
+  entry: "wca",
+  name: "",
+  wcaId: "",
+  email: "",
+  activities: [],
+};
+
+function draftFromMember(member: CompetitionStaffEntry): Draft {
+  return {
+    memberId: member.id,
+    entry: member.wcaId ? "wca" : "manual",
+    name: member.name,
+    wcaId: member.wcaId ?? "",
+    email: member.email ?? "",
+    activities: member.activities,
+  };
+}
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", {
   dateStyle: "medium",
@@ -66,7 +87,7 @@ function courseHint(member: CompetitionStaffEntry) {
     case "no_account":
       return member.wcaId || member.email
         ? "Pídele que inicie sesión en cursos con su cuenta WCA."
-        : "Agrega su WCA ID o correo para ver su avance.";
+        : "Agrega su WCA ID, o su nombre y correo, para ver su avance.";
     default:
       return null;
   }
@@ -137,6 +158,12 @@ export function CardStaffRosterSection({
 }) {
   const [data, setData] = React.useState<StaffRosterData | null>();
   const [draft, setDraft] = React.useState<Draft | null>(null);
+  const [lookup, setLookup] = React.useState<
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "ok"; name: string }
+    | { status: "error"; message: string }
+  >({ status: "idle" });
   const [filter, setFilter] = React.useState<TrainingFilter>("all");
   const [confirmNotify, setConfirmNotify] = React.useState(false);
   const router = useRouter();
@@ -164,6 +191,48 @@ export function CardStaffRosterSection({
       cancelled = true;
     };
   }, [board.competition, board.id, cardId]);
+
+  const draftEntry = draft?.entry;
+  const draftWcaId = draft?.wcaId ?? "";
+
+  React.useEffect(() => {
+    if (draftEntry !== "wca") {
+      setLookup({ status: "idle" });
+      return;
+    }
+    const wcaId = draftWcaId.trim().toUpperCase();
+    if (!STAFF_WCA_ID_RE.test(wcaId)) {
+      setLookup({ status: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setLookup({ status: "loading" });
+    lookupStaffWcaPerson({ boardId: board.id, cardId, wcaId })
+      .then((result) => {
+        if (cancelled) return;
+        if (result.ok) {
+          setLookup({ status: "ok", name: result.name });
+          setDraft((current) =>
+            current && current.entry === "wca"
+              ? { ...current, name: result.name, wcaId: result.wcaId }
+              : current,
+          );
+        } else {
+          setLookup({ status: "error", message: result.message });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLookup({
+            status: "error",
+            message: "No se pudo consultar la WCA",
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [board.id, cardId, draftEntry, draftWcaId]);
 
   const heading = <h3 className="text-sm font-semibold">Staff</h3>;
 
@@ -292,9 +361,33 @@ export function CardStaffRosterSection({
 
   const save = () => {
     if (!draft) return;
-    if (!draft.name.trim()) {
-      toast.error("Escribe el nombre");
-      return;
+    if (draft.entry === "wca") {
+      const wcaId = draft.wcaId.trim().toUpperCase();
+      if (!STAFF_WCA_ID_RE.test(wcaId)) {
+        toast.error("Escribe un WCA ID válido (ej. 2016TORO03)");
+        return;
+      }
+      if (lookup.status === "loading") {
+        toast.error("Espera a que se cargue el nombre");
+        return;
+      }
+      if (lookup.status !== "ok") {
+        toast.error(
+          lookup.status === "error"
+            ? lookup.message
+            : "Escribe un WCA ID válido (ej. 2016TORO03)",
+        );
+        return;
+      }
+    } else {
+      if (!draft.name.trim()) {
+        toast.error("Escribe el nombre");
+        return;
+      }
+      if (!draft.email.trim()) {
+        toast.error("Escribe el correo");
+        return;
+      }
     }
     runMutation(
       () =>
@@ -302,8 +395,13 @@ export function CardStaffRosterSection({
           boardId: board.id,
           cardId,
           memberId: draft.memberId,
-          name: draft.name,
-          wcaId: draft.wcaId,
+          name:
+            draft.entry === "manual"
+              ? draft.name
+              : lookup.status === "ok"
+                ? lookup.name
+                : draft.name,
+          wcaId: draft.entry === "wca" ? draft.wcaId : "",
           email: draft.email,
           activities: draft.activities,
         }),
@@ -337,41 +435,98 @@ export function CardStaffRosterSection({
 
   const form = draft ? (
     <div className="space-y-3 rounded-md border p-3">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <Label htmlFor={`staff-name-${cardId}`}>Nombre</Label>
-          <Input
-            id={`staff-name-${cardId}`}
-            value={draft.name}
-            maxLength={120}
-            disabled={pending}
-            autoFocus
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
+      {draft.entry === "wca" ? (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor={`staff-wca-${cardId}`}>WCA ID</Label>
+            <Input
+              id={`staff-wca-${cardId}`}
+              value={draft.wcaId}
+              maxLength={10}
+              placeholder="2016TORO03"
+              disabled={pending}
+              autoFocus
+              autoCapitalize="characters"
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  wcaId: e.target.value.toUpperCase(),
+                  name: "",
+                })
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`staff-name-${cardId}`}>Nombre</Label>
+            <Input
+              id={`staff-name-${cardId}`}
+              value={
+                lookup.status === "ok"
+                  ? lookup.name
+                  : lookup.status === "loading"
+                    ? "Buscando…"
+                    : ""
+              }
+              readOnly
+              disabled={pending}
+            />
+            {lookup.status === "error" ? (
+              <p className="text-destructive text-xs">{lookup.message}</p>
+            ) : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`staff-email-${cardId}`}>Correo (opcional)</Label>
+            <Input
+              id={`staff-email-${cardId}`}
+              type="email"
+              value={draft.email}
+              maxLength={254}
+              disabled={pending}
+              onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+            />
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`staff-wca-${cardId}`}>WCA ID (opcional)</Label>
-          <Input
-            id={`staff-wca-${cardId}`}
-            value={draft.wcaId}
-            maxLength={10}
-            placeholder="2016TORO03"
-            disabled={pending}
-            onChange={(e) => setDraft({ ...draft, wcaId: e.target.value })}
-          />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor={`staff-name-${cardId}`}>Nombre</Label>
+            <Input
+              id={`staff-name-${cardId}`}
+              value={draft.name}
+              maxLength={120}
+              disabled={pending}
+              autoFocus
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`staff-email-${cardId}`}>Correo</Label>
+            <Input
+              id={`staff-email-${cardId}`}
+              type="email"
+              value={draft.email}
+              maxLength={254}
+              disabled={pending}
+              onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+            />
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`staff-email-${cardId}`}>Correo (opcional)</Label>
-          <Input
-            id={`staff-email-${cardId}`}
-            type="email"
-            value={draft.email}
-            maxLength={254}
-            disabled={pending}
-            onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-          />
-        </div>
-      </div>
+      )}
+      <button
+        type="button"
+        className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
+        disabled={pending}
+        onClick={() =>
+          setDraft({
+            ...draft,
+            entry: draft.entry === "wca" ? "manual" : "wca",
+            wcaId: draft.entry === "wca" ? "" : draft.wcaId,
+            name: draft.entry === "wca" ? "" : draft.name,
+          })
+        }
+      >
+        {draft.entry === "wca" ? "No tiene WCA ID" : "Tiene WCA ID"}
+      </button>
       <fieldset className="space-y-2">
         <legend className="text-muted-foreground text-xs font-semibold uppercase">
           Actividades
@@ -404,7 +559,9 @@ export function CardStaffRosterSection({
         </div>
       </fieldset>
       <p className="text-muted-foreground text-xs">
-        Con el WCA ID o el correo vemos si ya completó el curso de staff.
+        {draft.entry === "wca"
+          ? "Con el WCA ID obtenemos el nombre y vemos si ya completó el curso de staff. El correo es opcional para recordatorios."
+          : "Sin WCA ID hace falta el nombre y el correo para identificar a la persona y ver su avance en el curso."}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" disabled={pending} onClick={save}>
@@ -648,15 +805,7 @@ export function CardStaffRosterSection({
                         className="size-8"
                         aria-label={`Editar a ${member.name}`}
                         disabled={pending}
-                        onClick={() =>
-                          setDraft({
-                            memberId: member.id,
-                            name: member.name,
-                            wcaId: member.wcaId ?? "",
-                            email: member.email ?? "",
-                            activities: member.activities,
-                          })
-                        }
+                        onClick={() => setDraft(draftFromMember(member))}
                       >
                         <Pencil />
                       </Button>
