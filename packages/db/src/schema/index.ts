@@ -17,3 +17,5 @@ export * from "./beta-features";
 export * from "./forms";
 export * from "./capital";
 export * from "./email-failures";
+export * from "./competition-email-sends";
+export * from "./competition-email-send-requests";

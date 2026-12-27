@@ -55,11 +55,13 @@ function NavLink({
 }
 
 type CalendarAppNavProps = {
+  isSignedIn?: boolean;
   isDelegate?: boolean;
   delegateBadgeCount?: number;
 };
 
 function CalendarAppNavShell({
+  isSignedIn = false,
   isDelegate = false,
   delegateBadgeCount = 0,
   pathname,
@@ -98,6 +100,16 @@ function CalendarAppNavShell({
                   }
                 />
               ))}
+              {isSignedIn ? (
+                <NavLink
+                  href="/mis-competencias"
+                  label="Mis competencias"
+                  active={
+                    pathname != null &&
+                    isActivePath(activePath, "/mis-competencias")
+                  }
+                />
+              ) : null}
               {isDelegate ? (
                 <NavLink
                   href="/panel"

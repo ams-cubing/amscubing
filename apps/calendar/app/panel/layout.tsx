@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { unauthorized } from "next/navigation";
+import { forbidden, unauthorized } from "next/navigation";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 
 import { getDelegatePanelBadges } from "@/lib/delegate-panel-badges";
@@ -16,8 +16,11 @@ async function PanelGuard({ children }: { children: React.ReactNode }) {
     query: { disableCookieCache: true },
   });
 
-  if (!session?.user || session.user.role !== "delegate") {
+  if (!session?.user) {
     unauthorized();
+  }
+  if (session.user.role !== "delegate") {
+    forbidden();
   }
 
   const badges = session.user.wcaId

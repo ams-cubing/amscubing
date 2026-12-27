@@ -204,6 +204,13 @@ export const competitionOrganizers = pgTable("competition_organizer", {
   isPrimary: boolean("is_primary").default(false).notNull(),
   /** Free-text role each organizer will cover for this competition. */
   roleDescription: text("role_description"),
+  /**
+   * When true, this organizer can send competition emails without delegate
+   * approval. Default false: their send stays pending until a delegate approves.
+   */
+  emailSendWithoutApproval: boolean("email_send_without_approval")
+    .default(false)
+    .notNull(),
 });
 
 /** Volunteers organizers plan for a competition; not necessarily AMS users. */

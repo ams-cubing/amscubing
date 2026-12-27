@@ -4,6 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { CompetitionEmailHistory } from "@workspace/ui/components/competition-email-history";
+import { CompetitionEmailSendRequestPanel } from "@workspace/ui/components/competition-email-send-request";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -19,10 +21,13 @@ import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
+  approveInformativeEmailSendRequest,
   loadInformativeEmailCard,
+  loadInformativeEmailSendDetail,
   markInformativeEmailSentManually,
   previewInformativeEmail,
   previewInformativeEmailRecipients,
+  rejectInformativeEmailSendRequest,
   saveInformativeEmailDraft,
   sendInformativeEmail,
   type InformativeEmailDraftData,
@@ -150,7 +155,7 @@ export function CardInformativeEmailSection({
   // Vista previa completa: el HTML exacto que recibirán los competidores.
   const hasData = data != null;
   React.useEffect(() => {
-    if (!hasData || !showPreview) return;
+    if (!hasData || !showPreview || !data?.canEdit) return;
     if (!subject.trim() || !body.trim()) return;
     const generation = ++previewGenerationRef.current;
     setEmailPreviewLoading(true);
@@ -170,7 +175,16 @@ export function CardInformativeEmailSection({
       });
     }, 1000);
     return () => window.clearTimeout(handle);
-  }, [board.id, cardId, hasData, showPreview, subject, body, draftPayload]);
+  }, [
+    board.id,
+    cardId,
+    data?.canEdit,
+    hasData,
+    showPreview,
+    subject,
+    body,
+    draftPayload,
+  ]);
 
   if (!competition) {
     return (
@@ -201,8 +215,10 @@ export function CardInformativeEmailSection({
     );
   }
 
-  const editable = data.canEdit && !readOnly;
-  const canSend = data.canSend && !readOnly;
+  const pending = data.pendingRequest;
+  const editable = data.canEdit && !readOnly && !pending;
+  const canSend = (data.canSend || data.canRequestSend) && !readOnly && !pending;
+  const sendLabel = data.canRequestSend ? "Solicitar envío" : "Enviar";
   const alreadySent = Boolean(data.sentAt);
   const checkInHref = `/boards/${board.id}/registro/check-in`;
   const hasWcaAuto =
@@ -240,17 +256,26 @@ export function CardInformativeEmailSection({
         return;
       }
       setConfirmOpen(false);
-      setRecipientCount(result.recipientCount);
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              sentAt: new Date().toISOString(),
-              sentRecipientCount: result.recipientCount,
-            }
-          : prev,
-      );
+      if (!result.requested) {
+        setRecipientCount(result.recipientCount);
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                sentAt: new Date().toISOString(),
+                sentRecipientCount: result.recipientCount,
+              }
+            : prev,
+        );
+      }
       toast.success(result.message);
+      void loadInformativeEmailCard({ boardId: board.id, cardId }).then(
+        (reload) => {
+          if (reload.ok) {
+            setData(reload.data);
+          }
+        },
+      );
       router.refresh();
     });
   };
@@ -269,16 +294,67 @@ export function CardInformativeEmailSection({
 
       {!data.canEdit ? (
         <p className="text-muted-foreground text-sm">
-          Solo delegados u organizadores de la competencia pueden editar y
-          descargar el registro de este correo.
+          Solo delegados u organizadores de la competencia pueden ver y editar
+          este correo.
         </p>
-      ) : !data.canSend ? (
+      ) : data.canRequestSend ? (
         <p className="text-muted-foreground text-sm">
-          Prepara el borrador y revisa la vista previa. Solo un delegado puede
-          aprobar y enviar este correo.
+          Prepara el borrador y solicita el envío. Un delegado de la
+          competencia debe aprobarlo, salvo que te hayan autorizado a enviar
+          sin aprobación.
         </p>
       ) : null}
 
+      {pending ? (
+        <CompetitionEmailSendRequestPanel
+          pending={pending}
+          canReview={data.canReview && !readOnly}
+          busy={sendPending}
+          onApprove={() => {
+            startSend(async () => {
+              const result = await approveInformativeEmailSendRequest({
+                boardId: board.id,
+                cardId,
+                requestId: pending.id,
+              });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              toast.success(result.message);
+              const reload = await loadInformativeEmailCard({
+                boardId: board.id,
+                cardId,
+              });
+              if (reload.ok) setData(reload.data);
+              router.refresh();
+            });
+          }}
+          onReject={() => {
+            startSend(async () => {
+              const result = await rejectInformativeEmailSendRequest({
+                boardId: board.id,
+                cardId,
+                requestId: pending.id,
+              });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              toast.success(result.message);
+              const reload = await loadInformativeEmailCard({
+                boardId: board.id,
+                cardId,
+              });
+              if (reload.ok) setData(reload.data);
+              router.refresh();
+            });
+          }}
+        />
+      ) : null}
+
+      {!data.canEdit ? null : (
+        <>
       {alreadySent ? (
         <p className="text-sm text-emerald-800">
           Enviado
@@ -294,6 +370,19 @@ export function CardInformativeEmailSection({
             : ""}
           .
         </p>
+      ) : null}
+
+      {data.canEdit ? (
+        <CompetitionEmailHistory
+          sends={data.history}
+          loadDetail={(sendId) =>
+            loadInformativeEmailSendDetail({
+              boardId: board.id,
+              cardId,
+              sendId,
+            })
+          }
+        />
       ) : null}
 
       {data.canEdit ? (
@@ -562,7 +651,7 @@ export function CardInformativeEmailSection({
                 setConfirmOpen(true);
               }}
             >
-              {sendPending ? "Enviando…" : "Aprobar y enviar"}
+              {sendPending ? "Enviando…" : sendLabel}
             </Button>
           ) : null}
         </div>
@@ -603,16 +692,15 @@ export function CardInformativeEmailSection({
               confirmResend,
             });
             if (result.ok) {
-              setRecipientCount(result.recipientCount);
-              setData((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      sentAt: new Date().toISOString(),
-                      sentRecipientCount: result.recipientCount,
-                    }
-                  : prev,
-              );
+              if (!result.requested) {
+                setRecipientCount(result.recipientCount);
+              }
+              void loadInformativeEmailCard({
+                boardId: board.id,
+                cardId,
+              }).then((reload) => {
+                if (reload.ok) setData(reload.data);
+              });
               router.refresh();
             }
             return result;
@@ -626,12 +714,14 @@ export function CardInformativeEmailSection({
             <DialogTitle>
               {alreadySent
                 ? "Reenviar correo informativo"
-                : "Aprobar y enviar correo informativo"}
+                : `${sendLabel} del correo informativo`}
             </DialogTitle>
             <DialogDescription>
               {alreadySent
-                ? `Este correo ya se envió antes. ¿Reenviar ahora a ${recipientCount ?? "?"} competidores?`
-                : `Al aprobar, se enviará a ${recipientCount ?? "?"} competidores (un correo por persona) y la tarjeta quedará terminada.`}
+                ? `Este correo ya se envió antes. ¿${data.canRequestSend ? "Solicitar el reenvío" : "Reenviar ahora"} a ${recipientCount ?? "?"} competidores?`
+                : data.canRequestSend
+                  ? `Se pedirá a un delegado que apruebe el envío a ${recipientCount ?? "?"} competidores (un correo por persona).`
+                  : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona) y la tarjeta quedará terminada.`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1 text-sm">
@@ -666,11 +756,13 @@ export function CardInformativeEmailSection({
                 ? "Enviando…"
                 : alreadySent
                   ? "Reenviar"
-                  : "Aprobar y enviar"}
+                  : sendLabel}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </section>
   );
 }

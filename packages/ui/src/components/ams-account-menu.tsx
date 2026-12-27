@@ -226,6 +226,12 @@ export function AmsAccountMenu({
             <AppUnreadBadge count={unreadByApp?.calendar} />
           </a>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={joinUrl(urls.calendarUrl, "/mis-competencias")}>
+            <CalendarDays />
+            Mis competencias
+          </a>
+        </DropdownMenuItem>
         {showBoardsLink ? (
           <DropdownMenuItem asChild>
             <a href={urls.boardsUrl}>

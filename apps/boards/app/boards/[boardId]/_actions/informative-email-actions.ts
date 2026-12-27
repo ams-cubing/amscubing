@@ -32,7 +32,7 @@ import {
 import { log } from "@workspace/server/log";
 
 import { canAccessBoard } from "@/lib/boards";
-import { requireDelegate, requireSessionOrUnauthorized } from "@/lib/session";
+import { requireSessionOrUnauthorized } from "@/lib/session";
 import { loadInformativeEmailWcaDefaults } from "@/lib/wca-informative-defaults";
 import { wcaCompetitionIdFromUrl } from "@/lib/wca-authenticated-wcif";
 
@@ -48,12 +48,26 @@ import {
   boardHasToolsBeta,
 } from "../_lib/boards-tools-beta";
 import {
+  loadEmailActorForCompetition,
+  loadPendingEmailRequestClient,
+  pendingRequestBlocksSendMessage,
+  requestCompetitionEmailSend,
+  reviewCompetitionEmailSendRequest,
+  type PendingCompetitionEmailRequestClient,
+} from "../_lib/competition-email-approval";
+import {
   assertCompetitionDelegateOrOrganizer,
   formatCompetitionDateLabel,
+  loadCompetitionEmailSendDetail,
+  loadCompetitionEmailSendHistory,
   loadCompetitionLogoUrl,
   loadRecipientsForCompetition,
+  persistCompetitionEmailBatchSend,
+  persistCompetitionEmailSend,
   placeLabel,
   teamFooterPeopleFromCompetition,
+  type CompetitionEmailSendDetailClient,
+  type CompetitionEmailSendListItemClient,
 } from "../_lib/competitor-email";
 
 const INFORMATIVE_EMAIL_TITLES = new Set([
@@ -394,9 +408,15 @@ export type InformativeEmailDraftData = {
   sentRecipientCount: number | null;
   /** Delegados y organizadores de la competencia editan el borrador. */
   canEdit: boolean;
-  /** Solo un delegado aprueba y envía el correo. */
+  /** Delegado de la competencia, u organizador exento de aprobación. */
   canSend: boolean;
+  /** Organizador que debe pedir aprobación antes del envío. */
+  canRequestSend: boolean;
+  /** Delegado de la competencia: puede aprobar o rechazar. */
+  canReview: boolean;
+  pendingRequest: PendingCompetitionEmailRequestClient | null;
   wcaCompetitionUrl: string | null;
+  history: CompetitionEmailSendListItemClient[];
 };
 
 export async function loadInformativeEmailCard(input: {
@@ -421,12 +441,51 @@ export async function loadInformativeEmailCard(input: {
     };
   }
 
-  const role = await assertCompetitionDelegateOrOrganizer({
+  const actor = await loadEmailActorForCompetition({
     competitionId: competition.id,
     userId,
     wcaId: session.user.wcaId,
   });
+  if (!actor.canAccess) {
+    return {
+      ok: true,
+      message: "Borrador cargado",
+      data: {
+        subject: "",
+        body: "",
+        updateNote: "",
+        checkIn: "",
+        tutorialTime: "",
+        scheduleUrl: "",
+        address: "",
+        scheduleOverview: "",
+        mapsUrl: "",
+        parking: "",
+        unofficialEvents: "",
+        groupsUrl: "",
+        thanks: "",
+        sentAt: null,
+        sentRecipientCount: null,
+        canEdit: false,
+        canSend: false,
+        canRequestSend: false,
+        canReview: false,
+        pendingRequest: null,
+        wcaCompetitionUrl: competition.wcaCompetitionUrl,
+        history: [],
+      },
+    };
+  }
+
   const draft = await buildSeedDraft(competition);
+  const history = await loadCompetitionEmailSendHistory({
+    competitionId: competition.id,
+    kind: "informative",
+  });
+  const pendingRequest = await loadPendingEmailRequestClient({
+    competitionId: competition.id,
+    kind: "informative",
+  });
 
   return {
     ok: true,
@@ -435,11 +494,58 @@ export async function loadInformativeEmailCard(input: {
       ...draft,
       sentAt: competition.informativeEmailSentAt?.toISOString() ?? null,
       sentRecipientCount: competition.informativeEmailRecipientCount,
-      canEdit: role.ok,
-      canSend: role.ok && session.user.role === "delegate",
+      canEdit: actor.canAccess,
+      canSend: actor.canSendNow,
+      canRequestSend: actor.canRequestSend,
+      canReview: actor.isDelegate,
+      pendingRequest,
       wcaCompetitionUrl: competition.wcaCompetitionUrl,
+      history,
     },
   };
+}
+
+export async function loadInformativeEmailSendDetail(input: {
+  boardId: number;
+  cardId: number;
+  sendId: number;
+}): Promise<
+  ActionFail | ActionOk<{ send: CompetitionEmailSendDetailClient }>
+> {
+  const session = await requireSessionOrUnauthorized();
+  if (!(await canAccessBoard(session.user, input.boardId))) {
+    return { ok: false, message: "No tienes acceso a este tablero" };
+  }
+  if (!(await boardHasToolsBeta(input.boardId))) {
+    return { ok: false, message: BOARDS_TOOLS_DENIED_MESSAGE };
+  }
+  const userId = await resolveSessionUserId(session.user);
+  await assertInformativeEmailCard(input.boardId, input.cardId);
+
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const role = await assertCompetitionDelegateOrOrganizer({
+    competitionId: competition.id,
+    userId,
+    wcaId: session.user.wcaId,
+  });
+  if (!role.ok) return role;
+
+  const send = await loadCompetitionEmailSendDetail({
+    competitionId: competition.id,
+    sendId: input.sendId,
+    kind: "informative",
+  });
+  if (!send) {
+    return { ok: false, message: "No se encontró ese envío" };
+  }
+  return { ok: true, message: "Envío cargado", send };
 }
 
 const draftSchema = z.object({
@@ -580,6 +686,7 @@ export async function previewInformativeEmailRecipients(input: {
 
   const loaded = await loadRecipientsForCompetition({
     userId: actor.id,
+    competitionId: competition.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) return loaded;
@@ -646,14 +753,12 @@ export async function previewInformativeEmail(
 
   const { html } = await renderInformativeEmail(competition, input);
 
-  let replyTo: string | null = null;
-  if (actor.role === "delegate") {
-    const sender = await db.query.user.findFirst({
-      where: eq(user.id, actor.id),
-      columns: { email: true },
-    });
-    replyTo = sender && isDeliverableEmail(sender.email) ? sender.email : null;
-  }
+  const sender = await db.query.user.findFirst({
+    where: eq(user.id, actor.id),
+    columns: { email: true },
+  });
+  const replyTo =
+    sender && isDeliverableEmail(sender.email) ? sender.email : null;
 
   return {
     ok: true,
@@ -670,11 +775,14 @@ export async function previewInformativeEmail(
 
 const sendSchema = draftSchema.extend({
   confirmResend: z.boolean().optional(),
+  approvedRequestId: z.number().int().positive().optional(),
 });
 
 export async function sendInformativeEmail(
   raw: z.input<typeof sendSchema>,
-): Promise<ActionFail | ActionOk<{ recipientCount: number }>> {
+): Promise<
+  ActionFail | ActionOk<{ recipientCount: number; requested?: boolean }>
+> {
   const parsed = sendSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, message: "Revisa el asunto, el cuerpo y los campos" };
@@ -684,13 +792,6 @@ export async function sendInformativeEmail(
   const betaDenied = await boardsToolsBetaDenial(input.boardId);
   if (betaDenied) {
     return { ok: false, message: betaDenied };
-  }
-  const delegateGate = await requireDelegate();
-  if (!delegateGate.ok) {
-    return {
-      ok: false,
-      message: "Solo un delegado puede aprobar y enviar el correo informativo",
-    };
   }
   await assertInformativeEmailCard(input.boardId, input.cardId);
 
@@ -702,12 +803,30 @@ export async function sendInformativeEmail(
     };
   }
 
-  const role = await assertCompetitionDelegateOrOrganizer({
+  const emailActor = await loadEmailActorForCompetition({
     competitionId: competition.id,
     userId: actor.id,
     wcaId: actor.wcaId,
   });
-  if (!role.ok) return role;
+  if (!emailActor.canAccess) {
+    return {
+      ok: false,
+      message:
+        "Solo delegados u organizadores de la competencia pueden realizar esta acción.",
+    };
+  }
+
+  const pending = await loadPendingEmailRequestClient({
+    competitionId: competition.id,
+    kind: "informative",
+  });
+  const approvingPending =
+    pending != null &&
+    input.approvedRequestId === pending.id &&
+    emailActor.isDelegate;
+  if (pending && !approvingPending) {
+    return { ok: false, message: pendingRequestBlocksSendMessage() };
+  }
 
   if (competition.informativeEmailSentAt && !input.confirmResend) {
     return {
@@ -738,6 +857,7 @@ export async function sendInformativeEmail(
 
   const loaded = await loadRecipientsForCompetition({
     userId: actor.id,
+    competitionId: competition.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) return loaded;
@@ -778,6 +898,34 @@ export async function sendInformativeEmail(
     })
     .where(eq(competitions.id, competition.id));
 
+  if (emailActor.canRequestSend && !approvingPending) {
+    const requested = await requestCompetitionEmailSend({
+      competitionId: competition.id,
+      kind: "informative",
+      channel: "resend",
+      requestedByUserId: actor.id,
+      subject: input.subject,
+      html,
+      replyTo,
+    });
+    if (!requested.ok) return requested;
+    revalidatePath(`/boards/${input.boardId}`);
+    return {
+      ok: true,
+      message:
+        "Solicitud enviada. Un delegado de la competencia debe aprobar el envío.",
+      recipientCount: loaded.recipients.length,
+      requested: true,
+    };
+  }
+
+  if (!emailActor.canSendNow && !approvingPending) {
+    return {
+      ok: false,
+      message: "No puedes enviar este correo.",
+    };
+  }
+
   const sent = await sendEmails(
     loaded.recipients.map((recipient) => ({
       to: recipient.email,
@@ -786,6 +934,16 @@ export async function sendInformativeEmail(
       replyTo,
     })),
   );
+  await persistCompetitionEmailBatchSend({
+    competitionId: competition.id,
+    kind: "informative",
+    subject: input.subject,
+    html,
+    replyTo,
+    sentByUserId: actor.id,
+    recipients: loaded.recipients,
+    result: sent,
+  });
   if (!sent.ok) {
     log.error("boards.informative_email_send_failed", {
       competitionId: competition.id,
@@ -838,6 +996,15 @@ export async function sendInformativeEmail(
     });
   }
 
+  if (approvingPending && pending) {
+    await reviewCompetitionEmailSendRequest({
+      requestId: pending.id,
+      competitionId: competition.id,
+      status: "approved",
+      reviewedByUserId: actor.id,
+    });
+  }
+
   log.info("boards.informative_email_sent", {
     competitionId: competition.id,
     userId: actor.id,
@@ -856,7 +1023,9 @@ export async function sendInformativeEmail(
 
 export async function markInformativeEmailSentManually(
   raw: z.input<typeof sendSchema>,
-): Promise<ActionFail | ActionOk<{ recipientCount: number }>> {
+): Promise<
+  ActionFail | ActionOk<{ recipientCount: number; requested?: boolean }>
+> {
   const parsed = sendSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, message: "Revisa el asunto, el cuerpo y los campos" };
@@ -866,13 +1035,6 @@ export async function markInformativeEmailSentManually(
   const betaDenied = await boardsToolsBetaDenial(input.boardId);
   if (betaDenied) {
     return { ok: false, message: betaDenied };
-  }
-  const delegateGate = await requireDelegate();
-  if (!delegateGate.ok) {
-    return {
-      ok: false,
-      message: "Solo un delegado puede marcar el correo informativo como enviado",
-    };
   }
   await assertInformativeEmailCard(input.boardId, input.cardId);
 
@@ -884,12 +1046,30 @@ export async function markInformativeEmailSentManually(
     };
   }
 
-  const role = await assertCompetitionDelegateOrOrganizer({
+  const emailActor = await loadEmailActorForCompetition({
     competitionId: competition.id,
     userId: actor.id,
     wcaId: actor.wcaId,
   });
-  if (!role.ok) return role;
+  if (!emailActor.canAccess) {
+    return {
+      ok: false,
+      message:
+        "Solo delegados u organizadores de la competencia pueden realizar esta acción.",
+    };
+  }
+
+  const pending = await loadPendingEmailRequestClient({
+    competitionId: competition.id,
+    kind: "informative",
+  });
+  const approvingPending =
+    pending != null &&
+    input.approvedRequestId === pending.id &&
+    emailActor.isDelegate;
+  if (pending && !approvingPending) {
+    return { ok: false, message: pendingRequestBlocksSendMessage() };
+  }
 
   if (competition.informativeEmailSentAt && !input.confirmResend) {
     return {
@@ -901,14 +1081,66 @@ export async function markInformativeEmailSentManually(
 
   const loaded = await loadRecipientsForCompetition({
     userId: actor.id,
+    competitionId: competition.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) return loaded;
 
-  const { wcaDefaults, scheduleUrl, groupsUrl } = await renderInformativeEmail(
-    competition,
-    input,
-  );
+  const { html, wcaDefaults, scheduleUrl, groupsUrl } =
+    await renderInformativeEmail(competition, input);
+
+  if (emailActor.canRequestSend && !approvingPending) {
+    await db
+      .update(competitions)
+      .set({
+        informativeEmailSubject: input.subject,
+        informativeEmailBody: input.body,
+        informativeEmailUpdateNote: input.updateNote,
+        informativeEmailCheckIn: wcaDefaults.checkIn || null,
+        informativeEmailTutorialTime: wcaDefaults.tutorialTime || null,
+        informativeEmailScheduleUrl: scheduleUrl,
+        informativeEmailAddress: wcaDefaults.address || null,
+        informativeEmailMapsUrl: input.mapsUrl,
+        informativeEmailParking: input.parking,
+        informativeEmailUnofficialEvents: input.unofficialEvents,
+        informativeEmailGroupsUrl: groupsUrl,
+        informativeEmailThanks: input.thanks,
+        updatedAt: new Date(),
+      })
+      .where(eq(competitions.id, competition.id));
+    const requested = await requestCompetitionEmailSend({
+      competitionId: competition.id,
+      kind: "informative",
+      channel: "manual",
+      requestedByUserId: actor.id,
+      subject: input.subject,
+      html,
+    });
+    if (!requested.ok) return requested;
+    revalidatePath(`/boards/${input.boardId}`);
+    return {
+      ok: true,
+      message:
+        "Solicitud enviada. Un delegado de la competencia debe aprobar el envío manual.",
+      recipientCount: loaded.recipients.length,
+      requested: true,
+    };
+  }
+
+  if (!emailActor.canSendNow && !approvingPending) {
+    return { ok: false, message: "No puedes marcar este correo como enviado." };
+  }
+
+  await persistCompetitionEmailSend({
+    competitionId: competition.id,
+    kind: "informative",
+    channel: "manual",
+    status: "sent",
+    subject: input.subject,
+    html,
+    sentByUserId: actor.id,
+    recipients: loaded.recipients,
+  });
 
   await db
     .update(competitions)
@@ -942,6 +1174,15 @@ export async function markInformativeEmailSentManually(
     },
   });
 
+  if (approvingPending && pending) {
+    await reviewCompetitionEmailSendRequest({
+      requestId: pending.id,
+      competitionId: competition.id,
+      status: "approved",
+      reviewedByUserId: actor.id,
+    });
+  }
+
   log.info("boards.informative_email_marked_manual", {
     competitionId: competition.id,
     userId: actor.id,
@@ -955,4 +1196,95 @@ export async function markInformativeEmailSentManually(
     message: `Marcado como enviado manualmente (${loaded.recipients.length} destinatarios)`,
     recipientCount: loaded.recipients.length,
   };
+}
+
+export async function approveInformativeEmailSendRequest(input: {
+  boardId: number;
+  cardId: number;
+  requestId: number;
+}): Promise<
+  ActionFail | ActionOk<{ recipientCount: number; requested?: boolean }>
+> {
+  const actor = await requireBoardAccess(input.boardId);
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+  const emailActor = await loadEmailActorForCompetition({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!emailActor.isDelegate) {
+    return { ok: false, message: "Solo un delegado puede aprobar el envío." };
+  }
+  const pending = await loadPendingEmailRequestClient({
+    competitionId: competition.id,
+    kind: "informative",
+  });
+  if (!pending || pending.id !== input.requestId) {
+    return { ok: false, message: "Esa solicitud ya no está pendiente." };
+  }
+
+  const draft = {
+    boardId: input.boardId,
+    cardId: input.cardId,
+    subject: competition.informativeEmailSubject?.trim() || pending.subject,
+    body: competition.informativeEmailBody?.trim() || "",
+    updateNote: competition.informativeEmailUpdateNote ?? "",
+    mapsUrl: competition.informativeEmailMapsUrl ?? "",
+    parking: competition.informativeEmailParking ?? "",
+    unofficialEvents: competition.informativeEmailUnofficialEvents ?? "",
+    thanks: competition.informativeEmailThanks ?? "",
+    confirmResend: true,
+    approvedRequestId: pending.id,
+  };
+  if (!draft.body) {
+    return { ok: false, message: "El borrador guardado está vacío." };
+  }
+
+  if (pending.channel === "manual") {
+    return markInformativeEmailSentManually(draft);
+  }
+  return sendInformativeEmail(draft);
+}
+
+export async function rejectInformativeEmailSendRequest(input: {
+  boardId: number;
+  cardId: number;
+  requestId: number;
+}): Promise<ActionFail | ActionOk> {
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  await assertInformativeEmailCard(input.boardId, input.cardId);
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+  const emailActor = await loadEmailActorForCompetition({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!emailActor.isDelegate) {
+    return { ok: false, message: "Solo un delegado puede rechazar el envío." };
+  }
+  const reviewed = await reviewCompetitionEmailSendRequest({
+    requestId: input.requestId,
+    competitionId: competition.id,
+    status: "rejected",
+    reviewedByUserId: actor.id,
+  });
+  if (!reviewed.ok) return reviewed;
+  revalidatePath(`/boards/${input.boardId}`);
+  return { ok: true, message: "Solicitud rechazada. El borrador sigue editable." };
 }

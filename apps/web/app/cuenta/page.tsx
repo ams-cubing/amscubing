@@ -8,7 +8,6 @@ import { SiteNav } from "@/components/site-nav";
 import { AccountBodyFallback } from "./_components/account-body-fallback";
 import { AccountHeader } from "./_components/account-header";
 import { OnboardingChecklist } from "./_components/onboarding-checklist";
-import { OrganizerRemanentes } from "./_components/organizer-remanentes";
 import { ProfileOverview } from "./_components/profile-overview";
 import { getProfileLevel, loadAccountData } from "./_lib/account-data";
 
@@ -56,12 +55,6 @@ async function AccountBody() {
           <OnboardingChecklist user={user} data={data} />
           <ProfileOverview user={user} data={data} />
         </>
-      )}
-
-      {user && (
-        <Suspense fallback={null}>
-          <OrganizerRemanentes userId={user.id} wcaId={user.wcaId} />
-        </Suspense>
       )}
     </>
   );

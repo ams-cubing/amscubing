@@ -11,6 +11,7 @@ export function CalendarAppNavLive() {
 
   return (
     <CalendarAppNav
+      isSignedIn={Boolean(state?.user)}
       isDelegate={state?.isDelegate ?? false}
       delegateBadgeCount={state?.delegateBadgeCount ?? 0}
     />

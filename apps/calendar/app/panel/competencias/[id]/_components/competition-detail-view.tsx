@@ -36,6 +36,7 @@ import {
 import { DateRequestResponseControls } from "./date-request-response-controls";
 import { CompetitionSocialStatusSection } from "./competition-social-status-section";
 import { MultiCompetitionToggle } from "./multi-competition-toggle";
+import { OrganizerEmailApprovalToggle } from "./organizer-email-approval-toggle";
 import { SyncFromWcaButton } from "./sync-from-wca-button";
 
 type CompetitionDetail = NonNullable<
@@ -71,6 +72,10 @@ export function CompetitionDetailView({
   multiCompetitionOrganizerIds?: string[];
   boardState?: BoardTemplateState | null;
 }) {
+  const canToggleOrganizerEmail = competition.delegates.some(
+    (row) =>
+      row.delegateWcaId === currentUserWcaId && row.status === "accepted",
+  );
   const location = [
     competition.city,
     competition.state?.name,
@@ -235,13 +240,22 @@ export function CompetitionDetailView({
                       {row.organizer?.wcaId ?? row.organizer?.email}
                     </div>
                   </div>
-                  <MultiCompetitionToggle
-                    competitionId={competition.id}
-                    userId={row.organizerUserId}
-                    allowed={multiCompetitionOrganizerIds.includes(
-                      row.organizerUserId,
-                    )}
-                  />
+                  <div className="flex flex-col items-end gap-1">
+                    <MultiCompetitionToggle
+                      competitionId={competition.id}
+                      userId={row.organizerUserId}
+                      allowed={multiCompetitionOrganizerIds.includes(
+                        row.organizerUserId,
+                      )}
+                    />
+                    {canToggleOrganizerEmail ? (
+                      <OrganizerEmailApprovalToggle
+                        competitionId={competition.id}
+                        userId={row.organizerUserId}
+                        allowed={Boolean(row.emailSendWithoutApproval)}
+                      />
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>
