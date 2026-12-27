@@ -1,7 +1,21 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@workspace/db";
-import { competitions } from "@workspace/db/schema";
+import {
+  competitionEmailSendStatusFromBatch,
+  getCompetitionEmailSend,
+  listCompetitionEmailSends,
+  recipientsAfterBatchSend,
+  recordCompetitionEmailSend,
+  type CompetitionEmailSendDetail,
+  type CompetitionEmailSendListItem,
+} from "@workspace/db/competition-email-sends";
+import {
+  competitionDelegates,
+  competitions,
+  user,
+} from "@workspace/db/schema";
+import { log } from "@workspace/server/log";
 import { fetchWcaCompetition } from "@workspace/social";
 
 import { getWcaAccessTokenForUser } from "@/lib/wca-access-token";
@@ -74,8 +88,31 @@ export function teamFooterPeopleFromCompetition(competition: {
   return people;
 }
 
+async function acceptedDelegateUserIds(competitionId: number) {
+  const rows = await db
+    .select({ id: user.id })
+    .from(competitionDelegates)
+    .innerJoin(user, eq(user.wcaId, competitionDelegates.delegateWcaId))
+    .where(
+      and(
+        eq(competitionDelegates.competitionId, competitionId),
+        eq(competitionDelegates.status, "accepted"),
+      ),
+    );
+  return rows.map((row) => row.id);
+}
+
+async function fetchWcifWithToken(wcaId: string, userId: string) {
+  const token = await getWcaAccessTokenForUser(userId);
+  if (!token.ok) return { ok: false as const, message: token.message };
+  const wcif = await fetchAuthenticatedWcif(wcaId, token.accessToken);
+  if (!wcif.ok) return { ok: false as const, message: wcif.message };
+  return { ok: true as const, wcif: wcif.wcif };
+}
+
 export async function loadAuthenticatedWcifForCompetition(input: {
   userId: string;
+  competitionId?: number;
   wcaCompetitionUrl: string | null;
 }): Promise<
   | { ok: true; wcif: AuthenticatedWcif; wcaId: string }
@@ -90,21 +127,28 @@ export async function loadAuthenticatedWcifForCompetition(input: {
     };
   }
 
-  const token = await getWcaAccessTokenForUser(input.userId);
-  if (!token.ok) {
-    return { ok: false, message: token.message };
+  const actorAttempt = await fetchWcifWithToken(wcaId, input.userId);
+  if (actorAttempt.ok) {
+    return { ok: true, wcif: actorAttempt.wcif, wcaId };
   }
 
-  const wcif = await fetchAuthenticatedWcif(wcaId, token.accessToken);
-  if (!wcif.ok) {
-    return { ok: false, message: wcif.message };
+  if (input.competitionId) {
+    const delegateIds = await acceptedDelegateUserIds(input.competitionId);
+    for (const delegateId of delegateIds) {
+      if (delegateId === input.userId) continue;
+      const fallback = await fetchWcifWithToken(wcaId, delegateId);
+      if (fallback.ok) {
+        return { ok: true, wcif: fallback.wcif, wcaId };
+      }
+    }
   }
 
-  return { ok: true, wcif: wcif.wcif, wcaId };
+  return { ok: false, message: actorAttempt.message };
 }
 
 export async function loadRecipientsForCompetition(input: {
   userId: string;
+  competitionId?: number;
   wcaCompetitionUrl: string | null;
 }) {
   const loaded = await loadAuthenticatedWcifForCompetition(input);
@@ -158,4 +202,97 @@ export async function loadCompetitionForCustomEmail(competitionId: number) {
       },
     },
   });
+}
+
+export type CompetitionEmailSendListItemClient = Omit<
+  CompetitionEmailSendListItem,
+  "sentAt"
+> & { sentAt: string };
+
+export type CompetitionEmailSendDetailClient = Omit<
+  CompetitionEmailSendDetail,
+  "sentAt"
+> & { sentAt: string };
+
+function serializeSendListItem(
+  row: CompetitionEmailSendListItem,
+): CompetitionEmailSendListItemClient {
+  return { ...row, sentAt: row.sentAt.toISOString() };
+}
+
+function serializeSendDetail(
+  row: CompetitionEmailSendDetail,
+): CompetitionEmailSendDetailClient {
+  return { ...row, sentAt: row.sentAt.toISOString() };
+}
+
+export async function persistCompetitionEmailSend(input: {
+  competitionId: number;
+  channel: "resend" | "manual";
+  status: "sent" | "partial" | "simulated";
+  subject: string;
+  html: string;
+  replyTo?: string | null;
+  sentByUserId: string;
+  recipients: { name: string; email: string; status?: "sent" | "failed" }[];
+}) {
+  try {
+    await recordCompetitionEmailSend(db, { ...input, kind: "custom" });
+  } catch (error) {
+    log.error("calendar.competition_email_send_history_failed", {
+      error,
+      competitionId: input.competitionId,
+      channel: input.channel,
+    });
+  }
+}
+
+export async function persistCompetitionEmailBatchSend(input: {
+  competitionId: number;
+  subject: string;
+  html: string;
+  replyTo?: string | null;
+  sentByUserId: string;
+  recipients: { name: string; email: string }[];
+  result: { ok: boolean; sent: number; reason?: string };
+}) {
+  const status = competitionEmailSendStatusFromBatch({
+    ok: input.result.ok,
+    sent: input.result.sent,
+    simulated: input.result.reason === "simulated",
+  });
+  if (!status) return;
+
+  await persistCompetitionEmailSend({
+    competitionId: input.competitionId,
+    channel: "resend",
+    status,
+    subject: input.subject,
+    html: input.html,
+    replyTo: input.replyTo,
+    sentByUserId: input.sentByUserId,
+    recipients: recipientsAfterBatchSend(
+      input.recipients,
+      input.result.ok ? input.recipients.length : input.result.sent,
+    ),
+  });
+}
+
+export async function loadCompetitionEmailSendHistory(input: {
+  competitionId: number;
+}): Promise<CompetitionEmailSendListItemClient[]> {
+  const rows = await listCompetitionEmailSends(db, {
+    competitionId: input.competitionId,
+    kind: "custom",
+  });
+  return rows.map(serializeSendListItem);
+}
+
+export async function loadCompetitionEmailSendDetail(input: {
+  competitionId: number;
+  sendId: number;
+}): Promise<CompetitionEmailSendDetailClient | null> {
+  const row = await getCompetitionEmailSend(db, input);
+  if (!row || row.kind !== "custom") return null;
+  return serializeSendDetail(row);
 }

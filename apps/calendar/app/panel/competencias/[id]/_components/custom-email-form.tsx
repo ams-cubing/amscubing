@@ -4,6 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { CompetitionEmailHistory } from "@workspace/ui/components/competition-email-history";
+import { CompetitionEmailSendRequestPanel } from "@workspace/ui/components/competition-email-send-request";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -19,10 +21,13 @@ import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
+  approveCustomEmailSendRequest,
   loadCustomEmailDraft,
+  loadCustomEmailSendDetail,
   markCustomEmailSentManually,
   previewCustomEmailHtml,
   previewCustomEmailRecipients,
+  rejectCustomEmailSendRequest,
   saveCustomEmailDraft,
   sendCustomEmail,
   type CustomEmailDraftData,
@@ -34,8 +39,10 @@ type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export function CustomEmailForm({
   competitionId,
+  recipientsHref,
 }: {
   competitionId: number;
+  recipientsHref?: string;
 }) {
   const router = useRouter();
   const [data, setData] = React.useState<CustomEmailDraftData | null>(null);
@@ -101,7 +108,7 @@ export function CustomEmailForm({
       skipAutosaveRef.current = false;
       return;
     }
-    if (!data) return;
+    if (!data || data.pendingRequest) return;
     const handle = window.setTimeout(() => {
       void persistDraft({ subject, body });
     }, 800);
@@ -124,7 +131,11 @@ export function CustomEmailForm({
     );
   }
 
+  const pending = data.pendingRequest;
   const alreadySent = Boolean(data.sentAt);
+  const canCompose = !pending;
+  const canSend = (data.canSend || data.canRequestSend) && canCompose;
+  const sendLabel = data.canRequestSend ? "Solicitar envío" : "Enviar correo";
 
   const runPreview = () => {
     startPreview(async () => {
@@ -141,15 +152,9 @@ export function CustomEmailForm({
 
   const applySent = (recipientCountNext: number) => {
     setRecipientCount(recipientCountNext);
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            sentAt: new Date().toISOString(),
-            sentRecipientCount: recipientCountNext,
-          }
-        : prev,
-    );
+    void loadCustomEmailDraft({ competitionId }).then((reload) => {
+      if (reload.ok) setData(reload.data);
+    });
     router.refresh();
   };
 
@@ -166,7 +171,12 @@ export function CustomEmailForm({
         return;
       }
       setConfirmOpen(false);
-      applySent(result.recipientCount);
+      if (!result.requested) applySent(result.recipientCount);
+      else {
+        void loadCustomEmailDraft({ competitionId }).then((reload) => {
+          if (reload.ok) setData(reload.data);
+        });
+      }
       toast.success(result.message);
     });
   };
@@ -179,6 +189,44 @@ export function CustomEmailForm({
           persona). El cuerpo admite Markdown.
         </p>
       </div>
+
+      {pending ? (
+        <CompetitionEmailSendRequestPanel
+          pending={pending}
+          canReview={data.canReview}
+          busy={sendPending}
+          onApprove={() => {
+            startSend(async () => {
+              const result = await approveCustomEmailSendRequest({
+                competitionId,
+                requestId: pending.id,
+              });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              toast.success(result.message);
+              applySent(result.recipientCount);
+            });
+          }}
+          onReject={() => {
+            startSend(async () => {
+              const result = await rejectCustomEmailSendRequest({
+                competitionId,
+                requestId: pending.id,
+              });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              toast.success(result.message);
+              const reload = await loadCustomEmailDraft({ competitionId });
+              if (reload.ok) setData(reload.data);
+              router.refresh();
+            });
+          }}
+        />
+      ) : null}
 
       {alreadySent ? (
         <p className="text-sm text-emerald-800">
@@ -197,13 +245,22 @@ export function CustomEmailForm({
         </p>
       ) : null}
 
+      {data ? (
+        <CompetitionEmailHistory
+          sends={data.history}
+          loadDetail={(sendId) =>
+            loadCustomEmailSendDetail({ competitionId, sendId })
+          }
+        />
+      ) : null}
+
       <div className="space-y-2">
         <Label htmlFor="custom-email-subject">Asunto</Label>
         <Input
           id="custom-email-subject"
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
-          disabled={sendPending}
+          disabled={sendPending || !canCompose}
         />
       </div>
 
@@ -223,7 +280,7 @@ export function CustomEmailForm({
           id="custom-email-body"
           value={body}
           onChange={(event) => setBody(event.target.value)}
-          disabled={sendPending}
+          disabled={sendPending || !canCompose}
           rows={14}
           className="font-mono text-xs leading-5"
         />
@@ -262,41 +319,47 @@ export function CustomEmailForm({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={previewPending || sendPending}
-          onClick={runPreview}
-        >
-          {previewPending ? "Consultando…" : "Actualizar destinatarios"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={sendPending || !subject.trim() || !body.trim()}
-          onClick={() => {
-            if (recipientCount == null) {
-              toast.message(
-                "Consulta primero los destinatarios para confirmar el conteo",
-              );
-              runPreview();
-              return;
-            }
-            if (recipientCount === 0) {
-              toast.error("No hay destinatarios para enviar");
-              return;
-            }
-            setConfirmOpen(true);
-          }}
-        >
-          {sendPending ? "Enviando…" : "Enviar correo"}
-        </Button>
-      </div>
+      {canCompose ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={previewPending || sendPending}
+            onClick={runPreview}
+          >
+            {previewPending ? "Consultando…" : "Actualizar destinatarios"}
+          </Button>
+          {canSend ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={sendPending || !subject.trim() || !body.trim()}
+              onClick={() => {
+                if (recipientCount == null) {
+                  toast.message(
+                    "Consulta primero los destinatarios para confirmar el conteo",
+                  );
+                  runPreview();
+                  return;
+                }
+                if (recipientCount === 0) {
+                  toast.error("No hay destinatarios para enviar");
+                  return;
+                }
+                setConfirmOpen(true);
+              }}
+            >
+              {sendPending ? "Enviando…" : sendLabel}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
+      {canSend ? (
       <CompetitorEmailFallback
         competitionId={competitionId}
+        recipientsHref={recipientsHref}
         alreadySent={alreadySent}
         disabled={sendPending || !subject.trim() || !body.trim()}
         filenameBase="correo-personalizado"
@@ -317,10 +380,18 @@ export function CustomEmailForm({
             recipientCount: recipientCount ?? undefined,
             confirmResend,
           });
-          if (result.ok) applySent(result.recipientCount);
+          if (result.ok) {
+            if (!result.requested) applySent(result.recipientCount);
+            else {
+              void loadCustomEmailDraft({ competitionId }).then((reload) => {
+                if (reload.ok) setData(reload.data);
+              });
+            }
+          }
           return result;
         }}
       />
+      ) : null}
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-md">
@@ -328,12 +399,14 @@ export function CustomEmailForm({
             <DialogTitle>
               {alreadySent
                 ? "Reenviar correo personalizado"
-                : "Enviar correo personalizado"}
+                : `${sendLabel} del correo personalizado`}
             </DialogTitle>
             <DialogDescription>
               {alreadySent
-                ? `Este correo ya se envió antes. ¿Reenviar ahora a ${recipientCount ?? "?"} competidores?`
-                : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona).`}
+                ? `Este correo ya se envió antes. ¿${data.canRequestSend ? "Solicitar el reenvío" : "Reenviar ahora"} a ${recipientCount ?? "?"} competidores?`
+                : data.canRequestSend
+                  ? `Se pedirá a un delegado que apruebe el envío a ${recipientCount ?? "?"} competidores (un correo por persona).`
+                  : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona).`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -350,7 +423,7 @@ export function CustomEmailForm({
                 ? "Enviando…"
                 : alreadySent
                   ? "Reenviar"
-                  : "Enviar"}
+                  : sendLabel}
             </Button>
           </DialogFooter>
         </DialogContent>

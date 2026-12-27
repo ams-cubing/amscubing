@@ -8,7 +8,8 @@ import {
 import { competitions } from "@workspace/db/schema";
 import { log } from "@workspace/server/log";
 
-import { requireDelegate } from "@/lib/session";
+import { requireSession } from "@/lib/session";
+import { loadEmailActorForCompetition } from "../../_lib/competition-email-approval";
 import { competitorRecipientsFromWcif } from "@/lib/wca-authenticated-wcif";
 
 import { loadAuthenticatedWcifForCompetition } from "../../_lib/competitor-email";
@@ -31,7 +32,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const authResult = await requireDelegate();
+  const authResult = await requireSession();
   if (!authResult.ok) {
     return new Response(authResult.message ?? "No autenticado", {
       status: 401,
@@ -59,8 +60,21 @@ export async function GET(
     return new Response(BOARDS_TOOLS_DENIED_MESSAGE, { status: 403 });
   }
 
+  const actor = await loadEmailActorForCompetition({
+    competitionId: competition.id,
+    userId: authResult.session.user.id,
+    wcaId: authResult.session.user.wcaId ?? null,
+  });
+  if (!actor.canAccess) {
+    return new Response(
+      "Solo delegados u organizadores de la competencia pueden descargar destinatarios.",
+      { status: 403 },
+    );
+  }
+
   const loaded = await loadAuthenticatedWcifForCompetition({
     userId: authResult.session.user.id,
+    competitionId: competition.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) {

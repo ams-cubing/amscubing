@@ -167,6 +167,12 @@ export function formatNotificationTitle(
     case "staff_course_reminder":
       // Callers pass their own title (course + competition); this is a fallback.
       return `Completa tu curso de staff — ${city}`;
+    case "competition_email_send_requested":
+      return `Solicitud de envío de correo — ${city}`;
+    case "competition_email_send_approved":
+      return `Tu solicitud de envío de correo fue aprobada — ${city}`;
+    case "competition_email_send_rejected":
+      return `Tu solicitud de envío de correo fue rechazada — ${city}`;
   }
 }
 
@@ -257,6 +263,13 @@ export function hrefForNotification(
     if (opts.competitionId != null) {
       return `${calendar}/panel/competencias/${opts.competitionId}/costos`;
     }
+  }
+
+  if (
+    type === "competition_email_send_approved" ||
+    type === "competition_email_send_rejected"
+  ) {
+    return `${calendar}/mis-competencias/correos`;
   }
 
   if (opts.recipientRole === "delegate" && opts.competitionId != null) {
@@ -930,6 +943,9 @@ export const NOTIFICATION_APP_BY_TYPE: Record<
   course_completed: "courses",
   course_published: "courses",
   staff_course_reminder: "courses",
+  competition_email_send_requested: "boards",
+  competition_email_send_approved: "calendar",
+  competition_email_send_rejected: "calendar",
   equipment_loaned: "web",
   equipment_returned: "web",
   equipment_transferred: "web",

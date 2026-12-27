@@ -8,6 +8,7 @@ import {
   BOARDS_TOOLS_DENIED_MESSAGE,
   competitionHasBoardsToolsBeta,
 } from "@workspace/db/beta-features";
+import { loadCompetitionEmailActor } from "@workspace/db/competition-email-send-requests";
 import { Button } from "@workspace/ui/components/button";
 
 import { requireDelegate } from "@/lib/session";
@@ -32,6 +33,13 @@ export default async function CompetitionCustomEmailPage({
   if (!Number.isInteger(competitionId) || competitionId <= 0) {
     notFound();
   }
+
+  const actor = await loadCompetitionEmailActor(db, {
+    competitionId,
+    userId: auth.session.user.id,
+    wcaId: auth.session.user.wcaId ?? null,
+  });
+  if (!actor.canAccess) notFound();
 
   const competition = await getCompetitionWithRelations(competitionId);
   if (!competition) notFound();

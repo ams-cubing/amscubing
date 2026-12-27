@@ -25,6 +25,11 @@ import {
   competitionStaffMembers,
   logs,
 } from "./competitions";
+import {
+  competitionEmailSendRecipients,
+  competitionEmailSends,
+} from "./competition-email-sends";
+import { competitionEmailSendRequests } from "./competition-email-send-requests";
 import { dateRequests } from "./date-requests";
 import {
   equipmentAcquisitionLines,
@@ -49,6 +54,12 @@ export const userRelations = relations(user, ({ one, many }) => ({
   }),
   delegatedCompetitions: many(competitionDelegates),
   organizedCompetitions: many(competitionOrganizers),
+  requestedCompetitionEmailSends: many(competitionEmailSendRequests, {
+    relationName: "competitionEmailSendRequester",
+  }),
+  reviewedCompetitionEmailSends: many(competitionEmailSendRequests, {
+    relationName: "competitionEmailSendReviewer",
+  }),
   requestedCompetitions: many(competitions, {
     relationName: "competitionRequester",
   }),
@@ -125,10 +136,57 @@ export const competitionsRelations = relations(
     delegates: many(competitionDelegates),
     organizers: many(competitionOrganizers),
     staffMembers: many(competitionStaffMembers),
+    emailSends: many(competitionEmailSends),
+    emailSendRequests: many(competitionEmailSendRequests),
     dateRequests: many(dateRequests),
     board: one(boards, {
       fields: [competitions.boardId],
       references: [boards.id],
+    }),
+  }),
+);
+
+export const competitionEmailSendsRelations = relations(
+  competitionEmailSends,
+  ({ one, many }) => ({
+    competition: one(competitions, {
+      fields: [competitionEmailSends.competitionId],
+      references: [competitions.id],
+    }),
+    sentBy: one(user, {
+      fields: [competitionEmailSends.sentByUserId],
+      references: [user.id],
+    }),
+    recipients: many(competitionEmailSendRecipients),
+  }),
+);
+
+export const competitionEmailSendRecipientsRelations = relations(
+  competitionEmailSendRecipients,
+  ({ one }) => ({
+    send: one(competitionEmailSends, {
+      fields: [competitionEmailSendRecipients.sendId],
+      references: [competitionEmailSends.id],
+    }),
+  }),
+);
+
+export const competitionEmailSendRequestsRelations = relations(
+  competitionEmailSendRequests,
+  ({ one }) => ({
+    competition: one(competitions, {
+      fields: [competitionEmailSendRequests.competitionId],
+      references: [competitions.id],
+    }),
+    requestedBy: one(user, {
+      fields: [competitionEmailSendRequests.requestedByUserId],
+      references: [user.id],
+      relationName: "competitionEmailSendRequester",
+    }),
+    reviewedBy: one(user, {
+      fields: [competitionEmailSendRequests.reviewedByUserId],
+      references: [user.id],
+      relationName: "competitionEmailSendReviewer",
     }),
   }),
 );

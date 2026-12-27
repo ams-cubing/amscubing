@@ -26,6 +26,7 @@ function downloadTextFile(filename: string, content: string, mime: string) {
 
 export function CompetitorEmailFallback({
   competitionId,
+  recipientsHref,
   alreadySent,
   disabled,
   filenameBase,
@@ -33,6 +34,7 @@ export function CompetitorEmailFallback({
   onMarkManual,
 }: {
   competitionId: number;
+  recipientsHref?: string;
   alreadySent: boolean;
   disabled?: boolean;
   filenameBase: string;
@@ -50,7 +52,9 @@ export function CompetitorEmailFallback({
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
   const downloadCsv = () => {
-    window.location.href = `/panel/competencias/${competitionId}/correos/destinatarios`;
+    window.location.href =
+      recipientsHref ??
+      `/panel/competencias/${competitionId}/correos/destinatarios`;
   };
 
   const downloadHtml = () => {

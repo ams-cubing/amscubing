@@ -46,6 +46,9 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "budget_stage_approved",
   "beta_feature_changed",
   "staff_course_reminder",
+  "competition_email_send_requested",
+  "competition_email_send_approved",
+  "competition_email_send_rejected",
 ]);
 
 export type NotificationType = (typeof notificationTypeEnum.enumValues)[number];
@@ -72,6 +75,7 @@ export type NotificationPayload = {
   loanId?: number;
   sku?: string;
   requestId?: number;
+  emailKind?: string;
   budgetId?: number;
   budgetStage?: string;
   reviewNote?: string;

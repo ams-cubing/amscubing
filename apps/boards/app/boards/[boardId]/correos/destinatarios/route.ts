@@ -89,6 +89,7 @@ export async function GET(
 
   const loaded = await loadAuthenticatedWcifForCompetition({
     userId: authResult.session.user.id,
+    competitionId: competition.id,
     wcaCompetitionUrl: competition.wcaCompetitionUrl,
   });
   if (!loaded.ok) {

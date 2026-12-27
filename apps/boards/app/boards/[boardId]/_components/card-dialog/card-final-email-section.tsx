@@ -4,6 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { CompetitionEmailHistory } from "@workspace/ui/components/competition-email-history";
+import { CompetitionEmailSendRequestPanel } from "@workspace/ui/components/competition-email-send-request";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -19,11 +21,14 @@ import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
+  approveFinalEmailSendRequest,
   loadFinalEmailCard,
+  loadFinalEmailSendDetail,
   markFinalEmailSentManually,
   previewFinalEmail,
   previewFinalEmailHtml,
   previewFinalEmailRecipients,
+  rejectFinalEmailSendRequest,
   saveFinalEmailDraft,
   sendFinalEmail,
   type FinalEmailDraftData,
@@ -109,7 +114,7 @@ export function CardFinalEmailSection({
   );
 
   const persistDraft = React.useCallback(async () => {
-    if (!data?.canSend || readOnly) return;
+    if (!data?.canSend || data.pendingRequest || readOnly) return;
     const generation = ++saveGenerationRef.current;
     setSaveStatus("saving");
     const result = await saveFinalEmailDraft({
@@ -124,19 +129,19 @@ export function CardFinalEmailSection({
       setSaveStatus("error");
       toast.error(result.message);
     }
-  }, [board.id, cardId, data?.canSend, draftPayload, readOnly]);
+  }, [board.id, cardId, data?.canSend, data?.pendingRequest, draftPayload, readOnly]);
 
   React.useEffect(() => {
     if (skipAutosaveRef.current) {
       skipAutosaveRef.current = false;
       return;
     }
-    if (!data?.canSend || readOnly) return;
+    if (!data?.canSend || data.pendingRequest || readOnly) return;
     const handle = window.setTimeout(() => {
       void persistDraft();
     }, 800);
     return () => window.clearTimeout(handle);
-  }, [data?.canSend, draftPayload, persistDraft, readOnly]);
+  }, [data?.canSend, data?.pendingRequest, draftPayload, persistDraft, readOnly]);
 
   // Vista previa completa: el HTML exacto que recibirán los competidores.
   const canPreviewEmail = Boolean(data?.canSend);
@@ -200,7 +205,9 @@ export function CardFinalEmailSection({
     );
   }
 
-  const editable = data.canSend && !readOnly;
+  const pending = data.pendingRequest;
+  const editable = data.canSend && !readOnly && !pending;
+  const sendLabel = data.canRequestSend ? "Solicitar envío" : "Enviar correo";
   const alreadySent = Boolean(data.sentAt);
 
   const runPreview = () => {
@@ -235,17 +242,13 @@ export function CardFinalEmailSection({
         return;
       }
       setConfirmOpen(false);
-      setRecipientCount(result.recipientCount);
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              sentAt: new Date().toISOString(),
-              sentRecipientCount: result.recipientCount,
-            }
-          : prev,
-      );
+      if (!result.requested) {
+        setRecipientCount(result.recipientCount);
+      }
       toast.success(result.message);
+      void loadFinalEmailCard({ boardId: board.id, cardId }).then((reload) => {
+        if (reload.ok) setData(reload.data);
+      });
       router.refresh();
     });
   };
@@ -264,9 +267,59 @@ export function CardFinalEmailSection({
 
       {!data.canSend ? (
         <p className="text-muted-foreground text-sm">
-          Solo delegados u organizadores de la competencia pueden editar y
-          enviar este correo.
+          Solo delegados u organizadores de la competencia pueden ver y editar
+          este correo.
         </p>
+      ) : null}
+
+      {!data.canSend ? null : (
+        <>
+      {pending ? (
+        <CompetitionEmailSendRequestPanel
+          pending={pending}
+          canReview={data.canReview && !readOnly}
+          busy={sendPending}
+          onApprove={() => {
+            startSend(async () => {
+              const result = await approveFinalEmailSendRequest({
+                boardId: board.id,
+                cardId,
+                requestId: pending.id,
+              });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              toast.success(result.message);
+              const reload = await loadFinalEmailCard({
+                boardId: board.id,
+                cardId,
+              });
+              if (reload.ok) setData(reload.data);
+              router.refresh();
+            });
+          }}
+          onReject={() => {
+            startSend(async () => {
+              const result = await rejectFinalEmailSendRequest({
+                boardId: board.id,
+                cardId,
+                requestId: pending.id,
+              });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              toast.success(result.message);
+              const reload = await loadFinalEmailCard({
+                boardId: board.id,
+                cardId,
+              });
+              if (reload.ok) setData(reload.data);
+              router.refresh();
+            });
+          }}
+        />
       ) : null}
 
       {alreadySent ? (
@@ -284,6 +337,19 @@ export function CardFinalEmailSection({
             : ""}
           .
         </p>
+      ) : null}
+
+      {data.canSend ? (
+        <CompetitionEmailHistory
+          sends={data.history}
+          loadDetail={(sendId) =>
+            loadFinalEmailSendDetail({
+              boardId: board.id,
+              cardId,
+              sendId,
+            })
+          }
+        />
       ) : null}
 
       {data.sponsorNames.length > 0 ? (
@@ -506,7 +572,7 @@ export function CardFinalEmailSection({
               setConfirmOpen(true);
             }}
           >
-            {sendPending ? "Enviando…" : "Enviar correo"}
+            {sendPending ? "Enviando…" : sendLabel}
           </Button>
         </div>
       ) : null}
@@ -541,15 +607,13 @@ export function CardFinalEmailSection({
               confirmResend,
             });
             if (result.ok) {
-              setRecipientCount(result.recipientCount);
-              setData((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      sentAt: new Date().toISOString(),
-                      sentRecipientCount: result.recipientCount,
-                    }
-                  : prev,
+              if (!result.requested) {
+                setRecipientCount(result.recipientCount);
+              }
+              void loadFinalEmailCard({ boardId: board.id, cardId }).then(
+                (reload) => {
+                  if (reload.ok) setData(reload.data);
+                },
               );
               router.refresh();
             }
@@ -562,12 +626,14 @@ export function CardFinalEmailSection({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {alreadySent ? "Reenviar correo final" : "Enviar correo final"}
+              {alreadySent ? "Reenviar correo final" : sendLabel}
             </DialogTitle>
             <DialogDescription>
               {alreadySent
-                ? `Este correo ya se envió antes. ¿Reenviar ahora a ${recipientCount ?? "?"} competidores?`
-                : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona).`}
+                ? `Este correo ya se envió antes. ¿${data.canRequestSend ? "Solicitar el reenvío" : "Reenviar ahora"} a ${recipientCount ?? "?"} competidores?`
+                : data.canRequestSend
+                  ? `Se pedirá a un delegado que apruebe el envío a ${recipientCount ?? "?"} competidores (un correo por persona).`
+                  : `Se enviará a ${recipientCount ?? "?"} competidores (un correo por persona).`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1 text-sm">
@@ -602,11 +668,13 @@ export function CardFinalEmailSection({
                 ? "Enviando…"
                 : alreadySent
                   ? "Reenviar"
-                  : "Enviar"}
+                  : sendLabel}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </section>
   );
 }

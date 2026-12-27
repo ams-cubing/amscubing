@@ -49,7 +49,9 @@
     "./delegates-board": "./src/delegates-board.ts",
     "./capital": "./src/capital.ts",
     "./capital-labels": "./src/capital-labels.ts",
-    "./email-failures": "./src/email-failures.ts"
+    "./email-failures": "./src/email-failures.ts",
+    "./competition-email-sends": "./src/competition-email-sends.ts",
+    "./competition-email-send-requests": "./src/competition-email-send-requests.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
