@@ -16,18 +16,23 @@ import { CHAMPIONSHIP_INFORMATIVE_EMAIL_CARD_TITLE } from "@workspace/db/data/am
 import { consumeRateLimit } from "@workspace/db/rate-limit";
 import { boards, competitions, user } from "@workspace/db/schema";
 import {
-  competitionGroupsUrl,
-  competitionIlrUrl,
   competitionInformativeMarkdownBody,
   competitionInformativeSubject,
   competitionScheduleUrl,
   competitionTeamEmailFooterHtml,
+  DEFAULT_INFORMATIVE_EMAIL_TEMPLATE,
   EMAIL_FROM_ADDRESS,
   EMAIL_FROM_NAME,
+  informativeEmailAssignmentsUrl,
+  informativeEmailLiveResultsUrl,
   isDeliverableEmail,
+  isInformativeEmailTemplate,
   markdownEmailBodyToHtml,
+  mergeInformativeEmailOptionalFields,
+  parseInformativeEmailTemplate,
   renderEmailLayout,
   sendEmails,
+  type InformativeEmailTemplate,
 } from "@workspace/email";
 import { log } from "@workspace/server/log";
 
@@ -134,6 +139,7 @@ async function loadCompetitionForBoard(boardId: number) {
       informativeEmailUnofficialEvents: true,
       informativeEmailGroupsUrl: true,
       informativeEmailThanks: true,
+      informativeEmailTemplate: true,
       informativeEmailSentAt: true,
       informativeEmailRecipientCount: true,
     },
@@ -157,9 +163,12 @@ async function loadCompetitionForBoard(boardId: number) {
   });
 }
 
-function resolvedGroupsUrl(wcaCompetitionUrl: string | null | undefined) {
+function resolvedAssignmentsUrl(
+  wcaCompetitionUrl: string | null | undefined,
+  template: InformativeEmailTemplate,
+) {
   const wcaId = wcaCompetitionIdFromUrl(wcaCompetitionUrl);
-  return wcaId ? competitionGroupsUrl(wcaId) : "";
+  return wcaId ? informativeEmailAssignmentsUrl(template, wcaId) : "";
 }
 
 function resolvedScheduleUrl(wcaCompetitionUrl: string | null | undefined) {
@@ -167,15 +176,50 @@ function resolvedScheduleUrl(wcaCompetitionUrl: string | null | undefined) {
   return wcaId ? competitionScheduleUrl(wcaId) : "";
 }
 
-async function buildSeedDraft(competition: NonNullable<
-  Awaited<ReturnType<typeof loadCompetitionForBoard>>
->) {
+function inferInformativeEmailTemplate(competition: {
+  informativeEmailTemplate: string | null;
+  informativeEmailBody: string | null;
+  informativeEmailSentAt: Date | null;
+}): InformativeEmailTemplate {
+  if (isInformativeEmailTemplate(competition.informativeEmailTemplate)) {
+    return competition.informativeEmailTemplate;
+  }
+  const body = competition.informativeEmailBody ?? "";
+  if (
+    competition.informativeEmailSentAt &&
+    (body.includes("competitiongroups.com") ||
+      body.includes("/live") ||
+      body.includes("en ILR"))
+  ) {
+    return "wca";
+  }
+  return DEFAULT_INFORMATIVE_EMAIL_TEMPLATE;
+}
+
+function shouldMigrateUnsentDraft(competition: {
+  informativeEmailTemplate: string | null;
+  informativeEmailSentAt: Date | null;
+}) {
+  return (
+    !competition.informativeEmailSentAt &&
+    !isInformativeEmailTemplate(competition.informativeEmailTemplate)
+  );
+}
+
+async function buildSeedDraft(
+  competition: NonNullable<
+    Awaited<ReturnType<typeof loadCompetitionForBoard>>
+  >,
+  options?: { forceTemplateBody?: boolean; template?: InformativeEmailTemplate },
+) {
   const wcaId =
     wcaCompetitionIdFromUrl(competition.wcaCompetitionUrl) ?? "COMPETENCIA";
   const wcaCompetitionUrl =
     competition.wcaCompetitionUrl?.trim() ||
     `https://www.worldcubeassociation.org/competitions/${wcaId}`;
   const competitionName = competition.name?.trim() || "la competencia";
+  const template =
+    options?.template ?? inferInformativeEmailTemplate(competition);
   const wcaDefaults = await loadInformativeEmailWcaDefaults(
     competition.wcaCompetitionUrl,
   );
@@ -194,8 +238,9 @@ async function buildSeedDraft(competition: NonNullable<
     mapsUrl: competition.informativeEmailMapsUrl ?? "",
     parking: competition.informativeEmailParking ?? "",
     unofficialEvents: competition.informativeEmailUnofficialEvents ?? "",
-    groupsUrl: competitionGroupsUrl(wcaId),
+    groupsUrl: informativeEmailAssignmentsUrl(template, wcaId),
     thanks: competition.informativeEmailThanks ?? "",
+    template,
   };
 
   const templateInput = {
@@ -206,7 +251,8 @@ async function buildSeedDraft(competition: NonNullable<
     ),
     placeLabel: placeLabel(competition.city, competition.state?.name),
     wcaCompetitionUrl,
-    ilrUrl: competitionIlrUrl(wcaId),
+    template,
+    liveResultsUrl: informativeEmailLiveResultsUrl(template, wcaId),
     scheduleUrl: fields.scheduleUrl,
     groupsUrl: fields.groupsUrl,
     updateNote: fields.updateNote || null,
@@ -220,114 +266,21 @@ async function buildSeedDraft(competition: NonNullable<
     thanks: fields.thanks || null,
   };
 
+  const seededBody = competitionInformativeMarkdownBody(templateInput);
+  const useSavedBody =
+    !options?.forceTemplateBody &&
+    Boolean(competition.informativeEmailBody?.trim());
+
   return {
     subject:
-      competition.informativeEmailSubject?.trim() ||
-      competitionInformativeSubject({ competitionName }),
-    body:
-      competition.informativeEmailBody?.trim() ||
-      competitionInformativeMarkdownBody(templateInput),
+      options?.forceTemplateBody || !competition.informativeEmailSubject?.trim()
+        ? competitionInformativeSubject({ competitionName })
+        : competition.informativeEmailSubject.trim(),
+    body: useSavedBody
+      ? competition.informativeEmailBody!.trim()
+      : seededBody,
     ...fields,
   };
-}
-
-function appendOptionalFieldsToBody(
-  body: string,
-  fields: {
-    updateNote: string | null;
-    checkIn: string | null;
-    tutorialTime: string | null;
-    scheduleOverview: string | null;
-    scheduleUrl: string | null;
-    address: string | null;
-    mapsUrl: string | null;
-    parking: string | null;
-    unofficialEvents: string | null;
-    groupsUrl: string | null;
-    thanks: string | null;
-  },
-) {
-  const sections: string[] = [];
-  const pushSection = (title: string, content: string | null) => {
-    const trimmed = content?.trim();
-    if (!trimmed) return;
-    if (body.includes(trimmed)) return;
-    sections.push("", `## ${title}`, "", trimmed);
-  };
-
-  pushSection("Actualización importante", fields.updateNote);
-  if (
-    (fields.checkIn?.trim() && !body.includes(fields.checkIn.trim())) ||
-    (fields.tutorialTime?.trim() &&
-      !body.includes(fields.tutorialTime.trim())) ||
-    (fields.scheduleOverview?.trim() &&
-      !body.includes(fields.scheduleOverview.trim()))
-  ) {
-    const bits = [
-      fields.checkIn?.trim() && !body.includes(fields.checkIn.trim())
-        ? `**Check-in:** ${fields.checkIn.trim()}`
-        : null,
-      fields.tutorialTime?.trim() &&
-      !body.includes(fields.tutorialTime.trim())
-        ? `**Tutorial para nuevos competidores:** ${fields.tutorialTime.trim()}`
-        : null,
-      fields.scheduleOverview?.trim() &&
-      !body.includes(fields.scheduleOverview.trim())
-        ? [
-            "Resumen del horario (según la página de la competencia en la WCA):",
-            "",
-            fields.scheduleOverview.trim(),
-          ].join("\n")
-        : null,
-    ].filter((bit): bit is string => Boolean(bit));
-    if (bits.length > 0 && !body.includes("## Check-in")) {
-      sections.push("", "## Check-in y horario", "", ...bits);
-    }
-  }
-  if (
-    fields.address?.trim() ||
-    fields.mapsUrl?.trim() ||
-    fields.parking?.trim()
-  ) {
-    const locationBits = [
-      fields.address?.trim() && !body.includes(fields.address.trim())
-        ? `**Lugar:** ${fields.address.trim()}`
-        : null,
-      fields.mapsUrl?.trim() && !body.includes(fields.mapsUrl.trim())
-        ? `**Ubicación en Google Maps:** [${fields.mapsUrl.trim()}](${fields.mapsUrl.trim()})`
-        : null,
-      fields.parking?.trim() && !body.includes(fields.parking.trim())
-        ? `**Estacionamiento:** ${fields.parking.trim()}`
-        : null,
-    ].filter((bit): bit is string => Boolean(bit));
-    if (locationBits.length > 0) {
-      sections.push("", "## Ubicación", "", ...locationBits);
-    }
-  }
-  pushSection("Eventos no oficiales", fields.unofficialEvents);
-  if (fields.groupsUrl?.trim() && !body.includes(fields.groupsUrl.trim())) {
-    sections.push(
-      "",
-      "## Grupos y asignaciones",
-      "",
-      `[${fields.groupsUrl.trim()}](${fields.groupsUrl.trim()})`,
-    );
-  }
-  pushSection("Agradecimientos", fields.thanks);
-  if (
-    fields.scheduleUrl?.trim() &&
-    !body.includes(fields.scheduleUrl.trim())
-  ) {
-    sections.push(
-      "",
-      "Horario oficial:",
-      "",
-      `[${fields.scheduleUrl.trim()}](${fields.scheduleUrl.trim()})`,
-    );
-  }
-
-  if (sections.length === 0) return body;
-  return `${body.trimEnd()}\n${sections.join("\n")}`;
 }
 
 type InformativeCompetition = NonNullable<
@@ -345,6 +298,7 @@ async function renderInformativeEmail(
     parking: string | null;
     unofficialEvents: string | null;
     thanks: string | null;
+    template?: InformativeEmailTemplate | null;
   },
 ) {
   const wcaDefaults = await loadInformativeEmailWcaDefaults(
@@ -352,9 +306,12 @@ async function renderInformativeEmail(
   );
   const scheduleUrl =
     resolvedScheduleUrl(competition.wcaCompetitionUrl) || null;
+  const template = input.template
+    ? parseInformativeEmailTemplate(input.template)
+    : inferInformativeEmailTemplate(competition);
   const groupsUrl =
-    resolvedGroupsUrl(competition.wcaCompetitionUrl) || null;
-  const bodyWithOptionals = appendOptionalFieldsToBody(input.body, {
+    resolvedAssignmentsUrl(competition.wcaCompetitionUrl, template) || null;
+  const bodyWithOptionals = mergeInformativeEmailOptionalFields(input.body, {
     updateNote: input.updateNote,
     checkIn: wcaDefaults.checkIn || null,
     tutorialTime: wcaDefaults.tutorialTime || null,
@@ -364,7 +321,6 @@ async function renderInformativeEmail(
     mapsUrl: input.mapsUrl,
     parking: input.parking,
     unofficialEvents: input.unofficialEvents,
-    groupsUrl,
     thanks: input.thanks,
   });
 
@@ -404,6 +360,7 @@ export type InformativeEmailDraftData = {
   unofficialEvents: string;
   groupsUrl: string;
   thanks: string;
+  template: InformativeEmailTemplate;
   sentAt: string | null;
   sentRecipientCount: number | null;
   /** Delegados y organizadores de la competencia editan el borrador. */
@@ -464,6 +421,7 @@ export async function loadInformativeEmailCard(input: {
         unofficialEvents: "",
         groupsUrl: "",
         thanks: "",
+        template: DEFAULT_INFORMATIVE_EMAIL_TEMPLATE,
         sentAt: null,
         sentRecipientCount: null,
         canEdit: false,
@@ -477,12 +435,46 @@ export async function loadInformativeEmailCard(input: {
     };
   }
 
-  const draft = await buildSeedDraft(competition);
-  const history = await loadCompetitionEmailSendHistory({
+  const pendingRequest = await loadPendingEmailRequestClient({
     competitionId: competition.id,
     kind: "informative",
   });
-  const pendingRequest = await loadPendingEmailRequestClient({
+
+  let competitionForDraft = competition;
+  if (
+    actor.canAccess &&
+    shouldMigrateUnsentDraft(competition) &&
+    !pendingRequest
+  ) {
+    const migrated = await buildSeedDraft(competition, {
+      forceTemplateBody: true,
+      template: DEFAULT_INFORMATIVE_EMAIL_TEMPLATE,
+    });
+    await db
+      .update(competitions)
+      .set({
+        informativeEmailSubject: migrated.subject,
+        informativeEmailBody: migrated.body,
+        informativeEmailTemplate: DEFAULT_INFORMATIVE_EMAIL_TEMPLATE,
+        informativeEmailGroupsUrl: migrated.groupsUrl || null,
+        informativeEmailCheckIn: migrated.checkIn || null,
+        informativeEmailTutorialTime: migrated.tutorialTime || null,
+        informativeEmailScheduleUrl: migrated.scheduleUrl || null,
+        informativeEmailAddress: migrated.address || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(competitions.id, competition.id));
+    competitionForDraft = {
+      ...competition,
+      informativeEmailSubject: migrated.subject,
+      informativeEmailBody: migrated.body,
+      informativeEmailTemplate: DEFAULT_INFORMATIVE_EMAIL_TEMPLATE,
+      informativeEmailGroupsUrl: migrated.groupsUrl || null,
+    };
+  }
+
+  const draft = await buildSeedDraft(competitionForDraft);
+  const history = await loadCompetitionEmailSendHistory({
     competitionId: competition.id,
     kind: "informative",
   });
@@ -548,6 +540,8 @@ export async function loadInformativeEmailSendDetail(input: {
   return { ok: true, message: "Envío cargado", send };
 }
 
+const informativeEmailTemplateSchema = z.enum(["cubingmexico", "wca"]);
+
 const draftSchema = z.object({
   boardId: z.number().int().positive(),
   cardId: z.number().int().positive(),
@@ -558,6 +552,7 @@ const draftSchema = z.object({
   parking: optionalText,
   unofficialEvents: optionalText,
   thanks: optionalText,
+  template: informativeEmailTemplateSchema.optional(),
 });
 
 export async function saveInformativeEmailDraft(
@@ -621,10 +616,17 @@ export async function saveInformativeEmailDraft(
       informativeEmailMapsUrl: input.mapsUrl,
       informativeEmailParking: input.parking,
       informativeEmailUnofficialEvents: input.unofficialEvents,
-      informativeEmailGroupsUrl: resolvedGroupsUrl(
-        competition.wcaCompetitionUrl,
-      ) || null,
+      informativeEmailGroupsUrl:
+        resolvedAssignmentsUrl(
+          competition.wcaCompetitionUrl,
+          parseInformativeEmailTemplate(
+            input.template ?? competition.informativeEmailTemplate,
+          ),
+        ) || null,
       informativeEmailThanks: input.thanks,
+      informativeEmailTemplate: parseInformativeEmailTemplate(
+        input.template ?? competition.informativeEmailTemplate,
+      ),
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, competition.id));
@@ -642,6 +644,123 @@ export async function saveInformativeEmailDraft(
   await touchBoardUpdatedAt(input.boardId);
   revalidatePath(`/boards/${input.boardId}`);
   return { ok: true, message: "Borrador guardado" };
+}
+
+const resetSchema = z.object({
+  boardId: z.number().int().positive(),
+  cardId: z.number().int().positive(),
+  template: informativeEmailTemplateSchema,
+  updateNote: optionalText,
+  mapsUrl: optionalUrl,
+  parking: optionalText,
+  unofficialEvents: optionalText,
+  thanks: optionalText,
+});
+
+export async function resetInformativeEmailDraft(
+  raw: z.input<typeof resetSchema>,
+): Promise<
+  ActionFail | ActionOk<{ subject: string; body: string; template: InformativeEmailTemplate }>
+> {
+  const parsed = resetSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "No se pudo restablecer el borrador" };
+  }
+  const input = parsed.data;
+  const actor = await requireBoardAccess(input.boardId);
+  const betaDenied = await boardsToolsBetaDenial(input.boardId);
+  if (betaDenied) {
+    return { ok: false, message: betaDenied };
+  }
+  await assertInformativeEmailCard(input.boardId, input.cardId);
+
+  const competition = await loadCompetitionForBoard(input.boardId);
+  if (!competition) {
+    return {
+      ok: false,
+      message: "Este tablero no está ligado a una competencia",
+    };
+  }
+
+  const role = await assertCompetitionDelegateOrOrganizer({
+    competitionId: competition.id,
+    userId: actor.id,
+    wcaId: actor.wcaId,
+  });
+  if (!role.ok) return role;
+
+  const pending = await loadPendingEmailRequestClient({
+    competitionId: competition.id,
+    kind: "informative",
+  });
+  if (pending) {
+    return { ok: false, message: pendingRequestBlocksSendMessage() };
+  }
+
+  const { allowed } = await consumeRateLimit({
+    key: `boards:informative-email-reset:user:${actor.id}`,
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message: "Espera unos minutos antes de volver a restablecer el borrador",
+    };
+  }
+
+  const draft = await buildSeedDraft(
+    {
+      ...competition,
+      informativeEmailUpdateNote: input.updateNote,
+      informativeEmailMapsUrl: input.mapsUrl,
+      informativeEmailParking: input.parking,
+      informativeEmailUnofficialEvents: input.unofficialEvents,
+      informativeEmailThanks: input.thanks,
+      informativeEmailTemplate: input.template,
+    },
+    { forceTemplateBody: true, template: input.template },
+  );
+
+  await db
+    .update(competitions)
+    .set({
+      informativeEmailSubject: draft.subject,
+      informativeEmailBody: draft.body,
+      informativeEmailUpdateNote: input.updateNote,
+      informativeEmailMapsUrl: input.mapsUrl,
+      informativeEmailParking: input.parking,
+      informativeEmailUnofficialEvents: input.unofficialEvents,
+      informativeEmailThanks: input.thanks,
+      informativeEmailTemplate: input.template,
+      informativeEmailGroupsUrl: draft.groupsUrl || null,
+      informativeEmailCheckIn: draft.checkIn || null,
+      informativeEmailTutorialTime: draft.tutorialTime || null,
+      informativeEmailScheduleUrl: draft.scheduleUrl || null,
+      informativeEmailAddress: draft.address || null,
+      updatedAt: new Date(),
+    })
+    .where(eq(competitions.id, competition.id));
+
+  await recordCardActivity(db, {
+    cardId: input.cardId,
+    actorId: actor.id,
+    action: "card_updated",
+    details: {
+      tool: "informative_email",
+      summary: "restableció el borrador del correo informativo",
+    },
+  });
+
+  await touchBoardUpdatedAt(input.boardId);
+  revalidatePath(`/boards/${input.boardId}`);
+  return {
+    ok: true,
+    message: "Borrador restablecido",
+    subject: draft.subject,
+    body: draft.body,
+    template: input.template,
+  };
 }
 
 export async function previewInformativeEmailRecipients(input: {
@@ -894,6 +1013,9 @@ export async function sendInformativeEmail(
       informativeEmailUnofficialEvents: input.unofficialEvents,
       informativeEmailGroupsUrl: groupsUrl,
       informativeEmailThanks: input.thanks,
+      informativeEmailTemplate: parseInformativeEmailTemplate(
+        input.template ?? competition.informativeEmailTemplate,
+      ),
       updatedAt: new Date(),
     })
     .where(eq(competitions.id, competition.id));
@@ -1105,6 +1227,9 @@ export async function markInformativeEmailSentManually(
         informativeEmailUnofficialEvents: input.unofficialEvents,
         informativeEmailGroupsUrl: groupsUrl,
         informativeEmailThanks: input.thanks,
+        informativeEmailTemplate: parseInformativeEmailTemplate(
+          input.template ?? competition.informativeEmailTemplate,
+        ),
         updatedAt: new Date(),
       })
       .where(eq(competitions.id, competition.id));
@@ -1157,6 +1282,9 @@ export async function markInformativeEmailSentManually(
       informativeEmailUnofficialEvents: input.unofficialEvents,
       informativeEmailGroupsUrl: groupsUrl,
       informativeEmailThanks: input.thanks,
+      informativeEmailTemplate: parseInformativeEmailTemplate(
+        input.template ?? competition.informativeEmailTemplate,
+      ),
       informativeEmailSentAt: new Date(),
       informativeEmailSentByUserId: actor.id,
       informativeEmailRecipientCount: loaded.recipients.length,
@@ -1239,6 +1367,9 @@ export async function approveInformativeEmailSendRequest(input: {
     parking: competition.informativeEmailParking ?? "",
     unofficialEvents: competition.informativeEmailUnofficialEvents ?? "",
     thanks: competition.informativeEmailThanks ?? "",
+    template: parseInformativeEmailTemplate(
+      competition.informativeEmailTemplate,
+    ),
     confirmResend: true,
     approvedRequestId: pending.id,
   };

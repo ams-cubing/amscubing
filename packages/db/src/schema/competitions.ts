@@ -144,6 +144,8 @@ export const competitions = pgTable("competition", {
   informativeEmailUnofficialEvents: text("informative_email_unofficial_events"),
   informativeEmailGroupsUrl: text("informative_email_groups_url"),
   informativeEmailThanks: text("informative_email_thanks"),
+  /** `cubingmexico` (default) or `wca`. Null means the unsent draft still needs the new default. */
+  informativeEmailTemplate: text("informative_email_template"),
   informativeEmailSentAt: timestamp("informative_email_sent_at"),
   informativeEmailSentByUserId: text(
     "informative_email_sent_by_user_id",

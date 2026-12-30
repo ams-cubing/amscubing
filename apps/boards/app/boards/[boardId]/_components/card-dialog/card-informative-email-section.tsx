@@ -18,6 +18,13 @@ import {
 } from "@workspace/ui/components/dialog";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
 import { Textarea } from "@workspace/ui/components/textarea";
 
 import {
@@ -28,6 +35,7 @@ import {
   previewInformativeEmail,
   previewInformativeEmailRecipients,
   rejectInformativeEmailSendRequest,
+  resetInformativeEmailDraft,
   saveInformativeEmailDraft,
   sendInformativeEmail,
   type InformativeEmailDraftData,
@@ -63,6 +71,8 @@ export function CardInformativeEmailSection({
   const [parking, setParking] = React.useState("");
   const [unofficialEvents, setUnofficialEvents] = React.useState("");
   const [thanks, setThanks] = React.useState("");
+  const [template, setTemplate] =
+    React.useState<InformativeEmailDraftData["template"]>("cubingmexico");
   const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle");
   const [showPreview, setShowPreview] = React.useState(true);
   const [emailPreview, setEmailPreview] =
@@ -76,6 +86,8 @@ export function CardInformativeEmailSection({
   const [previewPending, startPreview] = React.useTransition();
   const [sendPending, startSend] = React.useTransition();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [resetOpen, setResetOpen] = React.useState(false);
+  const [resetPending, startReset] = React.useTransition();
   const skipAutosaveRef = React.useRef(true);
   const saveGenerationRef = React.useRef(0);
 
@@ -99,6 +111,7 @@ export function CardInformativeEmailSection({
         setParking(result.data.parking);
         setUnofficialEvents(result.data.unofficialEvents);
         setThanks(result.data.thanks);
+        setTemplate(result.data.template);
         setRecipientCount(null);
         setSampleNames([]);
         setSaveStatus("idle");
@@ -118,8 +131,18 @@ export function CardInformativeEmailSection({
       parking,
       unofficialEvents,
       thanks,
+      template,
     }),
-    [subject, body, updateNote, mapsUrl, parking, unofficialEvents, thanks],
+    [
+      subject,
+      body,
+      updateNote,
+      mapsUrl,
+      parking,
+      unofficialEvents,
+      thanks,
+      template,
+    ],
   );
 
   const persistDraft = React.useCallback(async () => {
@@ -394,6 +417,43 @@ export function CardInformativeEmailSection({
           </Button>
         </div>
       ) : null}
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[16rem] flex-1 space-y-2">
+          <Label htmlFor={`info-email-template-${cardId}`}>Plantilla</Label>
+          <Select
+            value={template}
+            onValueChange={(value) =>
+              setTemplate(value === "wca" ? "wca" : "cubingmexico")
+            }
+            disabled={!editable || sendPending || resetPending}
+          >
+            <SelectTrigger
+              id={`info-email-template-${cardId}`}
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="cubingmexico">
+                Cubing México Live (predeterminada)
+              </SelectItem>
+              <SelectItem value="wca">WCA ILR y Competition Groups</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {editable ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={sendPending || resetPending}
+            onClick={() => setResetOpen(true)}
+          >
+            Restablecer borrador
+          </Button>
+        ) : null}
+      </div>
 
       <div className="space-y-2">
         <Label htmlFor={`info-email-subject-${cardId}`}>Asunto</Label>
@@ -674,6 +734,7 @@ export function CardInformativeEmailSection({
               parking,
               unofficialEvents,
               thanks,
+              template,
             });
             if (!result.ok) return result;
             return { ok: true, html: result.preview.html };
@@ -689,6 +750,7 @@ export function CardInformativeEmailSection({
               parking,
               unofficialEvents,
               thanks,
+              template,
               confirmResend,
             });
             if (result.ok) {
@@ -707,6 +769,55 @@ export function CardInformativeEmailSection({
           }}
         />
       ) : null}
+
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Restablecer borrador</DialogTitle>
+            <DialogDescription>
+              Se reemplazarán el asunto y el cuerpo con la plantilla
+              seleccionada. Los campos opcionales se conservan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="ghost" disabled={resetPending}>
+                Cancelar
+              </Button>
+            </DialogClose>
+            <Button
+              disabled={resetPending}
+              onClick={() => {
+                startReset(async () => {
+                  const result = await resetInformativeEmailDraft({
+                    boardId: board.id,
+                    cardId,
+                    template,
+                    updateNote,
+                    mapsUrl,
+                    parking,
+                    unofficialEvents,
+                    thanks,
+                  });
+                  if (!result.ok) {
+                    toast.error(result.message);
+                    return;
+                  }
+                  skipAutosaveRef.current = true;
+                  setSubject(result.subject);
+                  setBody(result.body);
+                  setTemplate(result.template);
+                  setResetOpen(false);
+                  setSaveStatus("saved");
+                  toast.success(result.message);
+                });
+              }}
+            >
+              {resetPending ? "Restableciendo…" : "Restablecer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-md">

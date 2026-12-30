@@ -392,6 +392,7 @@ function findBoardDetail(boardId: number) {
           informativeEmailUnofficialEvents: true,
           informativeEmailGroupsUrl: true,
           informativeEmailThanks: true,
+          informativeEmailTemplate: true,
           informativeEmailSentAt: true,
           informativeEmailSentByUserId: true,
           informativeEmailRecipientCount: true,
