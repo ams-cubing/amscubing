@@ -11,7 +11,8 @@ import {
 import { eq, desc, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { requireManager } from "@/lib/auth";
-import { getCourse } from "@/lib/data";
+import { getCourseById } from "@/lib/data";
+import { courseHeadingTitle, courseStatusLabel } from "@/lib/course-version";
 import { CourseEditor } from "@/components/course-editor";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
@@ -22,11 +23,13 @@ import { AmsField } from "@workspace/ui/components/ams-field";
 import { cn } from "@workspace/ui/lib/utils";
 import { Submit } from "@/components/submit";
 import {
+  Callout,
   PageHeading,
   Pill,
   panelClass,
   smallClass,
   tdClass,
+  textLinkClass,
   thClass,
 } from "@/components/ui";
 import { createCourseVersion, saveModule } from "@/app/actions";
@@ -46,13 +49,8 @@ export default async function EditCourse({
   const { id } = await params;
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId < 1) notFound();
-  const [base] = await db
-    .select()
-    .from(courses)
-    .where(eq(courses.id, numericId));
-  if (!base) notFound();
-  const course = await getCourse(base.slug, true);
-  const moduleDiff = base.supersedesCourseId
+  const course = await getCourseById(numericId);
+  const moduleDiff = course.supersedesCourseId
     ? await (async () => {
         const [priorModules, priorLessons] = await Promise.all([
           db
@@ -62,7 +60,7 @@ export default async function EditCourse({
               title: courseModules.title,
             })
             .from(courseModules)
-            .where(eq(courseModules.courseId, base.supersedesCourseId!)),
+            .where(eq(courseModules.courseId, course.supersedesCourseId!)),
           db
             .select({
               id: courseLessons.id,
@@ -76,7 +74,7 @@ export default async function EditCourse({
               quizQuestionCount: courseLessons.quizQuestionCount,
             })
             .from(courseLessons)
-            .where(eq(courseLessons.courseId, base.supersedesCourseId!)),
+            .where(eq(courseLessons.courseId, course.supersedesCourseId!)),
         ]);
         return diffCourseModules(
           { modules: priorModules, lessons: priorLessons },
@@ -106,7 +104,7 @@ export default async function EditCourse({
     .innerJoin(courseLessons, eq(courseProgress.lessonId, courseLessons.id))
     .where(eq(courseLessons.courseId, course.id));
 
-  const siblingVersions = base.seriesKey
+  const siblingVersions = course.seriesKey
     ? await db
         .select({
           id: courses.id,
@@ -117,9 +115,12 @@ export default async function EditCourse({
           versionNumber: courses.versionNumber,
         })
         .from(courses)
-        .where(eq(courses.seriesKey, base.seriesKey))
+        .where(eq(courses.seriesKey, course.seriesKey))
         .orderBy(desc(courses.versionNumber), desc(courses.id))
     : [];
+  const publishedSibling = siblingVersions.find(
+    (v) => v.status === "published" && v.id !== course.id,
+  );
 
   const otherVersionIds = siblingVersions
     .filter((v) => v.id !== course.id)
@@ -205,8 +206,7 @@ export default async function EditCourse({
       }
     }
 
-    const currentLabel =
-      base.versionLabel ?? `v${base.versionNumber}`;
+    const currentLabel = course.versionLabel ?? `v${course.versionNumber}`;
     for (const [userId, entry] of byUser) {
       if (entry.currentCompletedAt) {
         complianceRows.push({
@@ -247,7 +247,8 @@ export default async function EditCourse({
       current_completed: 2,
     };
     complianceRows.sort(
-      (a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name),
+      (a, b) =>
+        order[a.status] - order[b.status] || a.name.localeCompare(b.name),
     );
   }
   const moduleFields = (title?: string, position?: number) => (
@@ -282,16 +283,47 @@ export default async function EditCourse({
         <Link href="/admin" className="hover:text-ams-red">
           Administrar
         </Link>{" "}
-        / {course.title}
+        / {courseHeadingTitle(course)}
       </div>
       <div className="mb-7 flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-end">
-        <PageHeading>{course.title}</PageHeading>
+        <div>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            {course.versionLabel && <Pill>{course.versionLabel}</Pill>}
+            <Pill tone={course.status === "published" ? "success" : "neutral"}>
+              {courseStatusLabel(course.status)}
+            </Pill>
+          </div>
+          <PageHeading>{course.title}</PageHeading>
+        </div>
         <Button asChild variant="outline">
           <Link prefetch={false} href={`/cursos/${course.slug}`}>
             Vista previa ↗
           </Link>
         </Button>
       </div>
+      {course.status === "archived" && (
+        <Callout tone="error">
+          Estás editando una versión archivada
+          {course.versionLabel ? ` (${course.versionLabel})` : ""}. Los cambios
+          aquí no actualizan la versión publicada
+          {publishedSibling?.versionLabel
+            ? ` (${publishedSibling.versionLabel})`
+            : ""}
+          .
+          {publishedSibling && (
+            <>
+              {" "}
+              <Link
+                prefetch={false}
+                href={`/admin/cursos/${publishedSibling.id}`}
+                className={textLinkClass}
+              >
+                Ir a la versión publicada →
+              </Link>
+            </>
+          )}
+        </Callout>
+      )}
       <div className="grid gap-5.5">
         <section className={panelClass}>
           <h2 className={sectionTitleClass}>Información del curso</h2>
@@ -381,7 +413,12 @@ export default async function EditCourse({
           <h2 className={sectionTitleClass}>Módulos</h2>
           {course.modules.map((m) => (
             <details key={m.id} className={detailsClass}>
-              <summary className={cn(summaryClass, "flex flex-wrap items-center gap-2")}>
+              <summary
+                className={cn(
+                  summaryClass,
+                  "flex flex-wrap items-center gap-2",
+                )}
+              >
                 <span>
                   {m.position + 1}. {m.title}
                 </span>
@@ -499,7 +536,7 @@ export default async function EditCourse({
         {complianceRows.length > 0 && (
           <section className={cn(panelClass, "overflow-x-auto")}>
             <h2 className={sectionTitleClass}>
-              Seguimiento de versiones ({base.seriesKey})
+              Seguimiento de versiones ({course.seriesKey})
             </h2>
             <p className={cn(smallClass, "mb-4")}>
               {
@@ -513,9 +550,8 @@ export default async function EditCourse({
               }{" "}
               requieren actualizar ·{" "}
               {
-                complianceRows.filter(
-                  (r) => r.status === "current_in_progress",
-                ).length
+                complianceRows.filter((r) => r.status === "current_in_progress")
+                  .length
               }{" "}
               en progreso
             </p>

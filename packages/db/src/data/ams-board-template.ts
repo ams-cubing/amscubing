@@ -160,7 +160,7 @@ export function isDelegateOnlyCard(title: string) {
 }
 
 export const STAFF_COURSE_URL =
-  "https://cursos.amscubing.org/cursos/capacitacion-de-staff-ams";
+  "https://cursos.amscubing.org/cursos/capacitacion-de-staff-ams-2027";
 
 export const WCA_WEBSITE_CARD: TemplateCard = {
   title: WCA_WEBSITE_CARD_TITLE,
