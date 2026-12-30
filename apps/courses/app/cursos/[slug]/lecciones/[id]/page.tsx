@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ActionForm } from "@workspace/ui/components/action-form";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -16,7 +16,15 @@ import {
 import { AmsField } from "@workspace/ui/components/ams-field";
 import { cn } from "@workspace/ui/lib/utils";
 import { requireViewer } from "@/lib/auth";
-import { getCourse, getProgress } from "@/lib/data";
+import {
+  getCourse,
+  getProgress,
+  getPublishedCoursesBySeries,
+} from "@/lib/data";
+import {
+  archivedCourseRedirectSlug,
+  courseHeadingTitle,
+} from "@/lib/course-version";
 import { cleanHtml, safeQuestionImage } from "@/lib/content";
 import { Curriculum } from "@/components/curriculum";
 import { Submit } from "@/components/submit";
@@ -42,10 +50,27 @@ export default async function LessonPage({
 }) {
   const { slug, id } = await params;
   const viewer = await requireViewer(`/cursos/${slug}/lecciones/${id}`);
-  const course = await getCourse(slug, viewer.canManage);
+  const course = await getCourse(slug, viewer.canManage, true);
+  const p = await getProgress(course.id, viewer.id);
+  const published =
+    course.status === "archived" && course.seriesKey
+      ? (await getPublishedCoursesBySeries([course.seriesKey])).get(
+          course.seriesKey,
+        )
+      : undefined;
+  const redirectSlug = archivedCourseRedirectSlug({
+    canManage: viewer.canManage,
+    enrolled: !!p.enrollment,
+    status: course.status,
+    currentId: course.id,
+    published,
+  });
+  if (redirectSlug) redirect(`/cursos/${redirectSlug}`);
+  if (course.status !== "published" && !viewer.canManage && !p.enrollment) {
+    notFound();
+  }
   const lesson = course.lessons.find((l) => l.id === Number(id));
   if (!lesson) notFound();
-  const p = await getProgress(course.id, viewer.id);
   const query = await searchParams;
   if (!p.enrollment && !viewer.canManage)
     return (
@@ -90,7 +115,7 @@ export default async function LessonPage({
           href={`/cursos/${slug}`}
           className="hover:text-ams-red"
         >
-          {course.title}
+          {courseHeadingTitle(course)}
         </Link>
       </div>
       <div className="grid grid-cols-1 items-start gap-7.5 lg:grid-cols-[290px_minmax(0,1fr)]">
@@ -126,7 +151,9 @@ export default async function LessonPage({
             />
           </details>
           <div className="hidden lg:block">
-            <h2 className="ams-heading text-lg font-bold">{course.title}</h2>
+            <h2 className="ams-heading text-lg font-bold">
+              {courseHeadingTitle(course)}
+            </h2>
             <p className={smallClass}>
               {done.length} / {course.lessons.length} completadas
             </p>

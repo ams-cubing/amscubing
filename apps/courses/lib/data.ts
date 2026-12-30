@@ -28,6 +28,20 @@ export async function getCatalog() {
     .orderBy(asc(courses.id));
 }
 
+async function withCurriculum(course: typeof courses.$inferSelect) {
+  const modules = await db
+    .select()
+    .from(courseModules)
+    .where(eq(courseModules.courseId, course.id))
+    .orderBy(asc(courseModules.position));
+  const lessons = await db
+    .select()
+    .from(courseLessons)
+    .where(eq(courseLessons.courseId, course.id))
+    .orderBy(asc(courseLessons.position));
+  return { ...course, modules, lessons };
+}
+
 async function loadCourse(
   slug: string,
   visibility: "published" | "published_or_archived" | "all",
@@ -43,17 +57,13 @@ async function loadCourse(
     .from(courses)
     .where(and(eq(courses.slug, slug), statusFilter));
   if (!course) return null;
-  const modules = await db
-    .select()
-    .from(courseModules)
-    .where(eq(courseModules.courseId, course.id))
-    .orderBy(asc(courseModules.position));
-  const lessons = await db
-    .select()
-    .from(courseLessons)
-    .where(eq(courseLessons.courseId, course.id))
-    .orderBy(asc(courseLessons.position));
-  return { ...course, modules, lessons };
+  return withCurriculum(course);
+}
+
+async function loadCourseById(id: number) {
+  const [course] = await db.select().from(courses).where(eq(courses.id, id));
+  if (!course) return null;
+  return withCurriculum(course);
 }
 
 async function getPublishedCourse(slug: string) {
@@ -64,23 +74,38 @@ async function getPublishedCourse(slug: string) {
   return loadCourse(slug, "published");
 }
 
+async function findCourse(
+  slug: string,
+  manager = false,
+  allowArchived = false,
+) {
+  if (manager) return loadCourse(slug, "all");
+  const published = await getPublishedCourse(slug);
+  if (published) return published;
+  if (allowArchived) return loadCourse(slug, "published_or_archived");
+  return null;
+}
+
 export async function getCourse(
   slug: string,
   manager = false,
   allowArchived = false,
 ) {
-  const course = manager
-    ? await loadCourse(slug, "all")
-    : allowArchived
-      ? await loadCourse(slug, "published_or_archived")
-      : await getPublishedCourse(slug);
+  const course = await findCourse(slug, manager, allowArchived);
+  if (!course) notFound();
+  return course;
+}
+
+export async function getCourseById(id: number) {
+  const course = await loadCourseById(id);
   if (!course) notFound();
   return course;
 }
 
 export async function getPublishedCoursesBySeries(seriesKeys: string[]) {
   const uniqueKeys = [...new Set(seriesKeys)];
-  if (uniqueKeys.length === 0) return new Map<string, typeof courses.$inferSelect>();
+  if (uniqueKeys.length === 0)
+    return new Map<string, typeof courses.$inferSelect>();
   const rows = await db
     .select()
     .from(courses)

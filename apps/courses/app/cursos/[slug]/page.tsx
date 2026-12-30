@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getLearner, signInUrl } from "@/lib/auth";
 import {
   getCourse,
   getProgress,
   getPublishedCoursesBySeries,
 } from "@/lib/data";
+import {
+  archivedCourseRedirectSlug,
+  courseHeadingTitle,
+} from "@/lib/course-version";
 import { cleanHtml } from "@/lib/content";
 import { Curriculum } from "@/components/curriculum";
 import { Submit } from "@/components/submit";
@@ -34,17 +38,25 @@ export default async function CoursePage({
 }) {
   const { slug } = await params;
   const viewer = await getLearner();
-  const course = await getCourse(slug, viewer?.canManage, !!viewer);
+  const course = await getCourse(slug, !!viewer?.canManage, true);
   const p = viewer ? await getProgress(course.id, viewer.id) : null;
-  if (course.status === "archived" && !viewer?.canManage && !p?.enrollment) {
-    notFound();
-  }
   const newerPublished =
     course.status === "archived" && course.seriesKey
       ? (await getPublishedCoursesBySeries([course.seriesKey])).get(
           course.seriesKey,
         )
       : undefined;
+  const redirectSlug = archivedCourseRedirectSlug({
+    canManage: !!viewer?.canManage,
+    enrolled: !!p?.enrollment,
+    status: course.status,
+    currentId: course.id,
+    published: newerPublished,
+  });
+  if (redirectSlug) redirect(`/cursos/${redirectSlug}`);
+  if (course.status === "archived" && !viewer?.canManage && !p?.enrollment) {
+    notFound();
+  }
   const done = completedLessonIds(
     course.lessons,
     p?.progress ?? [],
@@ -58,13 +70,13 @@ export default async function CoursePage({
         <Link href="/" className="hover:text-ams-red">
           Cursos
         </Link>{" "}
-        / {course.title}
+        / {courseHeadingTitle(course)}
       </div>
       {newerPublished && newerPublished.id !== course.id && (
         <Callout>
           Esta es una versión anterior
-          {course.versionLabel ? ` (${course.versionLabel})` : ""} del curso. Hay
-          una nueva versión vigente
+          {course.versionLabel ? ` (${course.versionLabel})` : ""} del curso.
+          Hay una nueva versión vigente
           {newerPublished.versionLabel
             ? ` (${newerPublished.versionLabel})`
             : ""}
@@ -82,7 +94,9 @@ export default async function CoursePage({
         <div className="grid min-w-0 grid-cols-1 gap-5.5">
           <article className={cn(panelClass, "min-w-0")}>
             <Pill>Formación AMS</Pill>
-            <PageHeading className="mt-3 mb-6">{course.title}</PageHeading>
+            <PageHeading className="mt-3 mb-6">
+              {courseHeadingTitle(course)}
+            </PageHeading>
             <div
               className={cn(proseClass, "text-ams-navy/80")}
               dangerouslySetInnerHTML={{
