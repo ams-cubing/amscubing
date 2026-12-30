@@ -4,6 +4,8 @@ import {
   AMS_EMAIL,
   boardNotificationEmail,
   competitionBudgetSummaryTableHtml,
+  competitionCubingMexicoAssignmentsUrl,
+  competitionCubingMexicoLiveUrl,
   competitionGroupsUrl,
   competitionIlrUrl,
   competitionInformativeMarkdownBody,
@@ -19,6 +21,7 @@ import {
   formatUltimatumSubject,
   isDeliverableEmail,
   markdownEmailBodyToHtml,
+  mergeInformativeEmailOptionalFields,
   organizerAssignedEmail,
   organizerRemovedEmail,
   sendEmail,
@@ -350,10 +353,53 @@ describe("competitionThankYouEmail", () => {
 });
 
 describe("competitionInformativeEmail", () => {
-  it("seeds markdown with ILR and omits empty optionals", () => {
+  it("seeds the Cubing México template by default and omits empty optionals", () => {
     expect(
       competitionInformativeSubject({ competitionName: "UPEN Open 2026" }),
     ).toBe("UPEN Open 2026 - Información previa a la competencia");
+    expect(competitionCubingMexicoLiveUrl("UPENOpen2026")).toBe(
+      "https://live.cubingmexico.net/UPENOpen2026",
+    );
+    expect(competitionCubingMexicoAssignmentsUrl("UPENOpen2026")).toBe(
+      "https://live.cubingmexico.net/UPENOpen2026/assignments",
+    );
+
+    const markdown = competitionInformativeMarkdownBody({
+      competitionName: "UPEN Open 2026",
+      dateLabel: "20 de noviembre de 2026",
+      placeLabel: "Pachuca, Hidalgo",
+      wcaCompetitionUrl:
+        "https://www.worldcubeassociation.org/competitions/UPENOpen2026",
+      liveResultsUrl: competitionCubingMexicoLiveUrl("UPENOpen2026"),
+      scheduleUrl: competitionScheduleUrl("UPENOpen2026"),
+      groupsUrl: competitionCubingMexicoAssignmentsUrl("UPENOpen2026"),
+      checkIn: "Sábado 8:00",
+      scheduleOverview: "- sábado 16 de mayo – 8:00–9:00 — Check-in",
+      address: "Auditorio UPEN — Av. Ejemplo 1",
+    });
+
+    expect(markdown).toContain("https://live.cubingmexico.net/UPENOpen2026");
+    expect(markdown).toContain(
+      "https://live.cubingmexico.net/UPENOpen2026/assignments",
+    );
+    expect(markdown).toContain("Sigue los resultados en tiempo real:");
+    expect(markdown).not.toContain("en ILR");
+    expect(markdown).not.toContain("competitiongroups.com");
+    expect(markdown).not.toContain("/competitions/UPENOpen2026/live");
+    expect(markdown).toContain(
+      "/competitions/UPENOpen2026#competition-schedule",
+    );
+    expect(markdown).toContain("**Check-in:** Sábado 8:00");
+    expect(markdown).toContain("Resumen del horario:");
+    expect(markdown).not.toContain(
+      "según la página de la competencia en la WCA",
+    );
+    expect(markdown).toContain("**Lugar:** Auditorio UPEN — Av. Ejemplo 1");
+    expect(markdown).not.toContain("Actualización importante");
+    expect(markdown).not.toContain("Eventos no oficiales");
+  });
+
+  it("seeds the WCA template with ILR and Competition Groups", () => {
     expect(competitionGroupsUrl("UPENOpen2026")).toContain(
       "competitiongroups.com/competitions/UPENOpen2026",
     );
@@ -364,25 +410,72 @@ describe("competitionInformativeEmail", () => {
       placeLabel: "Pachuca, Hidalgo",
       wcaCompetitionUrl:
         "https://www.worldcubeassociation.org/competitions/UPENOpen2026",
+      template: "wca",
       ilrUrl: competitionIlrUrl("UPENOpen2026"),
       scheduleUrl: competitionScheduleUrl("UPENOpen2026"),
       groupsUrl: competitionGroupsUrl("UPENOpen2026"),
-      checkIn: "Sábado 8:00",
-      scheduleOverview: "- sábado 16 de mayo – 8:00–9:00 — Check-in",
-      address: "Auditorio UPEN — Av. Ejemplo 1",
     });
 
     expect(markdown).toContain("ILR");
     expect(markdown).toContain("/competitions/UPENOpen2026/live");
-    expect(markdown).not.toContain("live.worldcubeassociation.org");
     expect(markdown).toContain(
-      "/competitions/UPENOpen2026#competition-schedule",
+      "competitiongroups.com/competitions/UPENOpen2026",
     );
-    expect(markdown).toContain("**Check-in:** Sábado 8:00");
-    expect(markdown).toContain("Resumen del horario");
-    expect(markdown).toContain("**Lugar:** Auditorio UPEN — Av. Ejemplo 1");
-    expect(markdown).not.toContain("Actualización importante");
-    expect(markdown).not.toContain("Eventos no oficiales");
+    expect(markdown).not.toContain("live.cubingmexico.net");
+  });
+
+  it("merges optional fields into their sections before the sign-off", () => {
+    const body = competitionInformativeMarkdownBody({
+      competitionName: "FTO México Guadalajara 2027",
+      dateLabel: "2 de enero de 2027 – 3 de enero de 2027",
+      placeLabel: "Guadalajara, Jalisco",
+      wcaCompetitionUrl:
+        "https://www.worldcubeassociation.org/competitions/FTOMexicoGuadalajara2027",
+      liveResultsUrl: competitionCubingMexicoLiveUrl(
+        "FTOMexicoGuadalajara2027",
+      ),
+      groupsUrl: competitionCubingMexicoAssignmentsUrl(
+        "FTOMexicoGuadalajara2027",
+      ),
+      address: "Colmena Agua Azul",
+    });
+
+    const merged = mergeInformativeEmailOptionalFields(body, {
+      updateNote: "El registro abre a las 8:00.",
+      checkIn: null,
+      tutorialTime: null,
+      scheduleOverview: null,
+      scheduleUrl: null,
+      address: "Colmena Agua Azul",
+      mapsUrl: "https://maps.example/sede",
+      parking: "Estacionamiento norte",
+      unofficialEvents: "3x3 a ciegas recreativo",
+      thanks: "Gracias al staff.",
+    });
+
+    const signOff = merged.indexOf("¡Nos vemos el ");
+    expect(signOff).toBeGreaterThan(-1);
+    expect(merged.indexOf("El registro abre a las 8:00.")).toBeLessThan(
+      signOff,
+    );
+    expect(merged.indexOf("https://maps.example/sede")).toBeLessThan(signOff);
+    expect(merged.indexOf("Estacionamiento norte")).toBeLessThan(signOff);
+    expect(merged.indexOf("3x3 a ciegas recreativo")).toBeLessThan(signOff);
+    expect(merged.indexOf("Gracias al staff.")).toBeLessThan(signOff);
+    expect(merged.indexOf("## Ubicación")).toBeLessThan(
+      merged.indexOf("https://maps.example/sede"),
+    );
+    expect(merged.indexOf("**Estacionamiento:** Estacionamiento norte")).toBeLessThan(
+      merged.indexOf("## Importante para competidores nuevos"),
+    );
+    expect(merged.indexOf("## Eventos no oficiales")).toBeLessThan(
+      merged.indexOf("## Importante para competidores nuevos"),
+    );
+    expect(merged.indexOf("## Agradecimientos")).toBeLessThan(signOff);
+    expect(merged.slice(signOff)).not.toContain("Estacionamiento norte");
+    expect(merged.slice(signOff)).not.toContain("competitiongroups.com");
+    expect(merged).not.toContain("## Grupos y asignaciones\n");
+    expect(merged).toContain("## Grupos y asignaciones de tareas");
   });
 
   it("renders team footer with roles and escaped names", () => {

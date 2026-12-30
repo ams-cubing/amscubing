@@ -14,6 +14,25 @@ import { isLiveExternalSideEffectsEnabled } from "@workspace/server/external-sid
 import { log } from "@workspace/server/log";
 
 export { AMS_EMAIL, escapeHtml, renderEmailLayout } from "./layout";
+export {
+  competitionCubingMexicoAssignmentsUrl,
+  competitionCubingMexicoLiveUrl,
+  competitionGroupsUrl,
+  competitionIlrUrl,
+  competitionInformativeMarkdownBody,
+  competitionInformativeSubject,
+  competitionScheduleUrl,
+  DEFAULT_INFORMATIVE_EMAIL_TEMPLATE,
+  informativeEmailAssignmentsUrl,
+  informativeEmailLiveResultsUrl,
+  INFORMATIVE_EMAIL_TEMPLATES,
+  isInformativeEmailTemplate,
+  mergeInformativeEmailOptionalFields,
+  parseInformativeEmailTemplate,
+  type CompetitionInformativeEmailInput,
+  type InformativeEmailOptionalFields,
+  type InformativeEmailTemplate,
+} from "./informative-email";
 
 /** Placeholder in the Markdown draft replaced by the budget HTML table on send. */
 export const BUDGET_SUMMARY_PLACEHOLDER = "{{resumen_gastos}}";
@@ -657,15 +676,6 @@ export type CompetitionThankYouEmailInput = {
   includeBudgetSummaryPlaceholder?: boolean;
 };
 
-export function competitionIlrUrl(wcaCompetitionId: string) {
-  return `https://www.worldcubeassociation.org/competitions/${encodeURIComponent(wcaCompetitionId)}/live`;
-}
-
-/** Official WCA competition page anchored on the schedule tab. */
-export function competitionScheduleUrl(wcaCompetitionId: string) {
-  return `https://www.worldcubeassociation.org/competitions/${encodeURIComponent(wcaCompetitionId)}#competition-schedule`;
-}
-
 export function competitionThankYouSubject(input: {
   competitionName: string;
 }) {
@@ -999,170 +1009,6 @@ export function competitionThankYouEmail(input: CompetitionThankYouEmailInput) {
       },
     ),
   });
-}
-
-export function competitionGroupsUrl(wcaCompetitionId: string) {
-  return `https://www.competitiongroups.com/competitions/${encodeURIComponent(wcaCompetitionId)}`;
-}
-
-export type CompetitionInformativeEmailInput = {
-  competitionName: string;
-  dateLabel: string;
-  placeLabel: string;
-  wcaCompetitionUrl: string;
-  ilrUrl: string;
-  scheduleUrl?: string | null;
-  groupsUrl?: string | null;
-  updateNote?: string | null;
-  checkIn?: string | null;
-  tutorialTime?: string | null;
-  /** Markdown bullet list of top-level WCIF activities. */
-  scheduleOverview?: string | null;
-  address?: string | null;
-  mapsUrl?: string | null;
-  parking?: string | null;
-  unofficialEvents?: string | null;
-  thanks?: string | null;
-};
-
-export function competitionInformativeSubject(input: {
-  competitionName: string;
-}) {
-  return `${input.competitionName} - Información previa a la competencia`;
-}
-
-export function competitionInformativeMarkdownBody(
-  input: CompetitionInformativeEmailInput,
-) {
-  const scheduleUrl =
-    input.scheduleUrl?.trim() ||
-    `${input.wcaCompetitionUrl.trim().replace(/#.*$/, "")}#competition-schedule`;
-  const groupsUrl = input.groupsUrl?.trim() || "";
-
-  const lines = [
-    "Hola competidores:",
-    "",
-    `Si estás recibiendo este correo es porque estás registrado para participar en **${input.competitionName}**, una competencia oficial reconocida por la World Cube Association (WCA), que se celebrará este ${input.dateLabel} en ${input.placeLabel}.`,
-    "",
-    "Para consultar la información más actualizada sobre la competencia, te invitamos a revisar la página oficial del evento en la WCA:",
-    "",
-    mdLink(input.wcaCompetitionUrl, input.wcaCompetitionUrl),
-  ];
-
-  if (input.updateNote?.trim()) {
-    lines.push(
-      "",
-      "## Actualización importante",
-      "",
-      input.updateNote.trim(),
-    );
-  }
-
-  lines.push("", "## Check-in y horario");
-  if (input.checkIn?.trim()) {
-    lines.push("", `**Check-in:** ${input.checkIn.trim()}`);
-  }
-  if (input.tutorialTime?.trim()) {
-    lines.push(
-      "",
-      `**Tutorial para nuevos competidores:** ${input.tutorialTime.trim()}`,
-    );
-  }
-  lines.push(
-    "",
-    "Les pedimos ser puntuales para recoger su gafete de competidor en la mesa de registro, el cual será necesario durante el evento.",
-  );
-  if (input.scheduleOverview?.trim()) {
-    lines.push(
-      "",
-      "Resumen del horario (según la página de la competencia en la WCA):",
-      "",
-      input.scheduleOverview.trim(),
-    );
-  }
-  lines.push(
-    "",
-    "Consulta el horario completo y actualizado en la página oficial:",
-    "",
-    mdLink(scheduleUrl, scheduleUrl),
-  );
-
-  if (
-    input.address?.trim() ||
-    input.mapsUrl?.trim() ||
-    input.parking?.trim()
-  ) {
-    lines.push("", "## Ubicación");
-    if (input.address?.trim()) {
-      lines.push("", `**Lugar:** ${input.address.trim()}`);
-    }
-    if (input.mapsUrl?.trim()) {
-      lines.push(
-        "",
-        `**Ubicación en Google Maps:** ${mdLink(input.mapsUrl.trim(), input.mapsUrl.trim())}`,
-      );
-    }
-    if (input.parking?.trim()) {
-      lines.push("", `**Estacionamiento:** ${input.parking.trim()}`);
-    }
-  }
-
-  if (input.unofficialEvents?.trim()) {
-    lines.push(
-      "",
-      "## Eventos no oficiales",
-      "",
-      input.unofficialEvents.trim(),
-    );
-  }
-
-  lines.push(
-    "",
-    "## Importante para competidores nuevos",
-    "",
-    "Si esta es tu primera competencia oficial, debes llevar un documento oficial para verificar tu nombre y nacionalidad. Puede ser:",
-    "",
-    "- Pasaporte",
-    "- INE",
-    "- CURP o acta de nacimiento (para menores de edad)",
-    "",
-    "## Grupos y asignaciones de tareas",
-    "",
-    "Tus asignaciones estarán impresas en la parte posterior de tu gafete.",
-  );
-  if (groupsUrl) {
-    lines.push(
-      "",
-      "También puedes consultarlas en el siguiente enlace:",
-      "",
-      mdLink(groupsUrl, groupsUrl),
-    );
-  }
-  lines.push(
-    "",
-    "Les recordamos que es muy importante que todos los competidores cumplan con sus tareas asignadas (como jueces, mezcladores o corredores) para asegurar que la competencia se desarrolle de manera fluida y sin retrasos.",
-    "",
-    "## Resultados en vivo",
-    "",
-    "Sigue los resultados en tiempo real en ILR:",
-    "",
-    mdLink(input.ilrUrl, input.ilrUrl),
-  );
-
-  if (input.thanks?.trim()) {
-    lines.push("", "## Agradecimientos", "", input.thanks.trim());
-  }
-
-  lines.push(
-    "",
-    `¡Nos vemos el ${input.dateLabel} para disfrutar de un gran día de diversión y competencia!`,
-    "",
-    "Atentamente,",
-    "",
-    `**Equipo Organizador de ${input.competitionName}**`,
-  );
-
-  return lines.join("\n");
 }
 
 export type CompetitionTeamFooterPerson = {
